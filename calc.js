@@ -263,7 +263,7 @@
       if (inp.rinforzo && dims.D - zBrace > t + 30 && !(cm && cm.Do > zBrace - t - 5)) {
         const hb = hBaffle, f = Math.min(70, dims.W / 5, hb / 5);
         brace = { w: dims.W, h: hb, z: zBrace, f };
-        vBrace = t * (dims.W * hb - (dims.W - 2 * f) * (hb - 2 * f)) / 1e6;
+        vBrace = t * (dims.W * hb - (dims.W - 2 * f) * (hb - 2 * f)) / 1e6; brace.v = vBrace;
       } else brace = null;
       vBrace += cm ? cm.vOut : 0;
       const vN = Math.max(1, dims.H * dims.W * dims.D / 1e6 - vDrv - vPort - vBrace - vImb);
@@ -335,7 +335,10 @@
 
     // Camera morta: un pannello divisorio chiude il volume in più, così il suono resta quello ottimale
     let camera = null;
-    if (tutteFisse && inp.ottimizza) {
+    // il rinforzo a finestra e i divisori in alto o di lato si incrocerebbero: in quel caso il rinforzo si toglie
+    const togliBrace = () => { vBrace -= brace.v; brace = null; };
+    if (tutteFisse && inp.ottimizza) for (let pass = 0; pass < 2; pass++) {
+      camera = null;
       const extra = dims.H * dims.W * dims.D / 1e6 - vDrv - vPort - vBrace - vImb - vNet;
       if (extra > vNet * 0.03) {
         const serve = Math.max(d.prof - tb + 25, reflex ? Math.min(Math.max(0, lPort - tb), dims.D) + 30 : 0, brace ? brace.z + t + 10 : 0);
@@ -345,7 +348,7 @@
         const yCielo = Math.max(t + 5, extra * 1e6 / (dims.W * dims.D));
         const xMax = Math.max(0, dims.D - serve);
         if (xRetro <= xMax) camera = { retro: Math.round(xRetro), v: extra };
-        else if (yCielo <= liberoSopra) camera = { cielo: Math.round(yCielo), v: extra };
+        else if (yCielo <= liberoSopra) { if (brace && pass === 0) { togliBrace(); continue; } camera = { cielo: Math.round(yCielo), v: extra }; }
         else {
           // dietro fin dove si può, il resto sopra gli altoparlanti
           const xr = xMax > t + 5 ? xMax : 0, toltoR = dims.W * dims.H * xr / 1e6;
@@ -354,7 +357,7 @@
           const ycOk = yc > t + 5 ? yc : 0;
           let tolto = toltoR + dims.W * (dims.D - xr) * ycOk / 1e6;
           // ancora troppo: una parete laterale finta, lontana dal foro e dai tubi
-          const Ha = dims.H - ycOk, Da = dims.D - xr;
+          const Ha = dims.H - ycOk - (reflex && port.tipo === 'slot' ? slotH + t : 0), Da = dims.D - xr;
           let zMax = (dims.W - d.cut) / 2 - 15;
           if (fori.tubi) fori.tubi.forEach(tu => { zMax = Math.min(zMax, tu.x - tu.d / 2 - 10); });
           const zNec = (extra - tolto) * 1e6 / (Ha * Da);
@@ -363,6 +366,7 @@
           tolto += Ha * Da * zsOk / 1e6;
           camera = { retro: xr ? Math.round(xr) : 0, cielo: ycOk ? Math.round(ycOk) : 0, fianco: zsOk ? Math.round(zsOk) : 0, v: tolto };
           if (!camera.retro && !camera.cielo && !camera.fianco) camera = null;
+          if (brace && pass === 0 && camera && (camera.cielo || camera.fianco)) { togliBrace(); continue; }
           if (extra - tolto > vNet * 0.03) {
             vNet = vNet + (extra - tolto);
             al = allineamento(d, inp.tipo, inp.suono, { vb: vNet, fb: (inp.manuale && inp.manuale.fb) || (reflex ? fbOttimale(d, vNet, inp.suono) : null) });
@@ -371,6 +375,7 @@
           }
         }
       }
+      break;
     }
 
     // Pannelli
@@ -392,7 +397,7 @@
       tag('Camera mid: fianchi', 2, cm.D, cm.H, t, { id: 'mf' });
       tag('Camera mid: cielo e fondo', 2, cm.W + 2 * t, cm.D + t, t, { id: 'mc' });
     }
-    if (camera && camera.fianco) tag('Divisorio camera morta (laterale)', 1, dims.D - (camera.retro || 0), dims.H - (camera.cielo || 0), t, { id: 'cm3' });
+    if (camera && camera.fianco) tag('Divisorio camera morta (laterale)', 1, dims.D - (camera.retro || 0), dims.H - (camera.cielo || 0) - (camera.cielo ? t : 0) - (reflex && port.tipo === 'slot' ? slotH + t : 0), t, { id: 'cm3' });
 
     return {
       inp, d, al, ebp: e, vNet, vDrv, vPort, vBrace, gross, vReale, int: dims, ext, t, tb,

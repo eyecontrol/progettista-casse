@@ -974,7 +974,7 @@ const V3 = (() => { try {
       const ghiera = new T.Mesh(new T.TorusGeometry(0.0105, 0.0015, 8, 24), new T.MeshStandardMaterial({ color: 0x2a6fdb })); ghiera.position.z = -0.012; att.add(ghiera);
     } else {
       if (at === 'vaschetta') { const s = m(p.inp.terminale + 24); const v = new T.Mesh(new T.BoxGeometry(s, s, 0.004), matNeroM); v.position.z = -0.002; att.add(v);
-        const inc = new T.Mesh(new T.BoxGeometry(s * 0.7, s * 0.7, 0.025), matNeroM); inc.position.z = 0.0125; att.add(inc); }
+        const inc = new T.Mesh(new T.BoxGeometry(s * 0.7, s * 0.7, m(t) - 0.001), matNeroM); inc.position.z = m(t) / 2; att.add(inc); }
       [[-0.0095, matRosso], [0.0095, matNeroM]].forEach(([x, mc]) => { const mo = morsetto(mc, 0.026); mo.rotation.x = -Math.PI / 2; mo.position.set(x, 0, at === 'vaschetta' ? -0.004 : 0); att.add(mo); });
     }
     parte(att, [0, m(yT), m(-De / 2)], [0, 0, -1], 1.25, 'attacchi', 'xo');
@@ -993,7 +993,7 @@ const V3 = (() => { try {
     if (p.brace) {
       const panRf = p.pannelli.find(x => x.id === 'rf');
       const rf = lastra(I.W, p.brace.h, t, (c, r) => Calc.disegnaFori(p, panRf, c, r), matMdf2);
-      parte(rf, [0, m(yB), m(zF - tb - p.brace.z - t / 2)], [0, 0.6, 0], 1, 'rinforzo');
+      parte(rf, [0, m(yB), m(zF - tb - p.brace.z - t / 2)], [0, 0, 1], 0.75, 'rinforzo');
     }
     // camera morta: divisori sigillati
     const cm = p.camera || {}, xr = cm.retro || 0, yc = cm.cielo || 0, xs = cm.fianco || 0;
@@ -1001,23 +1001,33 @@ const V3 = (() => { try {
     if (xr) { const d1 = lastra(I.W, I.H - yc, t, null, matMdf2); parte(d1, [0, m(yInt0 + (I.H - yc) / 2), m(zB + xr + t / 2)], [0, 0, -1], 0.6, 'cm'); }
     const Dutil = zF - tb - zA;
     if (yc) { const d2 = lastra(I.W, Dutil, t, null, matMdf2); d2.rotation.x = -Math.PI / 2; parte(d2, [0, m(yInt0 + I.H - yc - t / 2), m(zA + Dutil / 2)], [0, 1, 0], 0.6, 'cm2'); }
-    if (xs) { const d3 = lastra(Dutil, I.H - yc - (yc ? t : 0), t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + (I.H - yc - (yc ? t : 0)) / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
+    if (xs) { const ys0 = refl && p.port.tipo === 'slot' ? p.slotH + t : 0, h3 = I.H - yc - (yc ? t : 0) - ys0; const d3 = lastra(Dutil, h3, t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + ys0 + h3 / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
     // imbottitura con il colore del materiale, sulle pareti utili
     if (p.imb) {
       const sp = p.imb.sp, col = new T.Color(p.imb.colore);
       const mI = new T.MeshStandardMaterial({ color: col, roughness: 1 });
       const yTop = yInt0 + I.H - (yc ? yc + t : 0), xL = -I.W / 2 + (xs ? xs + t : 0), xR = I.W / 2, Wu = xR - xL, Hu = yTop - yInt0;
       const zIn0 = zA, zIn1 = zF - tb, Du = zIn1 - zIn0, zC = (zIn0 + zIn1) / 2, chiusa = p.inp.tipo === 'chiusa';
-      const strato = (w, h, dd, pos, dir) => parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, 0.75, 'imb', 'imb');
+      const strato = (w, h, dd, pos, dir, k) => dd > 5 && w > 5 && h > 5 ? parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, k || 0.75, 'imb', 'imb') : null;
+      // tratti in profondità: l'imbottitura si interrompe dove passa il rinforzo
+      const zR1 = p.brace ? zF - tb - p.brace.z : null, zR0 = p.brace ? zR1 - t : null;
+      const tratti = p.brace ? [[zIn0 + sp, zR0 - 1], [zR1 + 1, zIn1]] : [[zIn0 + sp, zIn1]];
+      const lungoZ = (fn) => tratti.forEach(([a, b]) => { if (b - a > 10) fn(b - a, (a + b) / 2); });
       const xC = (xL + xR) / 2;
-      strato(Wu, Hu, sp, [xC, yInt0 + Hu / 2, zIn0 + sp / 2], [0, 0, -1]);
-      strato(Wu, sp, Du - sp, [xC, yTop - sp / 2, zC + sp / 2], [0, 1, 0]);
+      const ySl = !chiusa && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
+      strato(Wu, Hu - ySl, sp, [xC, yInt0 + ySl + (Hu - ySl) / 2, zIn0 + sp / 2], [0, 0, -1], xr ? 0.35 : 0.75);
+      lungoZ((L, z) => strato(Wu, sp, L, [xC, yTop - sp / 2, z], [0, 1, 0], yc ? 0.35 : 0.75));
       const y0 = chiusa ? sp : (p.port && p.port.tipo === 'slot' ? p.slotH + t : 0), hS = Hu - sp - y0;
-      strato(sp, hS, Du - sp, [xL + sp / 2, yInt0 + y0 + hS / 2, zC + sp / 2], [-1, 0, 0]);
-      strato(sp, hS, Du - sp, [xR - sp / 2, yInt0 + y0 + hS / 2, zC + sp / 2], [1, 0, 0]);
-      if (chiusa) strato(Wu, sp, Du - sp, [xC, yInt0 + sp / 2, zC + sp / 2], [0, -1, 0]);
+      lungoZ((L, z) => {
+        strato(sp, hS, L, [xL + sp / 2, yInt0 + y0 + hS / 2, z], [-1, 0, 0], xs ? 0.35 : 0.75);
+        strato(sp, hS, L, [xR - sp / 2, yInt0 + y0 + hS / 2, z], [1, 0, 0]);
+        if (chiusa) strato(Wu, sp, L, [xC, yInt0 + sp / 2, z], [0, -1, 0]);
+      });
       if (chiusa && p.imb.grammi) {
-        const dd = Du - sp - Math.min(Du * 0.5, p.d.prof);
+        let zFine = zIn1 - Math.min(Du * 0.5, p.d.prof);
+        if (p.camMid) zFine = Math.min(zFine, zIn1 - p.camMid.Do - 5);
+        if (p.brace) zFine = Math.min(zFine, zR0 - 2);
+        const dd = zFine - zIn0 - sp;
         if (dd > 10) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wu - 2 * sp - 20), m(Hu - 2 * sp - 20), m(dd)), new T.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
           parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'imb', 'imb'); }
       }
@@ -1053,10 +1063,19 @@ const V3 = (() => { try {
       const comp = [...p.xo.lp, ...(p.xo.mid || []), ...p.xo.hp];
       comp.forEach((c, i) => {
         const x = -bw / 2 + (i + 0.5) * bw / comp.length;
-        if (c.tipo === 'L') { const tor = new T.Mesh(new T.TorusGeometry(m(Math.min(22, bw / comp.length / 2.4)), 0.006, 10, 28), matRame); tor.position.set(m(x), 0, 0.009); if (i % 2) tor.rotation.y = Math.PI / 2; g.add(tor); }
+        if (c.tipo === 'L') { const rr = m(Math.min(22, bw / comp.length / 2.4)), tor = new T.Mesh(new T.TorusGeometry(rr, 0.006, 10, 28), matRame); tor.position.set(m(x), 0, 0.009); if (i % 2) { tor.rotation.y = Math.PI / 2; tor.position.z = rr + 0.009; } g.add(tor); }
         else { const cy = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, m(Math.min(45, bh * 0.6)), 16), matCond); cy.position.set(m(x), 0, 0.011); g.add(cy); }
       });
-      parte(g, [0, m(Math.min(yT + 50 + bh / 2, yInt0 + I.H - bh / 2 - 10)), m(zA + 3)], [0, 0.4, 0.6], 1, 'crossover', 'xo');
+      const spI = p.imb ? p.imb.sp : 0;
+      let yX = Math.min(yT + 50 + bh / 2, yInt0 + I.H - bh / 2 - 10);
+      if (p.fori.mid && p.camMid) {
+        const yM = yInt0 + p.yBaffle0 + p.fori.mid.y, zDietro = zF - tb - p.camMid.Do;
+        if (zDietro < zA + spI + 60 && Math.abs(yX - yM) < bh / 2 + p.camMid.Ho / 2 + 5) {
+          const ySl = !(p.inp.tipo === 'chiusa') && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
+          yX = yInt0 + ySl + spI + bh / 2 + 5;
+        }
+      }
+      parte(g, [0, m(yX), m(zA + spI + 4)], [0, 0, -1], xr ? 0.25 : 0.6, 'crossover', 'xo');
     }
     // ---- viti ----
     const lv = t >= 18 ? 50 : 35, zb = -De / 2 + t / 2, zf = zF - t / 2, yF0 = yInt0 + p.yBaffle0, yF1 = yF0 + p.hBaffle;
@@ -1104,6 +1123,7 @@ const V3 = (() => { try {
     if (v === 'sezione' && +S.esploso > 0.15) { S.esploso = 0; $('esploso').value = 0; aggiorna(); }
     applicaVista(); render(); });
   $('vista').addEventListener('click', () => { vistaIniziale(); render(); });
+  window.__parti = () => parti;
   return { costruisci: p => { try { costruisci(p); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } } };
   } catch (e) {
     const m = document.getElementById('v3dmsg') || document.createElement('div');
