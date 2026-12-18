@@ -11,7 +11,7 @@ const DRIVER_BASE = [
   { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
   { nome: 'Focal 46 KX 4', ruolo: 'sub', fs: 29.4, qts: 0.345, qes: 0.37, vas: 206.31, sd: 1320, xmax: 10, dout: 475, cut: 428, prof: 223.5, nViti: 8, dViti: 7, cViti: 454, z: 4, re: '', le: '', spl: '', vd: '' }
 ];
-const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda'];
+const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista'];
 
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', t: '19', portaTipo: 'slot', nTubi: '1',
@@ -45,6 +45,7 @@ try { libUtente = JSON.parse(localStorage.getItem(LS + '-drv')) || []; } catch (
 
 const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
 let P = null; // progetto corrente
+window.__P = () => P;
 
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
 function salva() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
@@ -97,17 +98,18 @@ function diametroTesto(d) {
   return mm ? (mm >= 60 ? Math.round(mm / 25.4 * 2) / 2 + '"' : Math.round(mm) + ' mm') : '';
 }
 function linkDriver() {
+  // solo link diretti al modello scelto: se non ce ne sono, non si mostra niente
   const d = S.drv, el = $('drvLinks'); if (!el) return;
-  if (!d.nome) { el.innerHTML = ''; return; }
-  const q = encodeURIComponent(d.nome), sch = String(d.scheda || '');
-  const url = sch.startsWith('P:') ? 'https://www.petoindominique.fr/php/mysql_listehp3.php?marque=' + sch.slice(2) : sch;
+  const ok = u => /^https?:\/\//.test(String(u || '')) ? String(u) : '';
+  const sch = ok(d.scheda), pag = ok(d.pagina), acq = ok(d.acquista);
   const a = (h, t) => `<a href="${esc(h)}" target="_blank" rel="noopener">${t}</a>`;
-  el.innerHTML = `<b>${esc(d.nome)}</b>` +
-    (url.startsWith('http') ? a(url, sch.startsWith('P:') ? 'Fonte dei dati' : 'Scheda tecnica') : '') +
-    a('https://www.google.com/search?q=' + q + '+datasheet+pdf', 'Cerca la scheda PDF') +
-    `<span style="color:#bdb5a8;width:100%">Prezzi in Europa, in euro:</span>` +
-    a('https://www.idealo.it/prechcat.html?q=' + q, 'idealo') + a('https://www.google.com/search?tbm=shop&q=' + q, 'Google Shopping') +
-    a('https://www.amazon.it/s?k=' + q, 'Amazon.it') + a('https://www.ebay.it/sch/i.html?_nkw=' + q, 'eBay') + a('https://www.thomann.de/it/search_dir.html?sw=' + q, 'Thomann');
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+  const L = [];
+  if (sch) L.push(a(sch, /\.pdf($|\?)|\/pdf\//i.test(sch) ? 'Scheda tecnica (PDF)' : 'Scheda tecnica'));
+  if (pag && pag !== acq) L.push(a(pag, 'Pagina del produttore'));
+  if (acq) L.push(a(acq, 'Compra su ' + host(acq)));
+  el.innerHTML = d.nome && L.length ? `<b>${esc(d.nome)}</b>` + L.join('') : '';
+  el.hidden = !el.innerHTML;
 }
 function aggiornaLibreria() {
   linkDriver();
@@ -498,14 +500,22 @@ function schizzo() {
   s += `<rect x="0" y="${He - t}" width="${De}" height="${t}" ${mdf}/><rect x="0" y="0" width="${De}" height="${t}" ${mdf}/>`;
   s += `<rect x="0" y="${t}" width="${t}" height="${p.int.H}" ${mdf}/>`;
   s += `<rect x="${De - tb}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${tb}" height="${p.hBaffle}" ${mdf}/>`;
-  if (refl && p.port.tipo === 'slot') s += `<rect x="${De - p.port.l}" y="${Y(t + p.slotH + t)}" width="${p.port.l}" height="${t}" ${mdf}/>`;
-  if (refl && p.port.tipo === 'tubo') { const tu = p.fori.tubi[0]; s += `<rect x="${De - p.port.l}" y="${Y(t + p.yBaffle0 + tu.y + tu.d / 2)}" width="${p.port.l}" height="${tu.d}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`; }
+  const lO = refl ? p.port.lOriz || p.port.l : 0, pg = refl && p.port.piega;
+  if (refl && p.port.tipo === 'slot') {
+    s += `<rect x="${De - lO}" y="${Y(t + p.slotH + t)}" width="${lO}" height="${t}" ${mdf}/>`;
+    if (pg) s += `<rect x="${t + p.slotH}" y="${Y(t + p.slotH + t + pg.lv)}" width="${t}" height="${pg.lv}" ${mdf}/>`;
+  }
+  if (refl && p.port.tipo === 'tubo') {
+    const tu = p.fori.tubi[0], yc = t + p.yBaffle0 + tu.y;
+    s += `<rect x="${De - lO}" y="${Y(yc + tu.d / 2)}" width="${lO}" height="${tu.d}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`;
+    if (pg) s += `<rect x="${De - lO - tu.d / 2}" y="${Y(yc + pg.lv)}" width="${tu.d}" height="${pg.lv}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`;
+  }
   if (p.brace) s += `<rect x="${De - tb - p.brace.z - t}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" fill="var(--mdf)" fill-opacity=".45" stroke="var(--ink)" stroke-dasharray="${fs / 3}" stroke-width="${fs / 12}"/>`;
   // profilo driver
   const cy = Y(t + p.yBaffle0 + w.y), dp = p.d.prof;
   s += `<path d="M${De - tb},${cy - w.dout / 2} L${De - tb - dp * 0.55},${cy - w.d * 0.18} L${De - tb - dp},${cy - w.d * 0.22} L${De - tb - dp},${cy + w.d * 0.22} L${De - tb - dp * 0.55},${cy + w.d * 0.18} L${De - tb},${cy + w.dout / 2}" fill="#2a2724" fill-opacity=".85"/>`;
   s += quota(0, He, De, He, n0(De), M * 0.9, fs);
-  if (refl) s += quota(De - p.port.l, He - t, De, He - t, 'condotto ' + n0(p.port.l), -M * 0.5 - (p.port.tipo === 'slot' ? p.slotH : 0), fs * 0.8);
+  if (refl) s += quota(De - lO, He - t, De, He - t, (pg ? 'condotto a L ' : 'condotto ') + n0(p.port.l), -M * 0.5 - (p.port.tipo === 'slot' ? p.slotH : 0), fs * 0.8);
   s += `<text x="${De / 2}" y="${-fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--mut)">interno ${p.int.W} × ${p.int.H} × ${p.int.D}</text>`;
   s += `</g>`;
   const VW = We + gap + De;
@@ -527,7 +537,7 @@ function foriTesto(pan) {
     (p.fori.tubi || []).forEach((tu, i) => out.push(`Foro tubo ${i + 1} Ø ${n0(tu.d)}, centro a ${n0(tu.x)} da sinistra e ${n0(tu.y)} dal basso`));
   }
   if (pan.terminale) {
-    const y = n0(Math.min(pan.b * 0.25, 160)), at = p.inp.attacchi;
+    const y = n0(p.term ? p.term.y : Math.min(pan.b * 0.25, 160)), at = p.term ? p.term.at : p.inp.attacchi;
     if (at === 'banana') out.push(`2 fori Ø 10 per i morsetti a banana, interasse 19 mm, centrati a ${n0(pan.a / 2)} da sinistra e ${y} dal basso (rosso a destra guardando il retro)`);
     else if (at === 'speakon') out.push(`Foro Speakon Ø 24, centro a ${n0(pan.a / 2)} da sinistra e ${y} dal basso, più 2 viti M3`);
     else out.push(`Foro per la vaschetta Ø ${n0(p.inp.terminale)}, centro a ${n0(pan.a / 2)} da sinistra e ${y} dal basso`);
@@ -537,7 +547,8 @@ function foriTesto(pan) {
   if (pan.id === 'cm2') out.push(`Va a ${n0(p.camera.cielo)} mm dal cielo, su listelli e sigillato`);
   if (pan.id === 'cm3') out.push(`Va a ${n0(p.camera.fianco)} mm dal fianco sinistro, su listelli e sigillato`);
   if (pan.finestra) out.push(`Finestra ${n0(pan.a - 2 * pan.finestra)} × ${n0(pan.b - 2 * pan.finestra)}, cornice ${n0(pan.finestra)} mm`);
-  if (pan.id === 'ms') out.push(`Fessura sotto la mensola: ${p.slotH} mm. Il bordo anteriore va a filo del frontale`);
+  if (pan.id === 'ms') out.push(`Fessura sotto la mensola: ${p.slotH} mm. Il bordo anteriore va a filo del frontale` + (p.port.piega ? `; il bordo posteriore resta a ${p.slotH} mm dal retro` : ''));
+  if (pan.id === 'mv') out.push(`In piedi sulla fine della mensola, a ${p.slotH} mm dal retro, tra i fianchi: fa salire il condotto lungo il retro (condotto piegato a L)`);
   if (pan.id === 'cf') out.push('Coprono i fianchi: misure piene esterne');
   if (pan.id === 'fi') out.push('Tra cielo e fondo');
   return out;
@@ -669,16 +680,18 @@ function acquisti() {
   if (S.xoModo === '2vie' || S.xoModo === '3vie') add('Tweeter' + (S.twNome ? ' ' + S.twNome : ''), '1', 'Negozio audio / online', 0);
   if (S.xoModo === '3vie') { add('Midrange' + (S.midNome ? ' ' + S.midNome : ''), '1', 'Negozio audio / online', 0); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
   if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
+  if (refl && p.port.tipo === 'tubo' && p.port.piega) add(`Curva PVC a 90° Ø ${p.port.dia} mm per piegare il tubo`, String(p.port.n), 'Idraulica / brico', p.port.n * 3);
   add('Colla vinilica D3 per legno', p.nest.area > 2 ? '750 g' : '250 g', 'Brico / ferramenta', p.nest.area > 2 ? 9 : 5);
   const viti = Math.ceil((4 * p.ext.D + 4 * p.ext.H + 4 * p.ext.W) / 150) + 6;
   add(`Viti truciolari ${p.t >= 18 ? '4 × 50' : '3,5 × 35'} mm, testa svasata`, `${viti} (conf. da 100)`, 'Brico / ferramenta', 6);
   if (p.d.nViti) add(p.d.dout > 300 ? `Bulloni M6 × 50 con inserti filettati a T` : 'Viti per legno 4 × 25 nere', String(p.d.nViti + (S.xoModo === '2vie' ? 4 : S.xoModo === '3vie' ? 8 : 0)), 'Ferramenta', p.d.dout > 300 ? 10 : 4);
   add('Guarnizione adesiva in neoprene 3 × 10 mm', `${n1(Math.PI * p.d.dout / 1000 * 1.1 + (S.xoModo === '2vie' ? 0.4 : S.xoModo === '3vie' ? 0.9 : 0))} m`, 'Brico / negozio audio', 7);
   add('Sigillante acrilico o silicone per gli spigoli interni', '1 cartuccia', 'Brico', 5);
-  if (S.attacchi === 'speakon') add('Presa Speakon NL4 da pannello + spina volante', '1 + 1', 'Negozio audio / online', 14);
-  else if (S.attacchi === 'banana') add('Coppia morsetti a banana passanti 4 mm placcati oro, rosso e nero, con dadi e capicorda', '1 coppia', 'Negozio audio / elettronica / online', 10);
+  const AT = p.term ? p.term.at : S.attacchi;
+  if (AT === 'speakon') add('Presa Speakon NL4 da pannello + spina volante', '1 + 1', 'Negozio audio / online', 14);
+  else if (AT === 'banana') add('Coppia morsetti a banana passanti 4 mm placcati oro, rosso e nero, con dadi e capicorda', '1 coppia', 'Negozio audio / elettronica / online', 10);
   else add('Vaschetta per terminali con 2 morsetti a banana 4 mm rosso e nero', '1', 'Negozio audio / elettronica / online', 9);
-  if (S.attacchi !== 'speakon') add('Spine a banana 4 mm per il cavo dell\'amplificatore (2 rosse, 2 nere)', '4', 'Elettronica / online', 6);
+  if (AT !== 'speakon') add('Spine a banana 4 mm per il cavo dell\'amplificatore (2 rosse, 2 nere)', '4', 'Elettronica / online', 6);
   add(`Cavo per altoparlanti ${p.d.dout > 300 ? '2 × 2,5' : '2 × 1,5'} mm²`, '1,5 m', 'Elettronica / brico', 4);
   add('Capicorda faston 6,3 mm isolati', '1 confezione', 'Elettronica / ferramenta', 4);
   const imb = p.imb, mm = Calc.MATERIALI[imb.mat];
@@ -729,11 +742,11 @@ function montaggio() {
     `Fai tagliare i ${p.pannelli.reduce((s, x) => s + x.qta, 0)} pannelli della lista. A casa controlla ogni misura con il metro: tolleranza ±0,5 mm. Segna a matita il nome su ogni pezzo e la faccia esterna.`,
     `Traccia il centro del foro altoparlante sul frontale (${n0(w.x)} da sinistra, ${n0(w.y)} dal basso) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora i ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
     p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, allinea i fori con l\'altoparlante stesso e stringi con i morsetti. Aggiungi 6–8 viti dall\'interno. Lascia asciugare 2 ore.' : null,
-    (S.attacchi === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : S.attacchi === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`) + (p.d.dout > 300 ? ' Sul frontale monta gli inserti a T dall\'interno, battendoli con il martello.' : ''),
+    ((p.term ? p.term.at : S.attacchi) === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : (p.term ? p.term.at : S.attacchi) === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`) + (p.d.dout > 300 ? ' Sul frontale monta gli inserti a T dall\'interno, battendoli con il martello.' : ''),
     'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Preforo Ø 3 mm e svasatura per ogni vite: l\'MDF si spacca se avviti senza preforo.',
     `Incolla i due fianchi sul fondo, poi il retro tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
-    refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` : null,
-    refl && p.port.tipo === 'tubo' ? `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.` : null,
+    refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` + (p.port.piega ? ` Il condotto è piegato a L: sulla fine della mensola incolla in piedi il pannello verticale (alto ${n0(p.port.piega.lv)} mm) a ${p.slotH} mm dal retro, usando gli stessi distanziali, e fissalo ai fianchi.` : '') : null,
+    refl && p.port.tipo === 'tubo' ? (p.port.piega ? `I tubi sono piegati a L: taglia il tratto dritto a ${n0(p.port.piega.lh)} mm (misurati dalla faccia del frontale), monta la curva a 90° rivolta verso l'alto e aggiungi un tratto verticale di ${n0(p.port.piega.lv - p.port.dia / 2)} mm. Incolla il tubo nel foro del frontale e fissa il tratto verticale al retro con una fascetta.` : `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.`) : null,
     p.camMid ? `Camera del mid: incolla retro, fianchi, cielo e fondo della camera (${p.camMid.W} × ${p.camMid.H} × ${p.camMid.D} mm interni) sul frontale interno, centrata sul foro del mid. Fai passare i cavi del mid in un foro piccolo sigillato col silicone e riempi la camera di ovatta senza pressarla.` : null,
     p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
     p.brace ? `Incolla il rinforzo a finestra a ${n0(p.brace.z)} mm dietro il frontale, tra i fianchi.` : null,
@@ -966,7 +979,7 @@ const V3 = (() => { try {
     const panRe = p.pannelli.find(x => x.id === 're');
     const retro = lastra(I.W, I.H, t, (c, r) => Calc.disegnaFori(p, panRe, c, r), matFin); retro.rotation.y = Math.PI; parte(retro, [0, 0, m(-De / 2 + t / 2)], [0, 0, -1], 1, 'retro');
     // attacchi posteriori: rosso (+) a destra guardando il retro, cioè verso x negativo
-    const yT = yInt0 + Math.min(panRe.b * 0.25, 160), at = p.inp.attacchi || 'vaschetta';
+    const yT = yInt0 + (p.term ? p.term.y : Math.min(panRe.b * 0.25, 160)), at = p.term ? p.term.at : p.inp.attacchi || 'vaschetta';
     const att = new T.Group();
     if (at === 'speakon') {
       const fl = new T.Mesh(new T.BoxGeometry(0.031, 0.031, 0.004), matNeroM); fl.position.z = -0.002; att.add(fl);
@@ -982,18 +995,35 @@ const V3 = (() => { try {
     const panFr = p.pannelli.find(x => x.id === 'fr');
     const fr = lastra(I.W, p.hBaffle, t, (c, r) => Calc.disegnaFori(p, panFr, c, r), matFr); parte(fr, [0, m(yB), m(zF - t / 2)], [0, 0, 1], 1.6, 'frontale');
     if (p.inp.doppio) { const fr2 = lastra(I.W, p.hBaffle, t, (c, r) => Calc.disegnaFori(p, Object.assign({}, panFr, { id: 'fr2' }), c, r), matMdf2); parte(fr2, [0, m(yB), m(zF - 1.5 * t)], [0, 0, 1], 1.15, 'frontale2'); }
+    // ostacoli dentro la cassa (mm): l'imbottitura e il crossover li evitano
+    const ostacoli = [];
+    const ost = (x0, x1, y0, y1, z0, z1) => ostacoli.push({ x0, x1, y0, y1, z0, z1 });
+    const lO = refl ? p.port.lOriz || p.port.l : 0, pg = refl && p.port.piega;
     if (refl && p.port.tipo === 'slot') {
-      const ms = lastra(I.W, p.port.l, t); ms.rotation.x = -Math.PI / 2;
-      parte(ms, [0, m(yInt0 + p.slotH + t / 2), m(zF - p.port.l / 2)], [0, -0.25, 0.5], 1, 'mensola');
+      const ms = lastra(I.W, lO, t); ms.rotation.x = -Math.PI / 2;
+      parte(ms, [0, m(yInt0 + p.slotH + t / 2), m(zF - lO / 2)], [0, -0.25, 0.5], 1, 'mensola');
+      if (pg) {
+        const mv = lastra(I.W, pg.lv, t);
+        parte(mv, [0, m(yInt0 + p.slotH + t + pg.lv / 2), m(zB + p.slotH + t / 2)], [0, 0.3, -0.5], 1, 'mensolaV');
+        ost(-I.W / 2, I.W / 2, yInt0, yInt0 + p.slotH + t + pg.lv + p.slotH, zB, zB + p.slotH + t);
+      }
     }
     if (refl && p.port.tipo === 'tubo') p.fori.tubi.forEach(tu => {
-      const c = new T.Mesh(new T.CylinderGeometry(m(tu.d / 2), m(tu.d / 2), m(p.port.l), 40, 1, true), matTubo); c.rotation.x = Math.PI / 2;
-      parte(c, [m(tu.x - I.W / 2), m(yInt0 + p.yBaffle0 + tu.y), m(zF - p.port.l / 2)], [0, 0, 1], 2.2, 'tubo', 'spk');
+      const x = tu.x - I.W / 2, y = yInt0 + p.yBaffle0 + tu.y, g = new T.Group();
+      const c = new T.Mesh(new T.CylinderGeometry(m(tu.d / 2), m(tu.d / 2), m(lO), 40, 1, true), matTubo); c.rotation.x = Math.PI / 2; c.position.z = -m(lO / 2); g.add(c);
+      ost(x - tu.d / 2, x + tu.d / 2, y - tu.d / 2, y + tu.d / 2, zF - lO - (pg ? tu.d / 2 : 0), zF);
+      if (pg) {
+        const gom = new T.Mesh(new T.SphereGeometry(m(tu.d / 2), 32, 16), matTubo); gom.position.z = -m(lO); g.add(gom);
+        const v = new T.Mesh(new T.CylinderGeometry(m(tu.d / 2), m(tu.d / 2), m(pg.lv), 40, 1, true), matTubo); v.position.set(0, m(pg.lv / 2), -m(lO)); g.add(v);
+        ost(x - tu.d / 2, x + tu.d / 2, y - tu.d / 2, y + pg.lv + tu.d, zF - lO - tu.d / 2, zF - lO + tu.d / 2);
+      }
+      parte(g, [m(x), m(y), m(zF)], [0, 0, 1], 2.2, 'tubo', 'spk');
     });
     if (p.brace) {
       const panRf = p.pannelli.find(x => x.id === 'rf');
       const rf = lastra(I.W, p.brace.h, t, (c, r) => Calc.disegnaFori(p, panRf, c, r), matMdf2);
       parte(rf, [0, m(yB), m(zF - tb - p.brace.z - t / 2)], [0, 0, 1], 0.75, 'rinforzo');
+      ost(-I.W / 2, I.W / 2, yInt0, yInt0 + I.H, zF - tb - p.brace.z - t, zF - tb - p.brace.z);
     }
     // camera morta: divisori sigillati
     const cm = p.camera || {}, xr = cm.retro || 0, yc = cm.cielo || 0, xs = cm.fianco || 0;
@@ -1002,20 +1032,35 @@ const V3 = (() => { try {
     const Dutil = zF - tb - zA;
     if (yc) { const d2 = lastra(I.W, Dutil, t, null, matMdf2); d2.rotation.x = -Math.PI / 2; parte(d2, [0, m(yInt0 + I.H - yc - t / 2), m(zA + Dutil / 2)], [0, 1, 0], 0.6, 'cm2'); }
     if (xs) { const ys0 = refl && p.port.tipo === 'slot' ? p.slotH + t : 0, h3 = I.H - yc - (yc ? t : 0) - ys0; const d3 = lastra(Dutil, h3, t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + ys0 + h3 / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
+    if (p.fori.mid && p.camMid) { const mi = p.fori.mid, c = p.camMid, x = mi.x - I.W / 2, y = yInt0 + p.yBaffle0 + mi.y;
+      ost(x - c.Wo / 2, x + c.Wo / 2, y - c.Ho / 2, y + c.Ho / 2, zF - tb - c.Do, zF - tb); }
+    // il retro utile: davanti al pannello verticale del condotto piegato
+    const zR = zA + (pg && p.port.tipo === 'slot' ? p.slotH + t : 0);
     // imbottitura con il colore del materiale, sulle pareti utili
     if (p.imb) {
       const sp = p.imb.sp, col = new T.Color(p.imb.colore);
       const mI = new T.MeshStandardMaterial({ color: col, roughness: 1 });
       const yTop = yInt0 + I.H - (yc ? yc + t : 0), xL = -I.W / 2 + (xs ? xs + t : 0), xR = I.W / 2, Wu = xR - xL, Hu = yTop - yInt0;
-      const zIn0 = zA, zIn1 = zF - tb, Du = zIn1 - zIn0, zC = (zIn0 + zIn1) / 2, chiusa = p.inp.tipo === 'chiusa';
-      const strato = (w, h, dd, pos, dir, k) => dd > 5 && w > 5 && h > 5 ? parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, k || 0.75, 'imb', 'imb') : null;
-      // tratti in profondità: l'imbottitura si interrompe dove passa il rinforzo
+      const zIn0 = zR, zIn1 = zF - tb, Du = zIn1 - zIn0, zC = (zIn0 + zIn1) / 2, chiusa = p.inp.tipo === 'chiusa';
+      const strato0 = (w, h, dd, pos, dir, k) => dd > 5 && w > 5 && h > 5 ? parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, k || 0.75, 'imb', 'imb') : null;
+      // uno strato lungo z si interrompe dove passa un ostacolo (rinforzo, camera del mid, tubi, condotto)
+      const strato = (w, h, dd, pos, dir, k) => {
+        const [x, y, z] = pos, x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
+        let tr = [[z - dd / 2, z + dd / 2]];
+        ostacoli.forEach(o => {
+          if (o.x1 <= x0 + 0.5 || o.x0 >= x1 - 0.5 || o.y1 <= y0 + 0.5 || o.y0 >= y1 - 0.5) return;
+          tr = tr.flatMap(([a, b]) => o.z1 <= a || o.z0 >= b ? [[a, b]] : [[a, o.z0 - 1], [o.z1 + 1, b]]);
+        });
+        tr.forEach(([a, b]) => { if (b - a > 10) strato0(w, h, b - a, [x, y, (a + b) / 2], dir, k); });
+      };
       const zR1 = p.brace ? zF - tb - p.brace.z : null, zR0 = p.brace ? zR1 - t : null;
-      const tratti = p.brace ? [[zIn0 + sp, zR0 - 1], [zR1 + 1, zIn1]] : [[zIn0 + sp, zIn1]];
-      const lungoZ = (fn) => tratti.forEach(([a, b]) => { if (b - a > 10) fn(b - a, (a + b) / 2); });
+      const lungoZ = (fn) => { const a = zIn0 + sp, b = zIn1; if (b - a > 10) fn(b - a, (a + b) / 2); };
       const xC = (xL + xR) / 2;
       const ySl = !chiusa && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
-      strato(Wu, Hu - ySl, sp, [xC, yInt0 + ySl + (Hu - ySl) / 2, zIn0 + sp / 2], [0, 0, -1], xr ? 0.35 : 0.75);
+      // sul retro lo strato si assottiglia se un ostacolo (camera del mid, tubi piegati) arriva vicino
+      let spR = sp;
+      ostacoli.forEach(o => { if (o.x1 > xL && o.x0 < xR && o.y1 > yInt0 + ySl && o.y0 < yTop && o.z1 > zIn0) spR = Math.min(spR, o.z0 - zIn0 - 1); });
+      strato0(Wu, Hu - ySl, spR, [xC, yInt0 + ySl + (Hu - ySl) / 2, zIn0 + spR / 2], [0, 0, -1], xr ? 0.35 : 0.75);
       lungoZ((L, z) => strato(Wu, sp, L, [xC, yTop - sp / 2, z], [0, 1, 0], yc ? 0.35 : 0.75));
       const y0 = chiusa ? sp : (p.port && p.port.tipo === 'slot' ? p.slotH + t : 0), hS = Hu - sp - y0;
       lungoZ((L, z) => {
@@ -1029,7 +1074,7 @@ const V3 = (() => { try {
         if (p.brace) zFine = Math.min(zFine, zR0 - 2);
         const dd = zFine - zIn0 - sp;
         if (dd > 10) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wu - 2 * sp - 20), m(Hu - 2 * sp - 20), m(dd)), new T.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
-          parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'imb', 'imb'); }
+          parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'ovatta', 'imb'); }
       }
     }
     const w = p.fori.woofer;
@@ -1058,7 +1103,7 @@ const V3 = (() => { try {
     }
     // crossover passivo su basetta, dentro sul retro (o sul divisorio della camera morta)
     if (p.xo && (p.xo.modo === '2vie' || p.xo.modo === '3vie')) {
-      const bw = Math.min(180, I.W - 40), bh = Math.min(110, I.H * 0.35), g = new T.Group();
+      const spB = p.imb ? p.imb.sp : 0, bw = Math.max(40, Math.min(180, I.W - 2 * spB - 30)), bh = Math.max(40, Math.min(110, I.H * 0.35)), g = new T.Group();
       g.add(new T.Mesh(new T.BoxGeometry(m(bw), m(bh), 0.005), matBase));
       const comp = [...p.xo.lp, ...(p.xo.mid || []), ...p.xo.hp];
       comp.forEach((c, i) => {
@@ -1067,15 +1112,35 @@ const V3 = (() => { try {
         else { const cy = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, m(Math.min(45, bh * 0.6)), 16), matCond); cy.position.set(m(x), 0, 0.011); g.add(cy); }
       });
       const spI = p.imb ? p.imb.sp : 0;
-      let yX = Math.min(yT + 50 + bh / 2, yInt0 + I.H - bh / 2 - 10);
-      if (p.fori.mid && p.camMid) {
-        const yM = yInt0 + p.yBaffle0 + p.fori.mid.y, zDietro = zF - tb - p.camMid.Do;
-        if (zDietro < zA + spI + 60 && Math.abs(yX - yM) < bh / 2 + p.camMid.Ho / 2 + 5) {
-          const ySl = !(p.inp.tipo === 'chiusa') && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
-          yX = yInt0 + ySl + spI + bh / 2 + 5;
-        }
+      // si cerca un posto libero: prima sul retro (sopra gli attacchi), poi sdraiato sul fondo
+      const occ = parti.filter(o => o.userData.cat !== 'viti' && o.userData.nome !== 'ovatta').map(o => { o.updateMatrixWorld(true); return new T.Box3().setFromObject(o).expandByScalar(-0.001); });
+      const libero = (pos, rx, ry) => { g.position.set(...pos.map(m)); g.rotation.set(rx || 0, ry || 0, 0); g.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(g); return !occ.some(o => o.intersectsBox(bb)); };
+      const ySl0 = !(p.inp.tipo === 'chiusa') && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
+      const yTopX = yInt0 + I.H - (yc ? yc + t : 0), xLx = -I.W / 2 + (xs ? xs + t : 0);
+      const pref = Math.min(yT + 50 + bh / 2, yTopX - bh / 2 - 10), cand = [];
+      const xsC = [0, (xLx + spI + bw / 2 + 5), (I.W / 2 - spI - bw / 2 - 5)].filter((x, i) => i === 0 || Math.abs(x) > 5);
+      for (let y = yInt0 + ySl0 + spI + bh / 2 + 5; y <= yTopX - spI - bh / 2 - 5; y += 10) xsC.forEach(x => cand.push([[x, y, zR + spI + 4], 0, Math.abs(y - pref) + Math.abs(x)]));
+      cand.sort((u, v) => u[2] - v[2]);
+      const yFondo = yInt0 + (p.inp.tipo === 'chiusa' ? spI : ySl0) + 4;
+      for (let z = zR + spI + bh / 2 + 5; z <= zF - tb - bh / 2 - 5; z += 10) xsC.forEach(x => cand.push([[x, yFondo, z], -Math.PI / 2, 0]));
+      // poi in piedi su un fianco, davanti o dietro al rinforzo
+      [[I.W / 2 - spI - 4, -Math.PI / 2], [xLx + spI + 4, Math.PI / 2]].forEach(([x, ry]) => {
+        for (let z = zR + spI + bw / 2 + 5; z <= zF - tb - bw / 2 - 5; z += 10)
+          for (let y = yInt0 + ySl0 + spI + bh / 2 + 5; y <= yTopX - spI - bh / 2 - 5; y += 20) cand.push([[x, y, z], 0, 0, ry]);
+      });
+      // se non c'è posto si prova con una basetta più compatta; altrimenti va fuori, sul retro
+      let ok = null;
+      for (const sc of [1, 0.75, 0.55]) { g.scale.setScalar(sc); ok = cand.find(c => libero(c[0], c[1], c[3])); if (ok) break; }
+      if (ok) {
+        const [posX, rotX, , rotY] = ok;
+        g.rotation.set(rotX, rotY || 0, 0);
+        parte(g, posX.map(m), rotX ? [0, 1, 0] : rotY ? [-Math.sign(rotY), 0, 0] : [0, 0, -1], xr ? 0.25 : 0.6, 'crossover', 'xo');
+      } else {
+        g.scale.setScalar(0.75); g.rotation.set(0, Math.PI, 0);
+        const yE = yT + 40 + bh * 0.4 < He / 2 - 10 ? yT + 40 + bh * 0.4 : Math.max(-He / 2 + bh * 0.4 + 10, yT - 40 - bh * 0.4);
+        parte(g, [0, m(yE), m(-De / 2 - 3)], [0, 0, -1], 0.6, 'crossoverEsterno', 'xo');
+        p.xoFuori = true;
       }
-      parte(g, [0, m(yX), m(zA + spI + 4)], [0, 0, -1], xr ? 0.25 : 0.6, 'crossover', 'xo');
     }
     // ---- viti ----
     const lv = t >= 18 ? 50 : 35, zb = -De / 2 + t / 2, zf = zF - t / 2, yF0 = yInt0 + p.yBaffle0, yF1 = yF0 + p.hBaffle;
@@ -1090,7 +1155,7 @@ const V3 = (() => { try {
     [-1, 1].forEach(sx => {
       lungo(yInt0, yInt0 + I.H, 150).forEach(y => vite([sx * We / 2, y, zb], [-sx, 0, 0], lv, [sx, 0, 0], 1));
       lungo(yF0, yF1, 150, 30).forEach(y => vite([sx * We / 2, y, zf], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-      if (refl && p.port.tipo === 'slot') [zF - 40, zF - p.port.l + 40].forEach(z => vite([sx * We / 2, yInt0 + p.slotH + t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
+      if (refl && p.port.tipo === 'slot') [zF - 40, zF - lO + 40].forEach(z => vite([sx * We / 2, yInt0 + p.slotH + t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
     });
     if (w.viti) for (let i = 0; i < w.viti; i++) {
       const a = Math.PI / 2 + i * 2 * Math.PI / w.viti + Math.PI / w.viti;

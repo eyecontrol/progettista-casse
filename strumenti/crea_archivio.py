@@ -37,6 +37,17 @@ def ambiti(b,m,t,inch):
     if 'casa' in a and 'ht' not in a and t=='sub': a.append('ht')
     return sorted(set(a))
 ESPL=set()
+
+# Link diretti: scheda (PDF o pagina tecnica del modello), pagina del produttore, negozio europeo in euro
+from urllib.parse import urlparse
+NEGOZI_EU=('soundimports.eu','monacor-webshop.com','rumoh.eu','thomann.')
+def negozioEU(u): return bool(u) and any(x in urlparse(u).netloc for x in NEGOZI_EU)
+def link_db(u):
+    if not u: return None,None
+    m=re.match(r'https?://products\.peerless-audio\.com/api/driver/(\d+)',u)
+    if m: return 'https://products.peerless-audio.com/pdf/'+m.group(1),None
+    if '/api/' in u: return None,None
+    return (u,None) if u.lower().split('?')[0].endswith('.pdf') else (None,u)
 def add(rec,key,esplicito=False):
     if key in out:
         o=out[key]
@@ -61,8 +72,8 @@ for e in DB:
     spl=e.get('sensitivity_db_1w_1m') or e.get('sensitivity_db_2_83v_1m')
     amb=ambiti(b,m,t,inch).split('|') if isinstance(ambiti(b,m,t,inch),str) else ambiti(b,m,t,inch)
     if k=='guitar_bass': amb=['strumenti']
-    url=(e.get('source_urls') or [None])[0]
-    rec=[b,m,t,e.get('impedance_nominal_ohm'),e.get('fs_hz'),e.get('qts'),e.get('qes'),e.get('vas_liters'),e.get('sd_cm2'),e.get('xmax_mm'),e.get('re_ohm'),e.get('le_mh'),spl,e.get('overall_diameter_mm'),e.get('mounting_diameter_mm'),e.get('depth_mm'),None,None,None,e.get('nominal_size_mm'),'|'.join(sorted(set(amb))),e.get('power_aes_watts') or e.get('power_long_term_watts'),url]
+    url,pag=link_db((e.get('source_urls') or [None])[0])
+    rec=[b,m,t,e.get('impedance_nominal_ohm'),e.get('fs_hz'),e.get('qts'),e.get('qes'),e.get('vas_liters'),e.get('sd_cm2'),e.get('xmax_mm'),e.get('re_ohm'),e.get('le_mh'),spl,e.get('overall_diameter_mm'),e.get('mounting_diameter_mm'),e.get('depth_mm'),None,None,None,e.get('nominal_size_mm'),'|'.join(sorted(set(amb))),e.get('power_aes_watts') or e.get('power_long_term_watts'),url,pag,None]
     add(rec,nk(b,m),True)
 TIPO_OI={'full-range':'full','coaxial':'coax','midrange':'mid','subwoofer':'sub','tweeter':'tweeter','amt':'tweeter'}
 for f in glob.glob('/tmp/src/openisd/packages/ui/public/drivers/*/*.json'):
@@ -77,12 +88,15 @@ for f in glob.glob('/tmp/src/openisd/packages/ui/public/drivers/*/*.json'):
     for tt in tl:
         if tt in TIPO_OI: t=TIPO_OI[tt]; break
     if not t: t=subowoof(g('Fs_hz'),inch,m) if 'subwoofer' in tl else ('woofer')
-    url=None
     ds=x.get('data_sources',{}).get('value') or {}
-    if isinstance(ds,dict):
-        for v in ds.values():
-            if isinstance(v,str) and v.startswith('http'): url=v; break
-    rec=[b,m,t,g('Znom_ohm'),g('Fs_hz'),g('Qts'),g('Qes'),g('Vas_m3',1000),g('Sd_m2',1e4),g('Xmax_m',1000),g('Re_ohm'),g('Le_H',1000),g('SPL_dB'),g('Outer_m',1000),None,g('Depth_m',1000),None,None,None,round(inch*25.4) if inch else None,'|'.join(ambiti(b,m,t,inch)),g('Pe_W'),url]
+    if not isinstance(ds,dict): ds={}
+    ok=lambda v: v if isinstance(v,str) and v.startswith('http') else None
+    url=ok(ds.get('manufacturer_datasheet')) or ok(ds.get('distributor_datasheet'))
+    if url and '/api/' in url: url=None
+    pag=ok(ds.get('manufacturer_product_page'))
+    if pag and '/api/' in pag: pag=None
+    acq=next((u for u in (ok(ds.get('distributor_product_page')),pag) if negozioEU(u)),None)
+    rec=[b,m,t,g('Znom_ohm'),g('Fs_hz'),g('Qts'),g('Qes'),g('Vas_m3',1000),g('Sd_m2',1e4),g('Xmax_m',1000),g('Re_ohm'),g('Le_H',1000),g('SPL_dB'),g('Outer_m',1000),None,g('Depth_m',1000),None,None,None,round(inch*25.4) if inch else None,'|'.join(ambiti(b,m,t,inch)),g('Pe_W'),url,pag,acq]
     add(rec,nk(b,m),True)
 # 1) boxdex
 for f in glob.glob(B+'/*/*/*.json'):
@@ -95,7 +109,10 @@ for f in glob.glob(B+'/*/*/*.json'):
         if not t: continue
     else: continue
     diam=round(inch*25.4) if inch else (round(d['exitInch']*25.4*2.5) if d.get('exitInch') else None)
-    rec=[b,m,t,d.get('impedanceOhm'),d.get('fsHz'),d.get('qts'),d.get('qes'),d.get('vasL'),d.get('sdCm2'),d.get('xmaxMm'),d.get('reOhm'),None,d.get('sensitivityDb') or d.get('sensitivityHornDb'),None,None,d.get('depthMm'),None,None,None,diam,'|'.join(ambiti(b,m,t,inch)),d.get('peW'),d.get('datasheetUrl') if str(d.get('datasheetUrl','')).startswith('http') else None]
+    rec=[b,m,t,d.get('impedanceOhm'),d.get('fsHz'),d.get('qts'),d.get('qes'),d.get('vasL'),d.get('sdCm2'),d.get('xmaxMm'),d.get('reOhm'),None,d.get('sensitivityDb') or d.get('sensitivityHornDb'),None,None,d.get('depthMm'),None,None,None,diam,'|'.join(ambiti(b,m,t,inch)),d.get('peW')]
+    u=str(d.get('datasheetUrl') or '')
+    u=u if u.startswith('http') and 'petoindominique' not in u else None
+    rec+= [None,None,u] if negozioEU(u) else [u,None,None]
     add(rec,nk(b,m))
 # 2) jamescarruthers (dimensioni di montaggio)
 def n(r,k):
@@ -113,7 +130,7 @@ for fn in ['jamescarruthers_speaker-drivers_HEAD_drivers.csv','partial.csv']:
         z=n(r,'impedance_ohm'); spl=n(r,'sensitivity_1w_1m_db')
         if not spl and n(r,'sensitivity_2v83_1m_db'): spl=n(r,'sensitivity_2v83_1m_db')-(10*math.log10(8/z) if z and z<8 else 0)
         spl=spl or n(r,'sensitivity_db')
-        rec=[b,m,t,z,n(r,'fs_hz'),n(r,'qts'),n(r,'qes'),n(r,'vas_l'),n(r,'sd_cm2'),n(r,'xmax_mm'),n(r,'re_ohm'),n(r,'le_mh'),round(spl,1) if spl else None,n(r,'overall_diameter_mm') or n(r,'overall_width_mm'),n(r,'cutout_diameter_mm') or n(r,'cutout_dimension_1_mm'),n(r,'mounting_depth_mm') or n(r,'overall_depth_mm'),n(r,'mounting_hole_count'),n(r,'bolt_circle_diameter_mm'),n(r,'mounting_hole_diameter_mm'),n(r,'nominal_diameter_mm') or (round(inch*25.4) if inch else None),'|'.join(ambiti(b,m,t,inch)),n(r,'power_rms_w'),None]
+        rec=[b,m,t,z,n(r,'fs_hz'),n(r,'qts'),n(r,'qes'),n(r,'vas_l'),n(r,'sd_cm2'),n(r,'xmax_mm'),n(r,'re_ohm'),n(r,'le_mh'),round(spl,1) if spl else None,n(r,'overall_diameter_mm') or n(r,'overall_width_mm'),n(r,'cutout_diameter_mm') or n(r,'cutout_dimension_1_mm'),n(r,'mounting_depth_mm') or n(r,'overall_depth_mm'),n(r,'mounting_hole_count'),n(r,'bolt_circle_diameter_mm'),n(r,'mounting_hole_diameter_mm'),n(r,'nominal_diameter_mm') or (round(inch*25.4) if inch else None),'|'.join(ambiti(b,m,t,inch)),n(r,'power_rms_w'),None,None,None]
         add(rec,nk(b,m))
 # marche con grafie diverse: tengo la più frequente
 cnt=collections.Counter(r[0] for r in out.values()); best={}
@@ -122,10 +139,8 @@ for b,k in cnt.items():
     if sl not in best or k>cnt[best[sl]]: best[sl]=b
 for r in out.values(): r[0]=best[slug(r[0])]
 rows=sorted(out.values(),key=lambda r:(r[0].lower(),r[1].lower()))
-for r in out.values():
-    if r[22] and r[22].startswith('https://www.petoindominique.fr/php/mysql_listehp3.php?marque='): r[22]='P:'+r[22].split('marque=')[1]
 rows=[[ (round(x,3) if isinstance(x,float) else (0 if x is None else x)) for x in r] for r in rows]
 c=collections.Counter(r[2] for r in rows); a=collections.Counter(x for r in rows for x in r[20].split('|'))
 print(len(rows),c,a,len(set(r[0] for r in rows)))
-js='/* Archivio altoparlanti. Fonti: driver-base (github.com/JonathanDCohen/driver-base, CC BY 4.0), OpenISD (openisd.app, MIT), Boxdex (github.com/blamas/boxdex, CC0), github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt","scheda"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
+js='/* Archivio altoparlanti. Fonti: driver-base (github.com/JonathanDCohen/driver-base, CC BY 4.0), OpenISD (openisd.app, MIT), Boxdex (github.com/blamas/boxdex, CC0), github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt","scheda","pagina","acquista"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
 open('/mnt/project-files/webapp/drivers.js','w').write(js); print(os.path.getsize('/mnt/project-files/webapp/drivers.js'))

@@ -200,11 +200,49 @@
     const mid = inp.xo && inp.xo.modo === '3vie' && inp.xo.mid ? inp.xo.mid : null;
     const cm = mid ? cameraMid(mid, t) : null;
     const wMinBase = Math.max(d.cut + 40, d.dout + 10 - 2 * t, tw ? tw.twDout + 20 : 0, cm ? cm.Wo + 10 : 0);
-    const dMin = Math.max(d.prof - tb + 50, 120);
+    const dMin = Math.max(d.prof - tb + 50, 120, cm ? cm.Do + 60 : 0);
 
     const maxI = { W: inp.maxW > 0 ? inp.maxW - 2 * t : 0, H: inp.maxH > 0 ? inp.maxH - 2 * t : 0, D: inp.maxD > 0 ? inp.maxD - t - tb : 0 };
     let dims = null, forzati = [], vPort = 0, vBrace = 0, slotH = 0, lPort = 0, brace = null, hBaffle = 0;
-    let gross = vNet + vDrv, riv = null, vImb = 0;
+    let gross = vNet + vDrv, riv = null, vImb = 0, portaKo = false;
+    // Dove sta il condotto: dritto, oppure piegato a L contro il retro quando è più lungo della cassa.
+    // lh = tratto orizzontale misurato dalla faccia esterna del frontale, lv = tratto verticale che sale lungo il retro.
+    const spazioPorta = (L, pr) => {
+      const spL = riv ? riv.sp : 25;
+      if (port.tipo === 'slot') {
+        const h = pr.h, dritto = tb + dims.D - Math.max(h, 25);
+        if (L <= dritto) return { ok: true, lh: L };
+        const lh = tb + dims.D - h, lv = Math.max(30, L - lh - t);
+        const lvMax = dims.H - h - t - Math.max(h + spL + 10, 70);
+        const okMag = dims.D - h - t >= d.prof - tb + 10;
+        return { ok: okMag && lv <= lvMax, lh, lv, piega: true, max: okMag && lvMax > 30 ? lh + t + lvMax : dritto };
+      }
+      const dOut = pr.dia + 6, gap = Math.max(t, spL) + 5, dritto = tb + dims.D - Math.max(spL + 10, dOut / 2 + 10, 30);
+      if (L <= dritto) return { ok: true, lh: L };
+      const lh = tb + dims.D - gap - dOut / 2, lv = Math.max(dOut, L - lh);
+      const lvMax = dims.H - spL - pr.dia * 0.75 - (dOut / 2 + 20);
+      const okMag = dims.D - gap - dOut >= d.prof - tb + 5;
+      return { ok: okMag && lv <= lvMax, lh, lv, gap, piega: true, max: okMag && lvMax > dOut ? lh + lvMax : dritto };
+    };
+    // Se il condotto proprio non entra (o è più corto del frontale) si sposta l'accordo quanto basta perché ci stia
+    const lungPorta = fb => port.tipo === 'slot' ? lunghezzaCondotto(port.sp, fb, vNet, 0.932) : lunghezzaCondotto(port.sp / port.n, fb, vNet / port.n);
+    const fbPerLunghezza = L => {
+      const nT = port.tipo === 'slot' ? 1 : port.n, a = port.sp / nT / 1e4, dv = 2 * Math.sqrt(a / Math.PI), k = port.tipo === 'slot' ? 0.932 : 0.732;
+      return Math.sqrt(C * C * a / (4 * Math.PI ** 2 * (vNet / nT / 1000) * (L / 1000 + k * dv)));
+    };
+    const sistemaAccordo = () => {
+      let g = spazioPorta(lPort, { h: slotH, dia: port.dia }), fbN = null, msg = '';
+      if (!g.ok && g.max > tb + 25) { fbN = fbPerLunghezza(g.max - 2); msg = 'Il condotto non entrava nella cassa: ho alzato'; }
+      else if (lPort < tb + 25) { fbN = fbPerLunghezza(tb + 25); msg = 'Il condotto veniva più corto del frontale: ho abbassato'; }
+      if (fbN) {
+        al = allineamento(d, inp.tipo, inp.suono, { vb: vNet, fb: fbN });
+        lPort = lungPorta(al.fb); g = spazioPorta(lPort, { h: slotH, dia: port.dia });
+        avvisi.push(`${msg} l'accordo a ${al.fb.toFixed(0)} Hz perché ci stia (F3 ${Math.round(al.curva.f3)} Hz). Per tenere il suono scelto servono misure diverse.`);
+      }
+      port.l = lPort; port.geo = g; port.lOriz = g.lh; port.piega = g.piega ? { lh: g.lh, lv: g.lv, gap: g.gap || 0 } : null;
+      port.v = velocita(d, al.fb, port.sp);
+      return g;
+    };
     for (let it = 0; it < 12; it++) {
       const portH = reflex && port.tipo === 'slot' ? slotH + t : 0;
       const baseTubi = reflex && port.tipo === 'tubo' && port.dOut ? port.dOut + 40 : 20;
@@ -215,9 +253,11 @@
       if (inp.dFisso > 0) fisso.D = inp.dFisso - t - tb;
       // il condotto può allungare la cassa al massimo fino a una profondità pari all'altezza naturale
       const nat = tutteFisse ? null : adatta(gross, r, { H: hMin, W: wMinBase, D: dMin }, fisso, maxI);
-      let dMinP = reflex && lPort && nat ? Math.max(dMin, Math.min(lPort - tb + 40, nat.H)) : dMin;
+      let dMinP = reflex && lPort && nat ? Math.max(dMin, portaKo ? lPort - tb + 40 : Math.min(lPort - tb + 40, nat.H)) : dMin;
+      if (cm) dMinP = Math.max(dMinP, cm.Do + (riv ? riv.sp : 25) + 10);
       if (maxI.D > 0) dMinP = Math.min(dMinP, Math.max(dMin, maxI.D));
-      dims = tutteFisse ? { H: Math.max(50, fisso.H), W: Math.max(50, fisso.W), D: Math.max(50, fisso.D) }
+      // misure esatte: mai sotto il minimo fisico per gli altoparlanti, il condotto e la camera del mid
+      dims = tutteFisse ? { H: Math.max(hMin, fisso.H), W: Math.max(wMinBase, fisso.W), D: Math.max(dMin, fisso.D) }
                         : adatta(gross, r, { H: hMin, W: wMinBase, D: dMinP }, fisso, maxI);
       if (!tutteFisse && (maxI.W || maxI.H || maxI.D) && dims.H * dims.W * dims.D / 1e6 < gross * 0.99) stretto = true;
       if (stretto) {
@@ -230,7 +270,7 @@
       dims = { H: Math.round(dims.H), W: Math.round(dims.W), D: Math.round(dims.D) };
 
       if (reflex) {
-        const n = Math.max(1, inp.porta.n || 1);
+        let n = Math.max(1, inp.porta.n || 1);
         const calcola = (sp, giu) => {
           if (port.tipo === 'slot') {
             const h = Math.max(giu ? 6 : 15, Math.ceil(sp * 100 / dims.W));
@@ -244,11 +284,24 @@
         };
         let sp = port.spMin, pr = calcola(sp, false);
         port.ridotto = false;
+        // condotto più corto del frontale (la correzione di bordo supera la lunghezza): si allarga finché ha una lunghezza vera
+        const spCap = dims.W * dims.H / 100 / 4;
+        for (let k = 0; k < 120 && pr.l < tb + 25 && sp < spCap; k++) {
+          // con i tubi al diametro massimo si aggiunge un tubo (la correzione di bordo per tubo cala)
+          if (port.tipo === 'tubo' && pr.dia >= TUBI[TUBI.length - 1] && (n + 1) * (pr.dia + 16) < dims.W) n++;
+          else sp *= 1.08;
+          pr = calcola(sp, false);
+        }
         let limite = tutteFisse || inp.dFisso > 0 || !nat ? dims.D : Math.max(dims.D, nat.H);
         if (maxI.D > 0) limite = Math.min(limite, Math.max(dims.D, maxI.D));
-        for (let k = 0; k < 60 && pr.l - tb > limite - 35 && sp > 0.5; k++) { sp *= 0.92; pr = calcola(sp, true); port.ridotto = true; }
-        lPort = pr.l; port.sp = pr.sp;
-        const inBox = Math.min(Math.max(0, lPort - tb), dims.D - 30);
+        // si stringe il condotto solo se non entra né dritto né piegato a L (e la cassa non può allungarsi)
+        for (let k = 0; k < 60 && pr.l - tb > limite - 35 && !spazioPorta(pr.l, pr).ok && sp > 0.5; k++) { sp *= 0.92; pr = calcola(sp, true); port.ridotto = true; }
+        let geo = spazioPorta(pr.l, pr);
+        portaKo = !geo.ok;
+        // ultimi giri: la cassa è ormai decisa, il condotto deve starci per forza
+        if (it >= 9) for (let k = 0; k < 80 && !geo.ok && sp > 0.3; k++) { sp *= 0.93; pr = calcola(sp, true); port.ridotto = true; geo = spazioPorta(pr.l, pr); }
+        lPort = pr.l; port.sp = pr.sp; port.geo = geo;
+        const inBox = Math.max(0, geo.lh - tb) + (geo.lv || 0);
         if (port.tipo === 'slot') {
           slotH = pr.h; port.alto = slotH; port.largo = dims.W;
           vPort = (slotH + t) * dims.W * inBox / 1e6;
@@ -260,7 +313,10 @@
       // Rinforzo a finestra dietro al magnete
       const zBrace = d.prof - tb + 15;
       hBaffle = dims.H - (reflex && port.tipo === 'slot' ? slotH + t : 0);
-      if (inp.rinforzo && dims.D - zBrace > t + 30 && !(cm && cm.Do > zBrace - t - 5)) {
+      // niente rinforzo se lo attraversano i tubi o se tocca il condotto piegato o l'imbottitura del retro
+      const gP = reflex && port.geo, spR = riv ? riv.sp : 25;
+      const bracePorta = gP && ((port.tipo === 'tubo' && gP.lh - tb > zBrace - 10) || (port.tipo === 'slot' && gP.piega && dims.D - slotH - t - spR - 5 < zBrace + t));
+      if (inp.rinforzo && dims.D - zBrace - t > Math.max(30, spR + (tw ? 70 : 10)) && !bracePorta && !(cm && cm.Do > zBrace - t - 5)) {
         const hb = hBaffle, f = Math.min(70, dims.W / 5, hb / 5);
         brace = { w: dims.W, h: hb, z: zBrace, f };
         vBrace = t * (dims.W * hb - (dims.W - 2 * f) * (hb - 2 * f)) / 1e6; brace.v = vBrace;
@@ -286,6 +342,8 @@
     if (fuori.length) avvisi.push(`L'altoparlante non entra nello spazio: servono almeno ${fuori.map(([k, n]) => `${n} ${Math.ceil(ext0[k])} mm`).join(', ')}.`);
     if (stretto) avvisi.push(`Nello spazio indicato non ci stanno i ${vObiettivo.toFixed(0)} L del suono scelto: ci stanno ${vNet.toFixed(0)} L. Ho ri-accordato la cassa, la F3 passa da ${Math.round(f3Obiettivo)} a ${Math.round(al.curva.f3)} Hz. Per tenere il suono serve più spazio${inp.tipo === 'reflex' ? ', oppure scegli "Bassi potenti" che chiede meno volume' : ''}.`);
     if (tutteFisse) {
+      const alz = [['W', 'larghezza'], ['H', 'altezza'], ['D', 'profondità']].filter(([k]) => ext0[k] > inp[k.toLowerCase() + 'Fisso'] + 1);
+      if (alz.length) avvisi.push(`Le misure scelte sono troppo piccole per costruire la cassa con questi altoparlanti: ho portato ${alz.map(([k, n]) => `${n === 'altezza' ? "l'" : 'la '}${n} a ${Math.round(ext0[k])} mm`).join(', ')}, il minimo indispensabile.`);
       if (dims.W < d.cut + 20) avvisi.push(`Larghezza interna ${dims.W} mm: il foro dell'altoparlante (Ø ${d.cut}) non ci sta. Allarga la cassa.`);
       if (dims.W + 2 * t < d.dout) avvisi.push(`Il bordo dell'altoparlante (Ø ${d.dout}) è più largo del frontale (${dims.W + 2 * t} mm).`);
       if (dims.D < d.prof - tb + 20) avvisi.push(`Profondità interna ${dims.D} mm: il magnete tocca il retro (servono almeno ${Math.ceil(d.prof - tb + 20)} mm interni).`);
@@ -294,10 +352,8 @@
     const vReale = dims.H * dims.W * dims.D / 1e6;
 
     if (reflex) {
-      port.l = lPort;
-      port.v = velocita(d, al.fb, port.sp);
+      const g = sistemaAccordo();
       port.fPipe = C / (2 * (lPort / 1000)) ;
-      if (lPort - tb > dims.D - 35) avvisi.push(`Il condotto (${lPort.toFixed(0)} mm) è più lungo della profondità interna (${dims.D} mm): piegalo a L, usa più tubi corti, passa al tubo tondo o aumenta la profondità.`);
       if (lPort < tb + 10) avvisi.push('Il condotto risulta più corto dello spessore del pannello: riduci l\'area del condotto o abbassa la frequenza di accordo.');
       if (port.ridotto && port.v > 17) avvisi.push(`Condotto ristretto per farlo stare nella cassa: l'aria arriva a ${port.v.toFixed(0)} m/s a pieno volume. Va bene ad ascolto normale; per alzare molto il volume usa una cassa più profonda o la cassa chiusa.`);
       else if (port.v > 20) avvisi.push(`Velocità nel condotto ${port.v.toFixed(0)} m/s: rischio di soffi.`);
@@ -341,12 +397,15 @@
       camera = null;
       const extra = dims.H * dims.W * dims.D / 1e6 - vDrv - vPort - vBrace - vImb - vNet;
       if (extra > vNet * 0.03) {
-        const serve = Math.max(d.prof - tb + 25, reflex ? Math.min(Math.max(0, lPort - tb), dims.D) + 30 : 0, brace ? brace.z + t + 10 : 0);
+        const pg = reflex && port.piega;
+        const serve = pg ? dims.D : Math.max(d.prof - tb + 25, reflex ? Math.min(Math.max(0, lPort - tb), dims.D) + 30 : 0, brace ? brace.z + t + 10 : 0, cm ? cm.Do + 10 : 0);
         const xRetro = Math.max(t + 5, extra * 1e6 / (dims.W * dims.H));
         const alti = [fori.woofer.y + d.dout / 2, fori.tweeter ? fori.tweeter.y + fori.tweeter.dout / 2 : 0, fori.mid ? fori.mid.y + cm.Ho / 2 + t : 0].map(y => y + yBaffle0);
-        const liberoSopra = dims.H - Math.max(...alti) - 15;
+        let liberoSopra = dims.H - Math.max(...alti) - 15;
+        // con il condotto piegato la bocca in alto deve restare libera
+        if (pg) liberoSopra = Math.min(liberoSopra, port.tipo === 'slot' ? dims.H - (slotH + t + pg.lv) - slotH - 15 : dims.H - (port.dOut / 2 + 20 + pg.lv) - port.dia - 15);
         const yCielo = Math.max(t + 5, extra * 1e6 / (dims.W * dims.D));
-        const xMax = Math.max(0, dims.D - serve);
+        const xMax = Math.max(0, dims.D - serve - t);
         if (xRetro <= xMax) camera = { retro: Math.round(xRetro), v: extra };
         else if (yCielo <= liberoSopra) { if (brace && pass === 0) { togliBrace(); continue; } camera = { cielo: Math.round(yCielo), v: extra }; }
         else {
@@ -358,8 +417,9 @@
           let tolto = toltoR + dims.W * (dims.D - xr) * ycOk / 1e6;
           // ancora troppo: una parete laterale finta, lontana dal foro e dai tubi
           const Ha = dims.H - ycOk - (reflex && port.tipo === 'slot' ? slotH + t : 0), Da = dims.D - xr;
-          let zMax = (dims.W - d.cut) / 2 - 15;
+          let zMax = pg ? 0 : (dims.W - d.cut) / 2 - 15;
           if (fori.tubi) fori.tubi.forEach(tu => { zMax = Math.min(zMax, tu.x - tu.d / 2 - 10); });
+          if (cm) zMax = Math.min(zMax, (dims.W - cm.Wo) / 2 - 10);
           const zNec = (extra - tolto) * 1e6 / (Ha * Da);
           const zs = extra - tolto > vNet * 0.03 ? Math.min(zNec, zMax) : 0;
           const zsOk = zs > t + 5 ? zs : 0;
@@ -370,12 +430,23 @@
           if (extra - tolto > vNet * 0.03) {
             vNet = vNet + (extra - tolto);
             al = allineamento(d, inp.tipo, inp.suono, { vb: vNet, fb: (inp.manuale && inp.manuale.fb) || (reflex ? fbOttimale(d, vNet, inp.suono) : null) });
-            if (reflex) { port.l = lPort = lunghezzaCondotto(port.tipo === 'slot' ? port.sp : port.sp / port.n, al.fb, port.tipo === 'slot' ? vNet : vNet / port.n, port.tipo === 'slot' ? 0.932 : 0.732); port.v = velocita(d, al.fb, port.sp); }
+            if (reflex) {
+              lPort = lungPorta(al.fb);
+              sistemaAccordo();
+            }
             avvisi.push(camera ? `La camera morta toglie solo ${camera.v.toFixed(1)} L: restano ${vNet.toFixed(1)} L invece di ${vObiettivo.toFixed(1)} L, F3 ${Math.round(al.curva.f3)} Hz.` : 'Non c\'è spazio per una camera morta: la cassa usa tutto il volume.');
           }
         }
       }
       break;
+    }
+
+    if (reflex) {
+      const g = port.geo;
+      if (g.piega && g.ok) avvisi.push(port.tipo === 'slot'
+        ? `Il condotto (${lPort.toFixed(0)} mm) è più lungo della cassa: è piegato a L. La mensola corre sul fondo per ${Math.round(g.lh)} mm e un pannello verticale alto ${Math.round(g.lv)} mm, a ${slotH} mm dal retro, lo fa risalire lungo il retro.`
+        : `I tubi (${lPort.toFixed(0)} mm) sono più lunghi della cassa: sono piegati a L con una curva a 90°. Tratto dritto ${Math.round(g.lh)} mm dalla faccia del frontale, poi ${Math.round(g.lv)} mm in verticale lungo il retro.`);
+      if (!g.ok) avvisi.push(`Il condotto (${lPort.toFixed(0)} mm) non entra nella cassa nemmeno piegato a L: aumenta la profondità o l'altezza, o scegli un suono che chiede meno volume.`);
     }
 
     // Pannelli
@@ -388,7 +459,8 @@
       tag('Frontale interno (doppio baffle)', 1, dims.W, hBaffle, t, { id: 'fr2', fori: true });
     } else tag('Frontale (con fori)', 1, dims.W, hBaffle, t, { id: 'fr', fori: true });
     tag('Retro', 1, dims.W, dims.H, t, { id: 're', terminale: true });
-    if (reflex && port.tipo === 'slot') tag('Mensola condotto', 1, dims.W, lPort, t, { id: 'ms' });
+    if (reflex && port.tipo === 'slot') tag('Mensola condotto', 1, dims.W, port.lOriz, t, { id: 'ms' });
+    if (reflex && port.tipo === 'slot' && port.piega) tag('Pannello verticale condotto', 1, dims.W, port.piega.lv, t, { id: 'mv' });
     if (brace) tag('Rinforzo a finestra', 1, brace.w, brace.h, t, { id: 'rf', finestra: brace.f });
     if (camera && camera.retro) tag('Divisorio camera morta (verticale)', 1, dims.W, dims.H - (camera.cielo || 0), t, { id: 'cm' });
     if (camera && camera.cielo) tag('Divisorio camera morta (orizzontale)', 1, dims.W, dims.D - (camera.retro || 0), t, { id: 'cm2' });
@@ -399,8 +471,28 @@
     }
     if (camera && camera.fianco) tag('Divisorio camera morta (laterale)', 1, dims.D - (camera.retro || 0), dims.H - (camera.cielo || 0) - (camera.cielo ? t : 0) - (reflex && port.tipo === 'slot' ? slotH + t : 0), t, { id: 'cm3' });
 
+    // Attacchi sul retro: dentro il pannello, lontani dal condotto, dalla mensola e dalla camera morta
+    let term = null;
+    {
+      const misura = k => k === 'vaschetta' ? (inp.terminale || 60) + 24 : k === 'speakon' ? 31 : 26;
+      const slotB = reflex && port.tipo === 'slot';
+      let yMin = slotB ? slotH + t + 5 : 5;
+      if (slotB && port.piega) yMin = slotH + t + port.piega.lv + slotH + 5;
+      let yMax = dims.H - 5;
+      if (camera && camera.cielo && dims.H - camera.cielo - t - yMin > 40) yMax = dims.H - camera.cielo - t - 5;
+      const prova = k => { const sz = misura(k); return sz <= dims.W - 10 && yMin + sz <= yMax ? sz : 0; };
+      let at = inp.attacchi || 'vaschetta', sz = prova(at);
+      if (!sz) {
+        const alt = ['banana', 'speakon'].find(k => k !== at && prova(k));
+        if (alt) { avvisi.push(`Sul retro non c'è posto per ${at === 'vaschetta' ? 'la vaschetta' : 'questi attacchi'}: uso ${alt === 'banana' ? 'due morsetti a banana' : 'una presa Speakon'}.`); at = alt; sz = prova(alt); }
+        else { sz = misura(at); avvisi.push('Sul retro non c\'è spazio per gli attacchi: fai passare il cavo da un foro sigillato o montali sul fianco.'); }
+      }
+      const y = Math.max(yMin + sz / 2, Math.min(Math.min(dims.H * 0.25, 160), yMax - sz / 2));
+      term = { at, y: Math.round(y), sz };
+    }
+
     return {
-      inp, d, al, ebp: e, vNet, vDrv, vPort, vBrace, gross, vReale, int: dims, ext, t, tb,
+      inp, d, al, ebp: e, term, vNet, vDrv, vPort, vBrace, gross, vReale, int: dims, ext, t, tb,
       port, brace, hBaffle, yBaffle0, slotH, fori, pannelli: P, avvisi, tutteFisse, forzati, stretto, riv, vImb, vObiettivo, f3Obiettivo, camera, mid, camMid: cm
     };
   }
@@ -562,7 +654,7 @@
       if (p.fori.tubi) p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d));
     }
     if (pan.terminale) {
-      const y = Math.min(pan.b * 0.25, 160), at = p.inp.attacchi || 'vaschetta';
+      const y = p.term ? p.term.y : Math.min(pan.b * 0.25, 160), at = p.term ? p.term.at : p.inp.attacchi || 'vaschetta';
       if (at === 'banana') { cerchio(pan.a / 2 - 9.5, y, 10); cerchio(pan.a / 2 + 9.5, y, 10); }
       else if (at === 'speakon') cerchio(pan.a / 2, y, 24);
       else cerchio(pan.a / 2, y, p.inp.terminale || 60);
