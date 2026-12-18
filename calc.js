@@ -196,8 +196,10 @@
     }
 
     const r = (PROPORZIONI[inp.prop] || PROPORZIONI.aurea).r;
-    const tw = inp.xo && inp.xo.modo === '2vie' ? inp.xo : null;
-    const wMinBase = Math.max(d.cut + 40, d.dout + 10 - 2 * t, tw ? tw.twDout + 20 : 0);
+    const tw = inp.xo && (inp.xo.modo === '2vie' || inp.xo.modo === '3vie') ? inp.xo : null;
+    const mid = inp.xo && inp.xo.modo === '3vie' && inp.xo.mid ? inp.xo.mid : null;
+    const cm = mid ? cameraMid(mid, t) : null;
+    const wMinBase = Math.max(d.cut + 40, d.dout + 10 - 2 * t, tw ? tw.twDout + 20 : 0, cm ? cm.Wo + 10 : 0);
     const dMin = Math.max(d.prof - tb + 50, 120);
 
     const maxI = { W: inp.maxW > 0 ? inp.maxW - 2 * t : 0, H: inp.maxH > 0 ? inp.maxH - 2 * t : 0, D: inp.maxD > 0 ? inp.maxD - t - tb : 0 };
@@ -206,7 +208,7 @@
     for (let it = 0; it < 12; it++) {
       const portH = reflex && port.tipo === 'slot' ? slotH + t : 0;
       const baseTubi = reflex && port.tipo === 'tubo' && port.dOut ? port.dOut + 40 : 20;
-      const hMin = portH + baseTubi + d.dout + (tw ? tw.twDout + 20 : 0) + 20;
+      const hMin = portH + baseTubi + d.dout + (tw ? tw.twDout + 20 : 0) + (cm ? Math.max(mid.dout, cm.Ho) + 10 : 0) + 20;
       const fisso = {};
       if (inp.wFisso > 0) fisso.W = inp.wFisso - 2 * t;
       if (inp.hFisso > 0) fisso.H = inp.hFisso - 2 * t;
@@ -258,11 +260,12 @@
       // Rinforzo a finestra dietro al magnete
       const zBrace = d.prof - tb + 15;
       hBaffle = dims.H - (reflex && port.tipo === 'slot' ? slotH + t : 0);
-      if (inp.rinforzo && dims.D - zBrace > t + 30) {
+      if (inp.rinforzo && dims.D - zBrace > t + 30 && !(cm && cm.Do > zBrace - t - 5)) {
         const hb = hBaffle, f = Math.min(70, dims.W / 5, hb / 5);
         brace = { w: dims.W, h: hb, z: zBrace, f };
         vBrace = t * (dims.W * hb - (dims.W - 2 * f) * (hb - 2 * f)) / 1e6;
       } else brace = null;
+      vBrace += cm ? cm.vOut : 0;
       const vN = Math.max(1, dims.H * dims.W * dims.D / 1e6 - vDrv - vPort - vBrace - vImb);
       if (tutteFisse && inp.ottimizza && vN > vObiettivo * 1.03) {
         // troppo volume: si tiene quello ottimale e il resto va in una camera morta
@@ -308,8 +311,14 @@
     const yBaffle0 = reflex && port.tipo === 'slot' ? slotH + t : 0;
     const tubiFr = reflex && port.tipo === 'tubo';
     const base = tubiFr ? port.dOut + 40 : 20;
-    let cyW, cyT = null;
-    if (tw) {
+    let cyW, cyT = null, cyM = null;
+    if (tw && mid) {
+      const hM = Math.max(mid.dout, cm.Ho);
+      const extra = Math.max(0, (hBaffle - base - d.dout - hM - tw.twDout - 40) / 4);
+      cyW = base + d.dout / 2 + extra;
+      cyM = cyW + d.dout / 2 + 10 + hM / 2 + extra * 0.5;
+      cyT = cyM + hM / 2 + 5 + tw.twDout / 2 + extra * 0.3;
+    } else if (tw) {
       const extra = Math.max(0, (hBaffle - base - d.dout - tw.twDout - 30) / 3);
       cyW = base + d.dout / 2 + extra;
       cyT = cyW + d.dout / 2 + 10 + tw.twDout / 2 + extra * 0.5;
@@ -318,6 +327,7 @@
       avvisi.push('Gli altoparlanti non entrano bene sul frontale: aumenta l\'altezza o sposta il condotto sul retro.');
     const fori = { woofer: { x: dims.W / 2, y: cyW, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout } };
     if (tw) fori.tweeter = { x: dims.W / 2, y: cyT, d: tw.twCut, dout: tw.twDout };
+    if (mid) fori.mid = { x: dims.W / 2, y: cyM, d: mid.cut, dout: mid.dout, prof: mid.prof, cam: cm };
     if (tubiFr) {
       const n = port.n, passo = dims.W / n;
       fori.tubi = Array.from({ length: n }, (_, i) => ({ x: passo * (i + 0.5), y: port.dOut / 2 + 20, d: port.dOut }));
@@ -330,7 +340,7 @@
       if (extra > vNet * 0.03) {
         const serve = Math.max(d.prof - tb + 25, reflex ? Math.min(Math.max(0, lPort - tb), dims.D) + 30 : 0, brace ? brace.z + t + 10 : 0);
         const xRetro = Math.max(t + 5, extra * 1e6 / (dims.W * dims.H));
-        const alti = [fori.woofer.y + d.dout / 2, fori.tweeter ? fori.tweeter.y + fori.tweeter.dout / 2 : 0].map(y => y + yBaffle0);
+        const alti = [fori.woofer.y + d.dout / 2, fori.tweeter ? fori.tweeter.y + fori.tweeter.dout / 2 : 0, fori.mid ? fori.mid.y + cm.Ho / 2 + t : 0].map(y => y + yBaffle0);
         const liberoSopra = dims.H - Math.max(...alti) - 15;
         const yCielo = Math.max(t + 5, extra * 1e6 / (dims.W * dims.D));
         const xMax = Math.max(0, dims.D - serve);
@@ -377,12 +387,30 @@
     if (brace) tag('Rinforzo a finestra', 1, brace.w, brace.h, t, { id: 'rf', finestra: brace.f });
     if (camera && camera.retro) tag('Divisorio camera morta (verticale)', 1, dims.W, dims.H - (camera.cielo || 0), t, { id: 'cm' });
     if (camera && camera.cielo) tag('Divisorio camera morta (orizzontale)', 1, dims.W, dims.D - (camera.retro || 0), t, { id: 'cm2' });
+    if (cm) {
+      tag('Camera mid: retro', 1, cm.W, cm.H, t, { id: 'mr' });
+      tag('Camera mid: fianchi', 2, cm.D, cm.H, t, { id: 'mf' });
+      tag('Camera mid: cielo e fondo', 2, cm.W + 2 * t, cm.D + t, t, { id: 'mc' });
+    }
     if (camera && camera.fianco) tag('Divisorio camera morta (laterale)', 1, dims.D - (camera.retro || 0), dims.H - (camera.cielo || 0), t, { id: 'cm3' });
 
     return {
       inp, d, al, ebp: e, vNet, vDrv, vPort, vBrace, gross, vReale, int: dims, ext, t, tb,
-      port, brace, hBaffle, yBaffle0, slotH, fori, pannelli: P, avvisi, tutteFisse, forzati, stretto, riv, vImb, vObiettivo, f3Obiettivo, camera
+      port, brace, hBaffle, yBaffle0, slotH, fori, pannelli: P, avvisi, tutteFisse, forzati, stretto, riv, vImb, vObiettivo, f3Obiettivo, camera, mid, camMid: cm
     };
+  }
+
+  // Camera chiusa per il midrange: volume per Qtc 0,707 (o stimato dal diametro), misure interne e ingombro
+  function cameraMid(m, t) {
+    let vb;
+    if (m.vas > 0 && m.qts > 0 && m.qts < 0.6) vb = m.vas / ((0.707 / m.qts) ** 2 - 1);
+    else vb = Math.max(0.5, (m.sd || Math.PI * (m.cut / 20) ** 2 * 0.8) * 0.03);
+    vb = Math.min(Math.max(vb, 0.4), 12);
+    const W = Math.round(Math.max(m.dout - 2 * t + 10, m.cut + 20)), H = W;
+    let D = Math.round(vb * 1e6 / (W * H));
+    D = Math.max(D, Math.round(m.prof + 20));
+    const vReal = W * H * D / 1e6;
+    return { vb: +vb.toFixed(2), vReal: +vReal.toFixed(2), W, H, D, Wo: W + 2 * t, Ho: H + 2 * t, Do: D + t, vOut: (W + 2 * t) * (H + 2 * t) * (D + t) / 1e6 };
   }
 
   // ---------- Imbottitura ----------
@@ -430,7 +458,21 @@
       const sub = p.inp.tipo === 'reflex' ? Math.round(p.al.fb * 0.8) : null;
       return { modo: 'sub', lp, sub };
     }
-    if (xo.modo !== '2vie') return { modo: xo.modo };
+    if (xo.modo !== '2vie' && xo.modo !== '3vie') return { modo: xo.modo };
+    if (xo.modo === '3vie' && xo.mid) {
+      const f1 = xo.fc1, f2 = xo.fc, ord = xoFormule[xo.ordine] || xoFormule.lr2;
+      const Zw = d.re ? d.re * 1.25 : d.z, Zm = xo.mid.re ? xo.mid.re * 1.25 : xo.mid.z;
+      const ser = (l, pre) => l.map((c, i) => Object.assign(c, { serie: i % 2 === 0, com: commerciale(c.v, c.tipo), c: pre ? c.c.replace(/\d/, m => pre + m) : c.c }));
+      const lp = ser(ord.lp(Zw, f1));
+      const mhp = ser(ord.hp(Zm, f1), 'M'), mlp = ser(ord.lp(Zm, f2), 'M');
+      mlp.forEach((c, i) => { c.c = c.c.replace(/\d+$/, n => String(+n + mhp.length)); });
+      const hp = ser(ord.hp(xo.twZ, f2));
+      const rif = d.spl || Math.min(xo.mid.spl || 99, xo.twSpl);
+      const pad = (spl, Z) => { const att = Math.max(0, (spl || rif) - rif); if (att <= 0.4) return null; const k = 10 ** (-att / 20); return { att: +att.toFixed(1), R1: +(Z * (1 - k)).toFixed(2), R2: +(Z * k / (1 - k)).toFixed(2) }; };
+      let zobel = null;
+      if (d.re && d.le) zobel = { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) };
+      return { modo: '3vie', f: f2, f1, ord, lp, mid: [...mhp, ...mlp], hp, zobel, lpad: pad(xo.twSpl, xo.twZ), lpadMid: pad(xo.mid.spl, Zm), invertiTweeter: false, invertiMid: ord.inv, Zm };
+    }
     const f = xo.fc, ord = xoFormule[xo.ordine] || xoFormule.lr2;
     const Zw = d.re ? d.re * 1.25 : d.z;
     const lp = ord.lp(Zw, f).map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
@@ -511,6 +553,7 @@
         cerchio(w.x + Math.cos(a) * w.cViti / 2, w.y + Math.sin(a) * w.cViti / 2, w.dViti);
       }
       if (p.fori.tweeter) cerchio(p.fori.tweeter.x, p.fori.tweeter.y, p.fori.tweeter.d);
+      if (p.fori.mid) cerchio(p.fori.mid.x, p.fori.mid.y, p.fori.mid.d);
       if (p.fori.tubi) p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d));
     }
     if (pan.terminale) {
@@ -523,6 +566,6 @@
   }
 
   const api = { SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
-    velocita, fbOttimale, progetta, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
+    velocita, fbOttimale, progetta, cameraMid, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
   if (typeof module !== 'undefined') module.exports = api; else g.Calc = api;
 })(this);

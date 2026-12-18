@@ -158,9 +158,10 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
     <fieldset>
      <legend>Altoparlante</legend>
      <div class="g2" style="margin-bottom:8px">
-      <label><span>Marca</span><select id="fMarca"></select></label>
+      <label><span>Uso</span><select id="fAmbito"><option value="">Tutti</option><option value="casa">Casa e Hi-Fi</option><option value="ht">Home theater e cinema in casa</option><option value="auto">Auto (car audio)</option><option value="pro">Pro, cinema e concerti</option></select></label>
       <label><span>Tipologia</span><select id="fTipo"><option value="">Tutte</option><option value="sub">Subwoofer</option><option value="woofer">Woofer e mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option></select></label>
      </div>
+     <label style="margin-bottom:8px"><span>Marca</span><select id="fMarca"></select></label>
      <input type="search" id="fTesto" placeholder="Cerca modello o codice (es. 18W, 8&quot;)" style="margin-bottom:8px;width:100%">
      <p id="fConta" style="color:#bdb5a8;font-size:13px;margin:0 0 4px"></p>
      <div class="row" style="margin-bottom:8px">
@@ -168,6 +169,7 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
       <button type="button" id="nuovoDrv">Nuovo</button>
       <button type="button" id="salvaDrv">Salva</button>
      </div>
+     <label id="tipoFixL" style="margin-bottom:8px"><span>Tipologia di questo altoparlante (correggila se è sbagliata)</span><select id="tipoFix"><option value="sub">Subwoofer</option><option value="woofer">Woofer o mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option></select></label>
      <div class="row" id="cercaBox" hidden style="margin-bottom:8px">
       <input type="text" id="cercaModello" placeholder="Modello, es. Focal 46 KX 4" style="flex:1 1 180px">
       <button type="button" class="pri" id="cerca">Cerca dati</button>
@@ -304,10 +306,23 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
  <div class="two">
   <div id="xoDati"></div>
   <div class="card">
-   <label>Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option></select></label>
+   <label>Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option><option value="3vie">3 vie passivo, woofer + mid + tweeter</option></select></label>
    <div id="xo2" class="g2" style="margin-top:10px">
-    <label>Frequenza di taglio Hz<input type="number" id="xoFc" data-k="xoFc"></label>
+    <label><span id="lxoFc">Frequenza di taglio Hz</span><input type="number" id="xoFc" data-k="xoFc"></label>
     <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
+    <div id="xo3" class="g2" style="grid-column:1/-1">
+     <label>Taglio woofer → mid Hz<input type="number" id="xoFc1" data-k="xoFc1"></label>
+     <label style="grid-column:1/-1">Midrange dall'archivio<select id="midLib"></select></label>
+     <label>Mid Z Ω<input type="number" step="any" id="midZ" data-k="midZ"></label>
+     <label>Mid SPL dB<input type="number" step="any" id="midSpl" data-k="midSpl"></label>
+     <label>Mid Ø esterno<input type="number" id="midDout" data-k="midDout"></label>
+     <label>Mid Ø foro<input type="number" id="midCut" data-k="midCut"></label>
+     <label>Mid profondità<input type="number" id="midProf" data-k="midProf"></label>
+     <label>Mid Re Ω<input type="number" step="any" id="midRe" data-k="midRe"></label>
+     <label>Mid Qts<input type="number" step="any" id="midQts" data-k="midQts"></label>
+     <label>Mid Vas L<input type="number" step="any" id="midVas" data-k="midVas"></label>
+     <label>Mid Sd cm²<input type="number" step="any" id="midSd" data-k="midSd"></label>
+    </div>
     <label style="grid-column:1/-1">Tweeter dall'archivio<select id="twLib"></select></label>
     <label>Tweeter Z Ω<input type="number" step="any" id="twZ" data-k="twZ"></label>
     <label>Tweeter SPL dB<input type="number" step="any" id="twSpl" data-k="twSpl"></label>

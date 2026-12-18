@@ -7,7 +7,8 @@ Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parame
 - 3D esploso con viti, viste pieno / semitrasparente / sezione e parti nascondibili
 - Imbottitura calcolata in automatico dal materiale scelto
 - Finiture esterne (legni, carbonio, metallo, tinta unita) con colore e lucentezza
-- Archivio di circa 2.300 altoparlanti (sub, woofer, midrange, tweeter, full range) con filtro per marca, tipologia e codice
+- Archivio di circa 7.300 altoparlanti di 280 marche (sub, woofer, midrange, tweeter, full range), filtrabili per uso (casa, home theater, auto, pro e cinema), marca, tipologia e codice
+- Configurazioni: subwoofer, full range, 2 vie e 3 vie (woofer + mid in camera chiusa + tweeter) con crossover calcolato
 - Lista di taglio, DXF, disegni quotati, crossover, morsetti, lista della spesa e montaggio
 
 Si apre con `index.html`: è tutto statico (three.js da CDN), va bene su GitHub Pages.
@@ -15,4 +16,8 @@ La ricerca automatica dei dati per modello funziona solo dentro Claude; qui si i
 
 ## Fonte dei dati
 
-I parametri dell'archivio (`drivers.js`) vengono da [jamescarruthers/speaker-drivers](https://github.com/jamescarruthers/speaker-drivers), raccolti dalle schede dei produttori. La tipologia è stimata dal programma; controlla sempre la scheda ufficiale prima di tagliare.
+L'archivio (`drivers.js`) unisce:
+- [Boxdex](https://github.com/blamas/boxdex) (dati dei driver in CC0)
+- [jamescarruthers/speaker-drivers](https://github.com/jamescarruthers/speaker-drivers)
+
+Si rigenera con `strumenti/crea_archivio.py`. Tipologia e uso sono stimati dal programma e si possono correggere nell'app; controlla sempre la scheda ufficiale prima di tagliare.
