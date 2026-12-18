@@ -16,7 +16,7 @@
   const PROPORZIONI = {
     aurea:   { nome: 'Sezione aurea 1,62 : 1 : 0,62', r: [1.618, 1, 0.618] },
     radice2: { nome: 'Radice cubica di 2  1,59 : 1,26 : 1', r: [1.59, 1.26, 1] },
-    bassa:   { nome: 'Bassa e larga  0,8 : 1 : 0,7', r: [0.8, 1, 0.7] },
+    bassa:   { nome: 'Compatta  1 : 0,8 : 0,7', r: [0.8, 1, 0.7] },
     cubo:    { nome: 'Quasi cubica  1,1 : 1 : 0,9', r: [1.1, 1, 0.9] }
   };
 
@@ -195,11 +195,21 @@
       port = { tipo: inp.porta.tipo, spMin, vmax };
     }
 
-    const r = (PROPORZIONI[inp.prop] || PROPORZIONI.aurea).r;
+    const r0 = (PROPORZIONI[inp.prop] || PROPORZIONI.aurea).r;
+    // verticale: il lato lungo del frontale è l'altezza; orizzontale: è la larghezza
+    const orizz = inp.orient === 'orizzontale', posDrv = inp.posDrv || 'centro';
+    const r = [orizz ? Math.min(r0[0], r0[1]) : Math.max(r0[0], r0[1]), orizz ? Math.max(r0[0], r0[1]) : Math.min(r0[0], r0[1]), r0[2]];
     const tw = inp.xo && (inp.xo.modo === '2vie' || inp.xo.modo === '3vie') ? inp.xo : null;
     const mid = inp.xo && inp.xo.modo === '3vie' && inp.xo.mid ? inp.xo.mid : null;
     const cm = mid ? cameraMid(mid, t) : null;
-    const wMinBase = Math.max(d.cut + 40, d.dout + 10 - 2 * t, tw ? tw.twDout + 20 : 0, cm ? cm.Wo + 10 : 0);
+    // altoparlanti in fila: dal basso in alto (verticale) o da sinistra a destra (orizzontale)
+    const GAP = 15;
+    const fila = [{ k: 'woofer', w: d.dout, h: d.dout }];
+    if (mid) fila.push({ k: 'mid', w: Math.max(mid.dout, cm.Wo), h: Math.max(mid.dout, cm.Ho) });
+    if (tw) fila.push({ k: 'tweeter', w: tw.twDout, h: tw.twDout });
+    const sommaW = fila.reduce((a, f) => a + f.w, 0) + GAP * (fila.length - 1), sommaH = fila.reduce((a, f) => a + f.h, 0) + GAP * (fila.length - 1);
+    const maxH = Math.max(...fila.map(f => f.h));
+    const wMinBase = Math.max(d.cut + 40, d.dout + 10 - 2 * t, tw ? tw.twDout + 20 : 0, cm ? cm.Wo + 10 : 0, orizz && fila.length > 1 ? sommaW + 20 : 0);
     const dMin = Math.max(d.prof - tb + 50, 120, cm ? cm.Do + 60 : 0);
 
     const maxI = { W: inp.maxW > 0 ? inp.maxW - 2 * t : 0, H: inp.maxH > 0 ? inp.maxH - 2 * t : 0, D: inp.maxD > 0 ? inp.maxD - t - tb : 0 };
@@ -214,14 +224,14 @@
         if (L <= dritto) return { ok: true, lh: L };
         const lh = tb + dims.D - h, lv = Math.max(30, L - lh - t);
         const lvMax = dims.H - h - t - Math.max(h + spL + 10, 70);
-        const okMag = dims.D - h - t >= d.prof - tb + 10;
+        const okMag = dims.D - h - t >= Math.max(d.prof - tb + 10, cm ? cm.Do + 5 : 0);
         return { ok: okMag && lv <= lvMax, lh, lv, piega: true, max: okMag && lvMax > 30 ? lh + t + lvMax : dritto };
       }
       const dOut = pr.dia + 6, gap = Math.max(t, spL) + 5, dritto = tb + dims.D - Math.max(spL + 10, dOut / 2 + 10, 30);
       if (L <= dritto) return { ok: true, lh: L };
       const lh = tb + dims.D - gap - dOut / 2, lv = Math.max(dOut, L - lh);
       const lvMax = dims.H - spL - pr.dia * 0.75 - (dOut / 2 + 20);
-      const okMag = dims.D - gap - dOut >= d.prof - tb + 5;
+      const okMag = dims.D - gap - dOut >= Math.max(d.prof - tb, cm ? cm.Do : 0) + 5;
       return { ok: okMag && lv <= lvMax, lh, lv, gap, piega: true, max: okMag && lvMax > dOut ? lh + lvMax : dritto };
     };
     // Se il condotto proprio non entra (o è più corto del frontale) si sposta l'accordo quanto basta perché ci stia
@@ -246,7 +256,7 @@
     for (let it = 0; it < 12; it++) {
       const portH = reflex && port.tipo === 'slot' ? slotH + t : 0;
       const baseTubi = reflex && port.tipo === 'tubo' && port.dOut ? port.dOut + 40 : 20;
-      const hMin = portH + baseTubi + d.dout + (tw ? tw.twDout + 20 : 0) + (cm ? Math.max(mid.dout, cm.Ho) + 10 : 0) + 20;
+      const hMin = portH + baseTubi + (orizz ? maxH : sommaH) + 20;
       const fisso = {};
       if (inp.wFisso > 0) fisso.W = inp.wFisso - 2 * t;
       if (inp.hFisso > 0) fisso.H = inp.hFisso - 2 * t;
@@ -367,23 +377,24 @@
     const yBaffle0 = reflex && port.tipo === 'slot' ? slotH + t : 0;
     const tubiFr = reflex && port.tipo === 'tubo';
     const base = tubiFr ? port.dOut + 40 : 20;
-    let cyW, cyT = null, cyM = null;
-    if (tw && mid) {
-      const hM = Math.max(mid.dout, cm.Ho);
-      const extra = Math.max(0, (hBaffle - base - d.dout - hM - tw.twDout - 40) / 4);
-      cyW = base + d.dout / 2 + extra;
-      cyM = cyW + d.dout / 2 + 10 + hM / 2 + extra * 0.5;
-      cyT = cyM + hM / 2 + 5 + tw.twDout / 2 + extra * 0.3;
-    } else if (tw) {
-      const extra = Math.max(0, (hBaffle - base - d.dout - tw.twDout - 30) / 3);
-      cyW = base + d.dout / 2 + extra;
-      cyT = cyW + d.dout / 2 + 10 + tw.twDout / 2 + extra * 0.5;
-    } else cyW = Math.max(base + d.dout / 2, hBaffle / 2);
-    if (cyW + d.dout / 2 > hBaffle + 2 || (cyT && cyT + tw.twDout / 2 > hBaffle + 2))
+    // gruppo degli altoparlanti in alto, al centro o in basso sul frontale
+    const top = hBaffle - 15, alt = orizz ? maxH : sommaH;
+    let y0 = posDrv === 'alto' ? top - alt : posDrv === 'basso' ? base : base + (top - base - alt) / 2;
+    y0 = Math.max(base, y0);
+    const posiz = {};
+    if (orizz) {
+      let x = (dims.W - sommaW) / 2;
+      fila.forEach(f => { posiz[f.k] = { x: x + f.w / 2, y: y0 + maxH / 2 }; x += f.w + GAP; });
+    } else {
+      let y = y0;
+      fila.forEach(f => { posiz[f.k] = { x: dims.W / 2, y: y + f.h / 2 }; y += f.h + GAP; });
+    }
+    const cyW = posiz.woofer.y, cyT = tw ? posiz.tweeter.y : null, cyM = mid ? posiz.mid.y : null;
+    if (y0 + alt > hBaffle + 2)
       avvisi.push('Gli altoparlanti non entrano bene sul frontale: aumenta l\'altezza o sposta il condotto sul retro.');
-    const fori = { woofer: { x: dims.W / 2, y: cyW, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout } };
-    if (tw) fori.tweeter = { x: dims.W / 2, y: cyT, d: tw.twCut, dout: tw.twDout };
-    if (mid) fori.mid = { x: dims.W / 2, y: cyM, d: mid.cut, dout: mid.dout, prof: mid.prof, cam: cm };
+    const fori = { woofer: { x: posiz.woofer.x, y: cyW, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout } };
+    if (tw) fori.tweeter = { x: posiz.tweeter.x, y: cyT, d: tw.twCut, dout: tw.twDout };
+    if (mid) fori.mid = { x: posiz.mid.x, y: cyM, d: mid.cut, dout: mid.dout, prof: mid.prof, cam: cm };
     if (tubiFr) {
       const n = port.n, passo = dims.W / n;
       fori.tubi = Array.from({ length: n }, (_, i) => ({ x: passo * (i + 0.5), y: port.dOut / 2 + 20, d: port.dOut }));
@@ -417,9 +428,9 @@
           let tolto = toltoR + dims.W * (dims.D - xr) * ycOk / 1e6;
           // ancora troppo: una parete laterale finta, lontana dal foro e dai tubi
           const Ha = dims.H - ycOk - (reflex && port.tipo === 'slot' ? slotH + t : 0), Da = dims.D - xr;
-          let zMax = pg ? 0 : (dims.W - d.cut) / 2 - 15;
+          let zMax = pg ? 0 : Math.min(fori.woofer.x - d.cut / 2, fori.tweeter ? fori.tweeter.x - fori.tweeter.dout / 2 : 1e9) - 15;
           if (fori.tubi) fori.tubi.forEach(tu => { zMax = Math.min(zMax, tu.x - tu.d / 2 - 10); });
-          if (cm) zMax = Math.min(zMax, (dims.W - cm.Wo) / 2 - 10);
+          if (cm) zMax = Math.min(zMax, fori.mid.x - cm.Wo / 2 - 10);
           const zNec = (extra - tolto) * 1e6 / (Ha * Da);
           const zs = extra - tolto > vNet * 0.03 ? Math.min(zNec, zMax) : 0;
           const zsOk = zs > t + 5 ? zs : 0;

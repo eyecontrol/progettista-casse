@@ -14,7 +14,7 @@ const DRIVER_BASE = [
 const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista'];
 
 const DEF = {
-  drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', t: '19', portaTipo: 'slot', nTubi: '1',
+  drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
   materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
@@ -184,9 +184,9 @@ $('salvaDrv').addEventListener('click', () => {
 });
 function suInput(e) {
   const el = e.target;
-  if (el.id === 'prop' && S.modoMis === 'esatte' && S.wFisso && S.hFisso && S.dFisso) {
+  if ((el.id === 'prop' || el.id === 'orient') && S.modoMis === 'esatte' && S.wFisso && S.hFisso && S.dFisso) {
     S.wFisso = S.hFisso = S.dFisso = ''; ['wFisso', 'hFisso', 'dFisso'].forEach(k => { $(k).value = ''; });
-    toast('Misure tornate automatiche per seguire la proporzione');
+    toast(el.id === 'orient' ? 'Misure tornate automatiche per girare la cassa' : 'Misure tornate automatiche per seguire la proporzione');
   }
   if (el.dataset.d) {
     S.drv[el.dataset.d] = el.value;
@@ -310,7 +310,7 @@ function driver() {
 }
 function input() {
   return {
-    driver: driver(), tipo: S.tipo, suono: S.suono, prop: S.prop, t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
+    driver: driver(), tipo: S.tipo, suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
     porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
     manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
     ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
@@ -488,6 +488,7 @@ function schizzo() {
   const w = p.fori.woofer;
   s += `<circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.dout / 2}" fill="#2a2724" stroke="#000" stroke-width="${fs / 8}"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.86}" fill="#3a3632"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.22}" fill="#1a1816"/>`;
   if (p.fori.tweeter) { const tw = p.fori.tweeter; s += `<circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.dout / 2}" fill="#2a2724"/><circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.d / 3}" fill="#58524b"/>`; }
+  if (p.fori.mid) { const mi = p.fori.mid; s += `<circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.dout / 2}" fill="#2a2724"/><circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.d / 2 * 0.8}" fill="#3a3632"/>`; }
   (p.fori.tubi || []).forEach(tu => { s += `<circle cx="${bx + tu.x}" cy="${Y(by0 + tu.y)}" r="${tu.d / 2}" fill="#111"/>`; });
   s += quota(0, He, We, He, n0(We), M * 0.9, fs);
   s += quota(0, He, 0, 0, n0(He), -M * 0.9, fs);
