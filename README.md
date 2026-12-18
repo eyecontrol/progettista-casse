@@ -7,7 +7,7 @@ Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parame
 - 3D esploso con viti, viste pieno / semitrasparente / sezione e parti nascondibili
 - Imbottitura calcolata in automatico dal materiale scelto
 - Finiture esterne (legni, carbonio, metallo, tinta unita) con colore e lucentezza
-- Archivio di circa 7.300 altoparlanti di 280 marche (sub, woofer, midrange, tweeter, full range), filtrabili per uso (casa, home theater, auto, pro e cinema), marca, tipologia e codice
+- Archivio di circa 11.500 altoparlanti di 280 marche (sub, woofer, midrange, tweeter, full range, coassiali), filtrabili per uso (casa, home theater, auto, pro e cinema, chitarra e basso), marca, tipologia e codice
 - Configurazioni: subwoofer, full range, 2 vie e 3 vie (woofer + mid in camera chiusa + tweeter) con crossover calcolato
 - Lista di taglio, DXF, disegni quotati, crossover, morsetti, lista della spesa e montaggio
 
@@ -17,6 +17,8 @@ La ricerca automatica dei dati per modello funziona solo dentro Claude; qui si i
 ## Fonte dei dati
 
 L'archivio (`drivers.js`) unisce:
+- [driver-base](https://github.com/JonathanDCohen/driver-base): Data from driver-base (https://github.com/JonathanDCohen/driver-base), licensed under CC BY 4.0
+- [OpenISD](https://openisd.app/) (MIT)
 - [Boxdex](https://github.com/blamas/boxdex) (dati dei driver in CC0)
 - [jamescarruthers/speaker-drivers](https://github.com/jamescarruthers/speaker-drivers)
 

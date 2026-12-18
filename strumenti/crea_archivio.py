@@ -1,11 +1,14 @@
 import csv,json,re,glob,math,collections,os
 B='/tmp/src/boxdex/data/drivers'
-CAR=set('alpine american_bass ascendant_audio audiobahn audiomobile audiopipe audison audio_system bassface blaupunkt boss_audio brax caliber carpower clarion dd_audio dls ds18 earthquake earthquake_sound eclipse fusion gladen ground_zero helix hertz hifonics image_dynamics jl_audio kenwood kicker lanzar mag_audio massive_audio mtx nakamichi orion phoenix_gold pioneer powerbass rockford_fosgate skar_audio soundstream stereo_integrity xtant dc_audio re_audio sound_storm mach5_audio fi_audio b2_audio crites_speakers audiopipe digital_designs sundown sony autotek boston_acoustics stx steg excursion zapco cobalt raveland axton macrom emphaser crunch rainbow match bravox hertz_audio mtx_audio mach_5_audio orion_audio tc_sounds'.split())
-PRO=set('18s bc beyma bms celestion community das eminence electro_voice faital fane gauss lavoce martin_audio mc_cauley precision_devices rcf radian peavey ciare oberton sica selenium turbosound void_acoustic powersoft sono_concept pd prv_audio cerwin_vega altec tad vitavox tvm phl_audio master_audio jb_systems dap_audio hh_electronics hartke carvin david_eden ardan jbl fonestar sphynx great_plains_audio university paudio sound_storm_pro b_c faitalpro omnesaudio 18_sound faital_pro das_audio p_audio mc_kenzie mccauley ae_speakers warehouse_sound university_sound tc_sounds'.split())
+CAR=set('alpine american_bass ascendant_audio audiobahn audiomobile audiopipe audison audio_system bassface blaupunkt boss_audio brax caliber carpower clarion dd_audio dls ds18 earthquake earthquake_sound eclipse fusion gladen ground_zero helix hertz hifonics image_dynamics jl_audio kenwood kicker lanzar mag_audio massive_audio mtx nakamichi orion phoenix_gold pioneer powerbass rockford_fosgate skar_audio soundstream stereo_integrity xtant dc_audio re_audio sound_storm mach5_audio fi_audio b2_audio crites_speakers audiopipe digital_designs sundown sony autotek boston_acoustics stx steg excursion zapco cobalt raveland axton macrom emphaser crunch rainbow match bravox hertz_audio mtx_audio mach_5_audio orion_audio tc_sounds bomber redcatt match brax b2_audio'.split())
+PRO=set('18s bc beyma bms celestion community das eminence electro_voice faital fane gauss lavoce martin_audio mc_cauley precision_devices rcf radian peavey ciare oberton sica selenium turbosound void_acoustic powersoft sono_concept pd prv_audio cerwin_vega altec tad vitavox tvm phl_audio master_audio jb_systems dap_audio hh_electronics hartke carvin david_eden ardan jbl fonestar sphynx great_plains_audio university paudio sound_storm_pro b_c faitalpro omnesaudio 18_sound faital_pro b_c das_audio p_audio mc_kenzie mccauley ae_speakers warehouse_sound university_sound tc_sounds'.split())
 HT=set('klipsch polk_audio jamo magnat infinity rythmik_audio hsu_research reckhorn cerwin_vega dibeisi mivoc wharfedale kef yamaha dali bose eltax tannoy nht'.split())
 FOCAL_CASA=re.compile(r'^(audiom|\d+v|\d+w|\d+c|\d+k|5v|6v|7v|8v|tc|tb|w\d)',re.I)
-def slug(b): return re.sub(r'[^a-z0-9]+','_',b.lower().replace('&','')).strip('_')
-def nk(b,m): return re.sub(r'[^a-z0-9]','',(b+m).lower())
+ALIAS={'18sound':'18_sound','eighteen_sound':'18_sound','eighteensound':'18_sound','faitalpro':'faital_pro','faital':'faital_pro','b_c_speakers':'b_c','bc':'b_c','bc_speakers':'b_c','jbl_professional':'jbl','tectonic_elements':'tectonic','davis_acoustics':'davis','hertz':'hertz_audio','bliesma':'bliesma','grs':'grs','etoN':'eton','sure_electronics_wondom':'sure_electronics','omnes_audio':'omnesaudio','radian_audio':'radian','sb_acoustic':'sb_acoustics','tymphany':'peerless','purifi_audio':'purifi','css_audio':'css','aura_sound':'aurasound','cube_audio':'cube','peerless_vifa':'peerless'}
+def slug(b):
+    s=re.sub(r'[^a-z0-9]+','_',b.lower().replace('&','_')).strip('_')
+    return ALIAS.get(s,s)
+def nk(b,m): return slug(b)+'|'+re.sub(r'[^a-z0-9]','',m.lower())
 out={}
 def tipo_cone(b,m,fs,sd,qts,inch):
     ml=m.lower()
@@ -33,12 +36,54 @@ def ambiti(b,m,t,inch):
     if not a: a.append('casa')
     if 'casa' in a and 'ht' not in a and t=='sub': a.append('ht')
     return sorted(set(a))
-def add(rec,key):
+ESPL=set()
+def add(rec,key,esplicito=False):
     if key in out:
         o=out[key]
         for i,v in enumerate(rec):
             if (o[i] in (None,0,'')) and v not in (None,0,''): o[i]=v
-    else: out[key]=rec
+        if esplicito and key not in ESPL: o[2]=rec[2]; ESPL.add(key)
+        if rec[20]: o[20]='|'.join(sorted(set(o[20].split('|'))|set(rec[20].split('|'))))
+    else:
+        out[key]=rec
+        if esplicito: ESPL.add(key)
+def subowoof(fs,inch,m):
+    if re.search(r'sub|\bsw\b|^sw|\dsw',m.lower()): return 'sub'
+    return 'sub' if (fs and inch and ((inch>=12 and fs<=35) or (inch>=10 and fs<=28))) else 'woofer'
+# 0) driver-base (pagine dei produttori, CC BY 4.0) e OpenISD (MIT): tipologia dichiarata
+DB=json.load(open('/tmp/src/driver-base/web/drivers.json'))['drivers']
+KIND={'hf_compression':'tweeter','tweeter':'tweeter','fullrange':'full','coax':'coax','guitar_bass':'woofer'}
+for e in DB:
+    k=e.get('driver_kind')
+    if k in ('passive','shaker'): continue
+    b=e['manufacturer']; m=e['model']; inch=(e.get('nominal_size_mm') or 0)/25.4 or None
+    t=KIND.get(k) or subowoof(e.get('fs_hz'),inch,m)
+    spl=e.get('sensitivity_db_1w_1m') or e.get('sensitivity_db_2_83v_1m')
+    amb=ambiti(b,m,t,inch).split('|') if isinstance(ambiti(b,m,t,inch),str) else ambiti(b,m,t,inch)
+    if k=='guitar_bass': amb=['strumenti']
+    url=(e.get('source_urls') or [None])[0]
+    rec=[b,m,t,e.get('impedance_nominal_ohm'),e.get('fs_hz'),e.get('qts'),e.get('qes'),e.get('vas_liters'),e.get('sd_cm2'),e.get('xmax_mm'),e.get('re_ohm'),e.get('le_mh'),spl,e.get('overall_diameter_mm'),e.get('mounting_diameter_mm'),e.get('depth_mm'),None,None,None,e.get('nominal_size_mm'),'|'.join(sorted(set(amb))),e.get('power_aes_watts') or e.get('power_long_term_watts'),url]
+    add(rec,nk(b,m),True)
+TIPO_OI={'full-range':'full','coaxial':'coax','midrange':'mid','subwoofer':'sub','tweeter':'tweeter','amt':'tweeter'}
+for f in glob.glob('/tmp/src/openisd/packages/ui/public/drivers/*/*.json'):
+    x=json.load(open(f))
+    if 'brand' not in x: continue
+    tl=x.get('driver_type',{}).get('value') or []
+    if 'passive-radiator' in tl: continue
+    b=x['brand']['value']; m=str(x['model']['value']); w=x.get('specs',{}).get('woofer',{})
+    g=lambda k,f=1: (w[k]['value']*f if k in w and isinstance(w[k].get('value'),(int,float)) else None)
+    inch=(x.get('nominal_size_cm',{}).get('value') or 0)/2.54 or None
+    t=None
+    for tt in tl:
+        if tt in TIPO_OI: t=TIPO_OI[tt]; break
+    if not t: t=subowoof(g('Fs_hz'),inch,m) if 'subwoofer' in tl else ('woofer')
+    url=None
+    ds=x.get('data_sources',{}).get('value') or {}
+    if isinstance(ds,dict):
+        for v in ds.values():
+            if isinstance(v,str) and v.startswith('http'): url=v; break
+    rec=[b,m,t,g('Znom_ohm'),g('Fs_hz'),g('Qts'),g('Qes'),g('Vas_m3',1000),g('Sd_m2',1e4),g('Xmax_m',1000),g('Re_ohm'),g('Le_H',1000),g('SPL_dB'),g('Outer_m',1000),None,g('Depth_m',1000),None,None,None,round(inch*25.4) if inch else None,'|'.join(ambiti(b,m,t,inch)),g('Pe_W'),url]
+    add(rec,nk(b,m),True)
 # 1) boxdex
 for f in glob.glob(B+'/*/*/*.json'):
     d=json.load(open(f)); b=d['brand'].strip(); m=str(d['model']).strip()
@@ -82,5 +127,5 @@ for r in out.values():
 rows=[[ (round(x,3) if isinstance(x,float) else (0 if x is None else x)) for x in r] for r in rows]
 c=collections.Counter(r[2] for r in rows); a=collections.Counter(x for r in rows for x in r[20].split('|'))
 print(len(rows),c,a,len(set(r[0] for r in rows)))
-js='/* Archivio altoparlanti. Fonti: Boxdex (github.com/blamas/boxdex, CC0) e github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt","scheda"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
+js='/* Archivio altoparlanti. Fonti: driver-base (github.com/JonathanDCohen/driver-base, CC BY 4.0), OpenISD (openisd.app, MIT), Boxdex (github.com/blamas/boxdex, CC0), github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt","scheda"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
 open('/mnt/project-files/webapp/drivers.js','w').write(js); print(os.path.getsize('/mnt/project-files/webapp/drivers.js'))

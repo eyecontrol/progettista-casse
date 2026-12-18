@@ -64,18 +64,18 @@ function riempiForm() {
   aggiornaLibreria();
 }
 // ---------- Archivio altoparlanti ----------
-const TIPI = { sub: 'Subwoofer', woofer: 'Woofer', mid: 'Midrange', tweeter: 'Tweeter', full: 'Full range' };
+const TIPI = { sub: 'Subwoofer', woofer: 'Woofer', mid: 'Midrange', tweeter: 'Tweeter', full: 'Full range', coax: 'Coassiale' };
 const ARCHIVIO = (() => {
   const C = window.DRIVER_DB_CAMPI || [], out = [];
   (window.DRIVER_DB || []).forEach(r => {
     const o = {}; C.forEach((k, i) => { o[k] = r[i] || ''; });
-    o.nome = o.marca + ' ' + o.modello; o.ruolo = o.tipo === 'sub' ? 'sub' : o.tipo === 'full' ? 'full' : 'woofer';
+    o.nome = o.marca + ' ' + o.modello; o.ruolo = o.tipo === 'sub' ? 'sub' : o.tipo === 'full' || o.tipo === 'coax' ? 'full' : 'woofer';
     out.push(o);
   });
   return out;
 })();
 const tipoBase = d => (S.tipoFix && S.tipoFix[d.nome]) || d.tipo || d.ruolo || 'woofer';
-const AMBITI = { casa: 'casa', ht: 'home theater', auto: 'auto', pro: 'pro' };
+const AMBITI = { casa: 'casa', ht: 'home theater', auto: 'auto', pro: 'pro', strumenti: 'chitarra/basso' };
 function tuttiDriver() {
   return [...DRIVER_BASE.map(d => Object.assign({ marca: d.nome.split(' ')[0], tipo: d.ruolo, ambiti: d.ruolo === 'sub' ? 'auto|casa|ht' : 'casa' }, d)),
     ...libUtente.map(d => Object.assign({ marca: 'I miei driver', tipo: d.ruolo, ambiti: 'casa|ht|auto|pro' }, d)), ...ARCHIVIO];
