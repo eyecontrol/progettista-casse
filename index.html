@@ -35,8 +35,8 @@ label{display:block;font-size:14px;color:inherit}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}
 .ctrl label span{display:block;color:#bdb5a8;font-size:13px;margin-bottom:2px}
 input,select,button,textarea{font:inherit;font-size:16px}
-input[type=number],input[type=text],select,textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink)}
-.ctrl input[type=number],.ctrl input[type=text],.ctrl select,.ctrl textarea{background:#14120f;border-color:#3d3832;color:#f1ede6}
+input[type=number],input[type=text],input[type=search],select,textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink)}
+.ctrl input[type=number],.ctrl input[type=text],.ctrl input[type=search],.ctrl select,.ctrl textarea{background:#14120f;border-color:#3d3832;color:#f1ede6}
 textarea{min-height:90px}
 button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;font-weight:600}
 .ctrl button{background:#14120f;border-color:#3d3832;color:#f1ede6}
@@ -157,8 +157,14 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
     <form class="ctrl" id="formDrv" autocomplete="off">
     <fieldset>
      <legend>Altoparlante</legend>
+     <div class="g2" style="margin-bottom:8px">
+      <label><span>Marca</span><select id="fMarca"></select></label>
+      <label><span>Tipologia</span><select id="fTipo"><option value="">Tutte</option><option value="sub">Subwoofer</option><option value="woofer">Woofer e mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option></select></label>
+     </div>
+     <input type="search" id="fTesto" placeholder="Cerca modello o codice (es. 18W, 8&quot;)" style="margin-bottom:8px;width:100%">
+     <p id="fConta" style="color:#bdb5a8;font-size:13px;margin:0 0 4px"></p>
      <div class="row" style="margin-bottom:8px">
-      <select id="libreria" aria-label="Driver salvati" style="flex:1 1 180px"></select>
+      <select id="libreria" aria-label="Altoparlanti" style="flex:1 1 180px"></select>
       <button type="button" id="nuovoDrv">Nuovo</button>
       <button type="button" id="salvaDrv">Salva</button>
      </div>
@@ -302,6 +308,7 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
    <div id="xo2" class="g2" style="margin-top:10px">
     <label>Frequenza di taglio Hz<input type="number" id="xoFc" data-k="xoFc"></label>
     <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
+    <label style="grid-column:1/-1">Tweeter dall'archivio<select id="twLib"></select></label>
     <label>Tweeter Z Ω<input type="number" step="any" id="twZ" data-k="twZ"></label>
     <label>Tweeter SPL dB<input type="number" step="any" id="twSpl" data-k="twSpl"></label>
     <label>Tweeter Ø esterno<input type="number" id="twDout" data-k="twDout"></label>
@@ -332,6 +339,7 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="calc.js"></script>
+<script src="drivers.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="app.js"></script>

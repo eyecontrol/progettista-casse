@@ -63,19 +63,73 @@ function riempiForm() {
   $('frBox').hidden = !S.frDiv;
   aggiornaLibreria();
 }
+// ---------- Archivio altoparlanti ----------
+const TIPI = { sub: 'Subwoofer', woofer: 'Woofer', mid: 'Midrange', tweeter: 'Tweeter', full: 'Full range' };
+const ARCHIVIO = (() => {
+  const C = window.DRIVER_DB_CAMPI || [], out = [];
+  (window.DRIVER_DB || []).forEach(r => {
+    const o = {}; C.forEach((k, i) => { o[k] = r[i] || ''; });
+    o.nome = o.marca + ' ' + o.modello; o.ruolo = o.tipo === 'sub' ? 'sub' : o.tipo === 'full' ? 'full' : 'woofer';
+    out.push(o);
+  });
+  return out;
+})();
+const tipoBase = d => d.tipo || d.ruolo || 'woofer';
+function tuttiDriver() {
+  return [...DRIVER_BASE.map(d => Object.assign({ marca: d.nome.split(' ')[0], tipo: d.ruolo }, d)),
+    ...libUtente.map(d => Object.assign({ marca: 'I miei driver', tipo: d.ruolo }, d)), ...ARCHIVIO];
+}
+let LISTA = [];
+function riempiMarche() {
+  const m = [...new Set(tuttiDriver().map(d => d.marca))].sort((a, b) => a.localeCompare(b));
+  $('fMarca').innerHTML = '<option value="">Tutte (' + m.length + ')</option>' + m.map(x => `<option>${esc(x)}</option>`).join('');
+  const tw = ARCHIVIO.filter(d => d.tipo === 'tweeter');
+  $('twLib').innerHTML = '<option value="">Scegli un tweeter (' + tw.length + ')…</option>' + tw.map((d, i) => `<option value="${i}">${esc(d.nome)}${d.z ? ' · ' + d.z + ' Ω' : ''}${d.spl ? ' · ' + d.spl + ' dB' : ''}</option>`).join('');
+  $('twLib').onchange = e => { const d = tw[+e.target.value]; if (d) usaTweeter(d); };
+}
+function diametroTesto(d) {
+  const mm = num(d.diam) || (num(d.sd) ? 2 * Math.sqrt(num(d.sd) / Math.PI) * 10 * 1.12 : 0);
+  return mm ? (mm >= 60 ? Math.round(mm / 25.4 * 2) / 2 + '"' : Math.round(mm) + ' mm') : '';
+}
 function aggiornaLibreria() {
-  const tutti = [...DRIVER_BASE, ...libUtente];
-  const cur = tutti.findIndex(d => d.nome === S.drv.nome);
-  $('libreria').innerHTML = '<option value="">Scegli un driver salvato…</option>' + tutti.map((d, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(d.nome)}</option>`).join('');
+  const fm = $('fMarca').value, ft = $('fTipo').value, q = $('fTesto').value.toLowerCase().replace(',', '.').split(/\s+/).filter(Boolean);
+  const tutti = tuttiDriver();
+  LISTA = tutti.map((d, i) => i).filter(i => {
+    const d = tutti[i];
+    if (fm && d.marca !== fm) return false;
+    if (ft && tipoBase(d) !== ft && !(ft === 'woofer' && d.ruolo === 'woofer' && !d.tipo)) return false;
+    if (q.length) { const t = (d.nome + ' ' + (TIPI[tipoBase(d)] || '') + ' ' + diametroTesto(d)).toLowerCase(); if (!q.every(w => t.includes(w))) return false; }
+    return true;
+  });
+  const max = 400, cur = tutti.findIndex(d => d.nome === S.drv.nome);
+  $('fConta').textContent = `${LISTA.length} altoparlanti trovati${LISTA.length > max ? `, ne mostro ${max}: restringi con marca, tipologia o codice` : ''}`;
+  $('libreria').innerHTML = `<option value="">Scegli l'altoparlante…</option>` + LISTA.slice(0, max).map(i => { const d = tutti[i];
+    return `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(d.nome)} · ${TIPI[tipoBase(d)] || ''}${diametroTesto(d) ? ' ' + diametroTesto(d) : ''}${d.fs ? ' · Fs ' + d.fs : ''}</option>`; }).join('');
+}
+['fMarca', 'fTipo'].forEach(id => $(id).addEventListener('change', aggiornaLibreria));
+$('fTesto').addEventListener('input', aggiornaLibreria);
+function usaTweeter(d) {
+  S.twZ = num(d.z) || 6; if (num(d.spl)) S.twSpl = num(d.spl);
+  const de = num(d.diam) || 26;
+  S.twDout = Math.round(num(d.dout) || Math.max(de * 3.4, 90)); S.twCut = Math.round(num(d.cut) || Math.max(de * 2.6, 60)); S.twNome = d.nome;
+  if (S.xoModo !== '2vie') S.xoModo = '2vie';
+  riempiForm(); ricalcola(); toast(`${d.nome} impostato come tweeter del 2 vie`);
 }
 $('libreria').addEventListener('change', e => {
-  const tutti = [...DRIVER_BASE, ...libUtente], d = tutti[+e.target.value];
+  const tutti = tuttiDriver(), d = tutti[+e.target.value];
   if (!d) return;
-  S.drv = Object.assign({}, DEF.drv, d); S.vbMan = ''; S.fbMan = ''; S.wFisso = S.hFisso = S.dFisso = '';
+  if (tipoBase(d) === 'tweeter') { usaTweeter(d); return; }
+  const nuovo = Object.assign({}, DEF.drv);
+  CAMPI_D.forEach(k => { nuovo[k] = d[k] != null && d[k] !== 0 ? d[k] : ''; });
+  nuovo.nome = d.nome; nuovo.ruolo = d.ruolo || 'woofer';
+  const manca = ['fs', 'qts', 'qes', 'vas', 'sd'].filter(k => !num(nuovo[k]));
+  nuovo.xmaxStimato = false;
+  if (!num(nuovo.xmax) && num(nuovo.sd)) { nuovo.xmax = Math.round(Math.min(12, Math.max(0.8, Math.sqrt(num(nuovo.sd)) * 0.15)) * 10) / 10; nuovo.xmaxStimato = true; }
+  S.drv = nuovo; S.vbMan = ''; S.fbMan = ''; S.wFisso = S.hFisso = S.dFisso = '';
   S.drv.stimato = false; controllaMontaggio();
-  S.xoModo = d.ruolo === 'sub' ? 'sub' : d.ruolo === 'full' ? 'full' : '2vie';
+  S.xoModo = nuovo.ruolo === 'sub' ? 'sub' : nuovo.ruolo === 'full' ? 'full' : '2vie';
   riempiForm(); ricalcola();
-  toast(d.nome + ' caricato');
+  toast(manca.length ? `${d.nome}: mancano ${manca.join(', ')} nella scheda, inseriscili a mano` : d.nome + ' caricato' + (nuovo.xmaxStimato ? ' (Xmax stimato)' : ''));
 });
 $('nuovoDrv').addEventListener('click', () => {
   S.drv = { nome: '', ruolo: 'woofer' }; CAMPI_D.forEach(k => { if (!(k in S.drv)) S.drv[k] = ''; });
@@ -87,7 +141,7 @@ $('salvaDrv').addEventListener('click', () => {
   if (!S.drv.nome) { toast('Dai un nome al driver'); return; }
   libUtente = libUtente.filter(d => d.nome !== S.drv.nome).concat([Object.assign({}, S.drv)]);
   try { localStorage.setItem(LS + '-drv', JSON.stringify(libUtente)); } catch (e) {}
-  aggiornaLibreria(); toast('Driver salvato in questo browser');
+  riempiMarche(); aggiornaLibreria(); toast('Driver salvato in questo browser');
 });
 function suInput(e) {
   const el = e.target;
@@ -1018,7 +1072,7 @@ Rispondi SOLO con JSON con queste chiavi (numeri, null se non trovato):
 })();
 
 // ---------- Avvio ----------
-controllaMontaggio(); riempiForm(); ricalcola();
+riempiMarche(); controllaMontaggio(); riempiForm(); ricalcola();
 try {
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => S);
