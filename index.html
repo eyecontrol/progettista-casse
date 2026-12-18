@@ -54,6 +54,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 #v3d canvas{display:block;width:100%;height:100%;touch-action:none}
 #v3dmsg{position:absolute;inset:0;display:grid;place-items:center;color:#bdb5a8}
 .vbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.links{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px;font-size:14px}.links a{color:#ff8a5c;font-weight:600}.links b{color:#f1ede6;font-weight:600;width:100%}
 .vbar2{display:flex;flex-direction:column;gap:6px}.flags{display:flex;flex-wrap:wrap;gap:0 16px;color:#f1ede6}.vbar2 .seg button{background:#14120f;border:1px solid #3d3832;color:#f1ede6}.vbar2 .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}.spazio input[type=color]{height:44px;padding:2px;width:100%}.sw{width:36px;height:36px;border-radius:50%;border:2px solid #3d3832;padding:0;min-height:0}
 .vbar input[type=range]{flex:1 1 180px;accent-color:var(--acc);height:44px}
 .spazio{background:#26231f;border-radius:12px;padding:14px 16px;color:#f1ede6}.spazio label span{display:block;color:#bdb5a8;font-size:13px;margin-bottom:2px}.spazio select,.spazio input{background:#14120f!important;border-color:#3d3832!important;color:#f1ede6!important}.spazio button{background:#14120f;border-color:#3d3832;color:#f1ede6}.spazio button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}.spazio .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}
@@ -174,11 +175,13 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
       <input type="text" id="cercaModello" placeholder="Modello, es. Focal 46 KX 4" style="flex:1 1 180px">
       <button type="button" class="pri" id="cerca">Cerca dati</button>
      </div>
+     <div id="drvLinks" class="links"></div>
      <p id="cercaEsito" class="mut" style="color:#bdb5a8;font-size:14px;margin:0 0 8px"></p>
      <div class="g2">
       <label><span>Nome</span><input type="text" id="d_nome" data-d="nome"></label>
       <label><span>Ruolo</span><select id="d_ruolo" data-d="ruolo"><option value="sub">Subwoofer</option><option value="woofer">Woofer</option><option value="full">Full range</option></select></label>
      </div>
+     <label style="margin-top:8px"><span>Prezzo dell'altoparlante € (entra nella lista della spesa)</span><input type="number" step="any" id="d_prezzo" data-d="prezzo" placeholder="scrivi il prezzo trovato"></label>
      <div class="g3" style="margin-top:8px">
       <label><span>Fs Hz</span><input type="number" step="any" id="d_fs" data-d="fs"></label>
       <label><span>Qts</span><input type="number" step="any" id="d_qts" data-d="qts"></label>

@@ -50,7 +50,7 @@ for f in glob.glob(B+'/*/*/*.json'):
         if not t: continue
     else: continue
     diam=round(inch*25.4) if inch else (round(d['exitInch']*25.4*2.5) if d.get('exitInch') else None)
-    rec=[b,m,t,d.get('impedanceOhm'),d.get('fsHz'),d.get('qts'),d.get('qes'),d.get('vasL'),d.get('sdCm2'),d.get('xmaxMm'),d.get('reOhm'),None,d.get('sensitivityDb') or d.get('sensitivityHornDb'),None,None,d.get('depthMm'),None,None,None,diam,'|'.join(ambiti(b,m,t,inch)),d.get('peW')]
+    rec=[b,m,t,d.get('impedanceOhm'),d.get('fsHz'),d.get('qts'),d.get('qes'),d.get('vasL'),d.get('sdCm2'),d.get('xmaxMm'),d.get('reOhm'),None,d.get('sensitivityDb') or d.get('sensitivityHornDb'),None,None,d.get('depthMm'),None,None,None,diam,'|'.join(ambiti(b,m,t,inch)),d.get('peW'),d.get('datasheetUrl') if str(d.get('datasheetUrl','')).startswith('http') else None]
     add(rec,nk(b,m))
 # 2) jamescarruthers (dimensioni di montaggio)
 def n(r,k):
@@ -68,7 +68,7 @@ for fn in ['jamescarruthers_speaker-drivers_HEAD_drivers.csv','partial.csv']:
         z=n(r,'impedance_ohm'); spl=n(r,'sensitivity_1w_1m_db')
         if not spl and n(r,'sensitivity_2v83_1m_db'): spl=n(r,'sensitivity_2v83_1m_db')-(10*math.log10(8/z) if z and z<8 else 0)
         spl=spl or n(r,'sensitivity_db')
-        rec=[b,m,t,z,n(r,'fs_hz'),n(r,'qts'),n(r,'qes'),n(r,'vas_l'),n(r,'sd_cm2'),n(r,'xmax_mm'),n(r,'re_ohm'),n(r,'le_mh'),round(spl,1) if spl else None,n(r,'overall_diameter_mm') or n(r,'overall_width_mm'),n(r,'cutout_diameter_mm') or n(r,'cutout_dimension_1_mm'),n(r,'mounting_depth_mm') or n(r,'overall_depth_mm'),n(r,'mounting_hole_count'),n(r,'bolt_circle_diameter_mm'),n(r,'mounting_hole_diameter_mm'),n(r,'nominal_diameter_mm') or (round(inch*25.4) if inch else None),'|'.join(ambiti(b,m,t,inch)),n(r,'power_rms_w')]
+        rec=[b,m,t,z,n(r,'fs_hz'),n(r,'qts'),n(r,'qes'),n(r,'vas_l'),n(r,'sd_cm2'),n(r,'xmax_mm'),n(r,'re_ohm'),n(r,'le_mh'),round(spl,1) if spl else None,n(r,'overall_diameter_mm') or n(r,'overall_width_mm'),n(r,'cutout_diameter_mm') or n(r,'cutout_dimension_1_mm'),n(r,'mounting_depth_mm') or n(r,'overall_depth_mm'),n(r,'mounting_hole_count'),n(r,'bolt_circle_diameter_mm'),n(r,'mounting_hole_diameter_mm'),n(r,'nominal_diameter_mm') or (round(inch*25.4) if inch else None),'|'.join(ambiti(b,m,t,inch)),n(r,'power_rms_w'),None]
         add(rec,nk(b,m))
 # marche con grafie diverse: tengo la più frequente
 cnt=collections.Counter(r[0] for r in out.values()); best={}
@@ -77,8 +77,10 @@ for b,k in cnt.items():
     if sl not in best or k>cnt[best[sl]]: best[sl]=b
 for r in out.values(): r[0]=best[slug(r[0])]
 rows=sorted(out.values(),key=lambda r:(r[0].lower(),r[1].lower()))
+for r in out.values():
+    if r[22] and r[22].startswith('https://www.petoindominique.fr/php/mysql_listehp3.php?marque='): r[22]='P:'+r[22].split('marque=')[1]
 rows=[[ (round(x,3) if isinstance(x,float) else (0 if x is None else x)) for x in r] for r in rows]
 c=collections.Counter(r[2] for r in rows); a=collections.Counter(x for r in rows for x in r[20].split('|'))
 print(len(rows),c,a,len(set(r[0] for r in rows)))
-js='/* Archivio altoparlanti. Fonti: Boxdex (github.com/blamas/boxdex, CC0) e github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
+js='/* Archivio altoparlanti. Fonti: Boxdex (github.com/blamas/boxdex, CC0) e github.com/jamescarruthers/speaker-drivers. Tipologia e ambito stimati dal programma. */\nwindow.DRIVER_DB_CAMPI=["marca","modello","tipo","z","fs","qts","qes","vas","sd","xmax","re","le","spl","dout","cut","prof","nViti","cViti","dViti","diam","ambiti","watt","scheda"];\nwindow.DRIVER_DB='+json.dumps(rows,separators=(',',':'),ensure_ascii=False)+';\n'
 open('/mnt/project-files/webapp/drivers.js','w').write(js); print(os.path.getsize('/mnt/project-files/webapp/drivers.js'))

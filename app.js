@@ -11,7 +11,7 @@ const DRIVER_BASE = [
   { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
   { nome: 'Focal 46 KX 4', ruolo: 'sub', fs: 29.4, qts: 0.345, qes: 0.37, vas: 206.31, sd: 1320, xmax: 10, dout: 475, cut: 428, prof: 223.5, nViti: 8, dViti: 7, cViti: 454, z: 4, re: '', le: '', spl: '', vd: '' }
 ];
-const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd'];
+const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda'];
 
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', t: '19', portaTipo: 'slot', nTubi: '1',
@@ -96,7 +96,21 @@ function diametroTesto(d) {
   const mm = num(d.diam) || (num(d.sd) ? 2 * Math.sqrt(num(d.sd) / Math.PI) * 10 * 1.12 : 0);
   return mm ? (mm >= 60 ? Math.round(mm / 25.4 * 2) / 2 + '"' : Math.round(mm) + ' mm') : '';
 }
+function linkDriver() {
+  const d = S.drv, el = $('drvLinks'); if (!el) return;
+  if (!d.nome) { el.innerHTML = ''; return; }
+  const q = encodeURIComponent(d.nome), sch = String(d.scheda || '');
+  const url = sch.startsWith('P:') ? 'https://www.petoindominique.fr/php/mysql_listehp3.php?marque=' + sch.slice(2) : sch;
+  const a = (h, t) => `<a href="${esc(h)}" target="_blank" rel="noopener">${t}</a>`;
+  el.innerHTML = `<b>${esc(d.nome)}</b>` +
+    (url.startsWith('http') ? a(url, sch.startsWith('P:') ? 'Fonte dei dati' : 'Scheda tecnica') : '') +
+    a('https://www.google.com/search?q=' + q + '+datasheet+pdf', 'Cerca la scheda PDF') +
+    `<span style="color:#bdb5a8;width:100%">Prezzi in Europa, in euro:</span>` +
+    a('https://www.idealo.it/prechcat.html?q=' + q, 'idealo') + a('https://www.google.com/search?tbm=shop&q=' + q, 'Google Shopping') +
+    a('https://www.amazon.it/s?k=' + q, 'Amazon.it') + a('https://www.ebay.it/sch/i.html?_nkw=' + q, 'eBay') + a('https://www.thomann.de/it/search_dir.html?sw=' + q, 'Thomann');
+}
 function aggiornaLibreria() {
+  linkDriver();
   const fm = $('fMarca').value, ft = $('fTipo').value, fa = $('fAmbito').value, q = $('fTesto').value.toLowerCase().replace(',', '.').split(/\s+/).filter(Boolean);
   const tutti = tuttiDriver();
   LISTA = tutti.map((d, i) => i).filter(i => {
@@ -651,7 +665,7 @@ function acquisti() {
   const add = (art, q, dove, prezzo) => it.push({ art, q, dove, prezzo });
   add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
   add('Servizio di taglio con sezionatrice', `circa ${pezzi * 2} tagli`, 'Rivendita legname / brico', pezzi * 2 * 0.8);
-  add(`Altoparlante ${p.d.nome || ''}`.trim(), '1', 'Già tuo o negozio audio', 0);
+  add(`Altoparlante ${p.d.nome || ''}`.trim(), '1', 'Già tuo o negozio audio', num(S.drv.prezzo));
   if (S.xoModo === '2vie' || S.xoModo === '3vie') add('Tweeter' + (S.twNome ? ' ' + S.twNome : ''), '1', 'Negozio audio / online', 0);
   if (S.xoModo === '3vie') { add('Midrange' + (S.midNome ? ' ' + S.midNome : ''), '1', 'Negozio audio / online', 0); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
   if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
@@ -693,7 +707,7 @@ function acquisti() {
   }
   if (S.xoModo === 'sub') add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
-  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} esclusi altoparlanti${S.xoModo === 'sub' ? ' e amplificatore' : ''}`;
+  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' + (S.xoModo === 'sub' ? ', escluso l\'amplificatore' : '') : 'esclusi altoparlanti' + (S.xoModo === 'sub' ? ' e amplificatore' : '')}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
     it.map(x => `<tr><td>${esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
