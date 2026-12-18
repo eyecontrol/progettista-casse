@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progettista casse</title>
+<meta name="claude:search" content="Web app per progettare casse acustiche in legno: si inseriscono i parametri Thiele-Small o il modello dell'altoparlante e si ottengono volume, accordo reflex o cassa chiusa, risposta in frequenza, misure esterne e interne. Mostra una vista 3D esplosa, la lista di taglio dei pannelli MDF con DXF e disegni quotati, imbottitura, crossover, lista della spesa e istruzioni di montaggio. Simile a un calcolatore di box per altoparlanti o a WinISD.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f2efe9;--pan:#ffffff;--ink:#171512;--mut:#5d574e;--line:#d8d1c5;--acc:#ff5a1f;--acc2:#c43d0c;--mdf:#c49a6c;--hero:#1b1916;--heroink:#f1ede6}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#f2efe9,#131210);--pan:light-dark(#ffffff,#1d1b18);--ink:light-dark(#171512,#f1ede6);--mut:light-dark(#5d574e,#a9a297);--line:light-dark(#d8d1c5,#36312b);--acc2:light-dark(#c43d0c,#ff8a5c)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(30px,4vw,46px);font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);font-weight:800}
+h3{font-size:18px;font-weight:700}
+a{color:var(--acc2)}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--hero);color:var(--heroink);padding-bottom:28px}
+header p{color:#bdb5a8;margin:0;max-width:68ch}
+.hero{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;margin-top:22px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.viewer{order:-1}#v3d{height:clamp(300px,80vw,460px)}}
+@media(max-width:520px){.kfig{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ctrl{background:#26231f;border-radius:14px;padding:16px;color:var(--heroink)}
+.ctrl fieldset{border:0;padding:0;margin:0 0 16px}
+.ctrl legend{font-weight:700;font-size:15px;margin-bottom:8px;color:#fff}
+label{display:block;font-size:14px;color:inherit}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}
+.ctrl label span{display:block;color:#bdb5a8;font-size:13px;margin-bottom:2px}
+input,select,button,textarea{font:inherit;font-size:16px}
+input[type=number],input[type=text],select,textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink)}
+.ctrl input[type=number],.ctrl input[type=text],.ctrl select,.ctrl textarea{background:#14120f;border-color:#3d3832;color:#f1ede6}
+textarea{min-height:90px}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;font-weight:600}
+.ctrl button{background:#14120f;border-color:#3d3832;color:#f1ede6}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:#bdb5a8}
+.viewer{display:flex;flex-direction:column;gap:12px}
+#v3d{position:relative;height:clamp(340px,52vw,560px);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#3a352e,#141210)}
+#v3d canvas{display:block;width:100%;height:100%;touch-action:none}
+#v3dmsg{position:absolute;inset:0;display:grid;place-items:center;color:#bdb5a8}
+.vbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.vbar2{display:flex;flex-direction:column;gap:6px}.flags{display:flex;flex-wrap:wrap;gap:0 16px;color:#f1ede6}.vbar2 .seg button{background:#14120f;border:1px solid #3d3832;color:#f1ede6}.vbar2 .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}.spazio input[type=color]{height:44px;padding:2px;width:100%}.sw{width:36px;height:36px;border-radius:50%;border:2px solid #3d3832;padding:0;min-height:0}
+.vbar input[type=range]{flex:1 1 180px;accent-color:var(--acc);height:44px}
+.spazio{background:#26231f;border-radius:12px;padding:14px 16px;color:#f1ede6}.spazio label span{display:block;color:#bdb5a8;font-size:13px;margin-bottom:2px}.spazio select,.spazio input{background:#14120f!important;border-color:#3d3832!important;color:#f1ede6!important}.spazio button{background:#14120f;border-color:#3d3832;color:#f1ede6}.spazio button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d06}.spazio .seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+.kfig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#3d3832;border-radius:12px;overflow:hidden}
+.kfig div{background:#26231f;padding:10px 14px}
+.kfig b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;color:#fff;line-height:1.1}
+.kfig small{color:#bdb5a8;font-size:13px}
+.kfig .a b{color:var(--acc)}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px max(4vw,16px);overflow-x:auto}
+nav.scroll a{flex:none;padding:10px 12px;text-decoration:none;color:var(--ink);font-weight:600;border-radius:8px}
+nav.scroll a:hover{background:var(--pan)}
+section.band{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+.mut{color:var(--mut)}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1.05}
+.warn{border-inline-start:4px solid var(--acc);background:var(--pan);padding:10px 14px;margin:8px 0;border-radius:0 8px 8px 0}
+.ok{color:var(--mut)}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif}
+.chart{width:100%;height:300px;display:block}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.panels figure{margin:0;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:10px}
+.panels figcaption{font-weight:700;font-size:15px;margin-bottom:4px}
+.panels svg{width:100%;height:auto;display:block}
+.bars div{display:grid;grid-template-columns:9em minmax(0,1fr) 5em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bars i{display:block;height:14px;border-radius:4px;background:var(--mdf)}
+.bars i.a{background:var(--acc)}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ol.steps li{counter-increment:s;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 56px;position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:14px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#1a0d06;font-weight:800;display:grid;place-items:center}
+ul.plain{padding-left:1.1em;margin:.4em 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--pan);color:var(--ink);max-width:min(560px,92vw)}
+dialog::backdrop{background:#0008}
+footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Progettista casse</h1>
+  <p>Inserisci l'altoparlante e il suono che vuoi: il programma calcola la cassa, i pannelli da tagliare, il condotto, l'imbottitura e il crossover, e ti dà il 3D esploso, il DXF e la lista della spesa.</p>
+  <div class="hero">
+   <form class="ctrl" id="form" autocomplete="off">
+    <fieldset>
+     <legend>Suono</legend>
+     <div class="seg" id="suono"></div>
+    </fieldset>
+    <fieldset>
+     <legend>Cassa</legend>
+     <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button></div>
+     <p id="consiglio" style="color:#bdb5a8;font-size:14px;margin:6px 0 10px"></p>
+     <div class="g2">
+      <label><span>Proporzioni</span><select id="prop" data-k="prop"></select></label>
+      <label><span>Spessore MDF</span><select id="t" data-k="t"><option>12</option><option>16</option><option>18</option><option>19</option><option>22</option><option>25</option><option>30</option></select></label>
+      <label id="portaL"><span>Condotto</span><select id="portaTipo" data-k="portaTipo"><option value="slot">A fessura sul fondo</option><option value="tubo">Tubo tondo</option></select></label>
+      <label id="nTubiL"><span>N° tubi</span><select id="nTubi" data-k="nTubi"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+     </div>
+     <label style="margin-top:8px"><span>Attacchi posteriori per i cavi</span><select id="attacchi" data-k="attacchi"><option value="vaschetta">Vaschetta con 2 morsetti a banana rosso e nero</option><option value="banana">2 morsetti a banana passanti rosso e nero</option><option value="speakon">Presa Speakon NL4 (per amplificatori pro)</option></select></label>
+     <label class="chk"><input type="checkbox" id="doppio" data-k="doppio"> Frontale doppio (più rigido)</label>
+     <label class="chk"><input type="checkbox" id="rinforzo" data-k="rinforzo"> Rinforzo interno a finestra</label>
+     <details class="more">
+      <summary>Volume e accordo a mano</summary>
+      <div class="g2">
+       <label><span>Volume netto L</span><input type="number" step="any" id="vbMan" data-k="vbMan" placeholder="auto"></label>
+       <label id="fbManL"><span>Accordo Fb Hz</span><input type="number" step="any" id="fbMan" data-k="fbMan" placeholder="auto"></label>
+       <label><span>Velocità max condotto m/s</span><input type="number" step="any" id="vmax" data-k="vmax"></label>
+       <label><span>Foro terminale Ø mm</span><input type="number" step="any" id="terminale" data-k="terminale"></label>
+      </div>
+      <button type="button" id="resetMan" style="margin-top:8px">Torna ai valori automatici</button>
+     </details>
+    </fieldset>
+   </form>
+   <div class="viewer">
+    <div id="v3d"><div id="v3dmsg">Carico il 3D…</div></div>
+    <div class="vbar">
+     <label for="esploso" style="color:#bdb5a8">Esploso</label>
+     <input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35">
+     <button type="button" id="vista">Vista iniziale</button>
+    </div>
+    <div class="vbar2">
+     <div class="seg" id="vistaModo"><button type="button" data-v="pieno">Pieno</button><button type="button" data-v="trasp">Semitrasparente</button><button type="button" data-v="sezione">Sezione</button></div>
+     <div class="flags" id="flags">
+      <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label>
+      <label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label>
+      <label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label>
+      <label class="chk"><input type="checkbox" data-vis="viti"> Viti</label>
+      <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
+     </div>
+    </div>
+    <form class="ctrl" id="formDrv" autocomplete="off">
+    <fieldset>
+     <legend>Altoparlante</legend>
+     <div class="row" style="margin-bottom:8px">
+      <select id="libreria" aria-label="Driver salvati" style="flex:1 1 180px"></select>
+      <button type="button" id="nuovoDrv">Nuovo</button>
+      <button type="button" id="salvaDrv">Salva</button>
+     </div>
+     <div class="row" id="cercaBox" hidden style="margin-bottom:8px">
+      <input type="text" id="cercaModello" placeholder="Modello, es. Focal 46 KX 4" style="flex:1 1 180px">
+      <button type="button" class="pri" id="cerca">Cerca dati</button>
+     </div>
+     <p id="cercaEsito" class="mut" style="color:#bdb5a8;font-size:14px;margin:0 0 8px"></p>
+     <div class="g2">
+      <label><span>Nome</span><input type="text" id="d_nome" data-d="nome"></label>
+      <label><span>Ruolo</span><select id="d_ruolo" data-d="ruolo"><option value="sub">Subwoofer</option><option value="woofer">Woofer</option><option value="full">Full range</option></select></label>
+     </div>
+     <div class="g3" style="margin-top:8px">
+      <label><span>Fs Hz</span><input type="number" step="any" id="d_fs" data-d="fs"></label>
+      <label><span>Qts</span><input type="number" step="any" id="d_qts" data-d="qts"></label>
+      <label><span>Qes</span><input type="number" step="any" id="d_qes" data-d="qes"></label>
+      <label><span>Vas litri</span><input type="number" step="any" id="d_vas" data-d="vas"></label>
+      <label><span>Sd cm²</span><input type="number" step="any" id="d_sd" data-d="sd"></label>
+      <label><span>Xmax mm</span><input type="number" step="any" id="d_xmax" data-d="xmax"></label>
+     </div>
+     <details class="more">
+      <summary>Misure di montaggio ed elettriche</summary>
+      <div class="g3">
+       <label><span>Ø esterno mm</span><input type="number" step="any" id="d_dout" data-d="dout"></label>
+       <label><span>Ø foro mm</span><input type="number" step="any" id="d_cut" data-d="cut"></label>
+       <label><span>Profondità mm</span><input type="number" step="any" id="d_prof" data-d="prof"></label>
+       <label><span>N° viti</span><input type="number" step="1" id="d_nViti" data-d="nViti"></label>
+       <label><span>Ø fori viti</span><input type="number" step="any" id="d_dViti" data-d="dViti"></label>
+       <label><span>Ø interasse viti</span><input type="number" step="any" id="d_cViti" data-d="cViti"></label>
+       <label><span>Z nominale Ω</span><input type="number" step="any" id="d_z" data-d="z"></label>
+       <label><span>Re Ω</span><input type="number" step="any" id="d_re" data-d="re"></label>
+       <label><span>Le mH</span><input type="number" step="any" id="d_le" data-d="le"></label>
+       <label><span>SPL dB/1W</span><input type="number" step="any" id="d_spl" data-d="spl"></label>
+       <label><span>Vol. driver L</span><input type="number" step="any" id="d_vd" data-d="vd" placeholder="auto"></label>
+      </div>
+      <label style="margin-top:8px"><span>Incolla qui la scheda tecnica, i valori vengono letti da soli</span><textarea id="incolla" placeholder="Fs 29.4 Hz  Qts 0.345  Vas 206 L ..."></textarea></label>
+      <button type="button" id="leggi" style="margin-top:6px">Leggi la scheda</button>
+     </details>
+    </fieldset>
+    </form>
+    <div class="spazio" id="spazio">
+     <div class="row" style="justify-content:space-between">
+      <b style="color:#fff;font-size:17px">Dimensioni della cassa</b>
+      <div class="seg" id="modoMis" style="flex:0 1 auto"><button type="button" data-v="spazio">Suono intatto</button><button type="button" data-v="esatte">Misure esatte</button></div>
+     </div>
+     <p id="modoNota" style="color:#bdb5a8;font-size:14px;margin:8px 0"></p>
+     <div class="g3">
+      <label><span id="lW">Larghezza max</span><input type="number" inputmode="numeric" id="wFisso" data-k="wFisso"></label>
+      <label><span id="lH">Altezza max</span><input type="number" inputmode="numeric" id="hFisso" data-k="hFisso"></label>
+      <label><span id="lD">Profondità max</span><input type="number" inputmode="numeric" id="dFisso" data-k="dFisso"></label>
+     </div>
+     <label class="chk" id="ottimizzaL"><input type="checkbox" id="ottimizza" data-k="ottimizza"> Riporta al suono ottimale con una camera morta interna</label>
+     <p id="misNota" style="color:#f1ede6;font-size:15px;margin:8px 0 6px"></p>
+     <div class="row">
+      <button type="button" class="pri" id="aggiorna">Aggiorna cassa</button>
+      <button type="button" id="usaTutto" hidden>Usa tutto lo spazio</button>
+      <button type="button" id="liberaMis">Cancella misure</button>
+     </div>
+     <label style="margin-top:12px"><span>Imbottitura (spessore calcolato da solo, suono invariato)</span><select id="materialeV" data-k="materiale">
+      <option value="poliestere">Poliestere (ovatta acustica)</option><option value="lana">Lana di pecora</option><option value="roccia">Lana di roccia in tessuto</option><option value="bugnato">Poliuretano bugnato</option><option value="feltro">Feltro in fibra di legno</option></select></label>
+     <p id="imbBreve" style="color:#bdb5a8;font-size:14px;margin:6px 0 0"></p>
+    </div>
+    <div class="spazio" id="finituraBox">
+     <b style="color:#fff;font-size:17px">Finitura esterna</b>
+     <div class="g3" style="margin-top:8px">
+      <label><span>Effetto</span><select id="finEff" data-k="finEff"></select></label>
+      <label><span>Colore</span><input type="color" id="finCol" data-k="finCol"></label>
+      <label><span>Lucentezza</span><select id="finLuc" data-k="finLuc"><option value="opaco">Opaco</option><option value="satinato">Satinato</option><option value="lucido">Lucido</option><option value="laccato">Laccato a specchio</option></select></label>
+     </div>
+     <div class="row" id="finPreset" style="margin-top:8px"></div>
+     <label class="chk"><input type="checkbox" id="frDiv" data-k="frDiv"> Frontale con finitura diversa</label>
+     <div class="g3" id="frBox">
+      <label><span>Effetto frontale</span><select id="frEff" data-k="frEff"></select></label>
+      <label><span>Colore frontale</span><input type="color" id="frCol" data-k="frCol"></label>
+      <label><span>Lucentezza frontale</span><select id="frLuc" data-k="frLuc"><option value="opaco">Opaco</option><option value="satinato">Satinato</option><option value="lucido">Lucido</option><option value="laccato">Laccato a specchio</option></select></label>
+     </div>
+     <p id="finNota" style="color:#bdb5a8;font-size:14px;margin:6px 0 0"></p>
+    </div>
+    <div class="kfig" id="kfig"></div>
+    <div id="avvisi"></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sezioni">
+ <a href="#risposta">Risposta</a><a href="#misure">Misure</a><a href="#taglio">Taglio e DXF</a><a href="#imbottitura">Imbottitura</a><a href="#crossover">Crossover</a><a href="#acquisti">Acquisti</a><a href="#montaggio">Montaggio</a>
+</nav>
+
+<section class="band" id="risposta"><div class="wrap">
+ <h2 id="rispTitolo">Risposta in frequenza</h2>
+ <div class="two">
+  <div class="card"><svg class="chart" id="chart" role="img" aria-label="Risposta in frequenza simulata"></svg></div>
+  <div id="rispDati"></div>
+ </div>
+</div></section>
+
+<section class="band" id="misure"><div class="wrap">
+ <h2 id="misTitolo">Misure</h2>
+ <div class="two">
+  <div class="card scroll"><svg id="schizzo" style="width:100%;min-width:520px;height:auto" role="img" aria-label="Schizzo quotato della cassa"></svg></div>
+  <div><h3>Dove va il volume</h3><div class="bars" id="volumi"></div><div id="misDati"></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="taglio"><div class="wrap">
+ <h2 id="taglioTitolo">Lista di taglio</h2>
+ <div class="row" style="margin-bottom:14px">
+  <button type="button" class="pri" id="scaricaDxf">Scarica DXF, disegni e lista (zip)</button>
+  <button type="button" id="copiaDxf">Copia DXF</button>
+  <button type="button" id="scaricaSvg">Scarica disegni da stampare</button>
+  <button type="button" id="copiaLista">Copia lista di taglio</button>
+ </div>
+ <div class="scroll"><table class="stack" id="tabTaglio"></table></div>
+ <h3 style="margin-top:24px">Pannelli quotati</h3>
+ <p class="mut">Misure in mm. Fori quotati dal bordo sinistro e dal bordo inferiore, guardando la faccia esterna.</p>
+ <div class="panels" id="pannelli"></div>
+ <h3 style="margin-top:24px">Disposizione sulle lastre</h3>
+ <div class="row" style="margin-bottom:10px">
+  <label>Lastra <select id="lastra" data-k="lastra" style="width:auto"><option value="2800x2070">2800 × 2070</option><option value="2500x1830">2500 × 1830</option><option value="2440x1220">2440 × 1220</option><option value="1220x610">1220 × 610 (mezza)</option></select></label>
+  <label>Spessore lama mm <input type="number" id="kerf" data-k="kerf" style="width:90px"></label>
+ </div>
+ <div id="nesting"></div>
+</div></section>
+
+<section class="band" id="imbottitura"><div class="wrap">
+ <h2 id="imbTitolo">Imbottitura</h2>
+ <div class="two"><div id="imbDati"></div>
+  <div class="card"><label>Materiale<select id="materiale" data-k="materiale">
+   <option value="poliestere">Poliestere (ovatta acustica)</option><option value="lana">Lana di pecora</option><option value="roccia">Lana di roccia in tessuto</option><option value="bugnato">Poliuretano bugnato</option><option value="feltro">Feltro in fibra di legno</option></select></label>
+   <p class="mut" id="matNota"></p></div>
+ </div>
+</div></section>
+
+<section class="band" id="crossover"><div class="wrap">
+ <h2>Crossover</h2>
+ <div class="two">
+  <div id="xoDati"></div>
+  <div class="card">
+   <label>Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option></select></label>
+   <div id="xo2" class="g2" style="margin-top:10px">
+    <label>Frequenza di taglio Hz<input type="number" id="xoFc" data-k="xoFc"></label>
+    <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
+    <label>Tweeter Z Ω<input type="number" step="any" id="twZ" data-k="twZ"></label>
+    <label>Tweeter SPL dB<input type="number" step="any" id="twSpl" data-k="twSpl"></label>
+    <label>Tweeter Ø esterno<input type="number" id="twDout" data-k="twDout"></label>
+    <label>Tweeter Ø foro<input type="number" id="twCut" data-k="twCut"></label>
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="acquisti"><div class="wrap">
+ <h2 id="acqTitolo">Lista della spesa</h2>
+ <div class="row" style="margin-bottom:12px"><button type="button" id="copiaAcq">Copia lista</button></div>
+ <div class="scroll"><table class="stack" id="tabAcq"></table></div>
+ <p class="mut" style="font-size:14px">Prezzi indicativi per l'Italia a fine 2026, da verificare in negozio.</p>
+ <h3 style="margin-top:20px">Dove comprare intorno a Imola</h3>
+ <div class="panels" id="negozi"></div>
+</div></section>
+
+<section class="band" id="montaggio"><div class="wrap">
+ <h2>Montaggio</h2>
+ <div class="two"><ol class="steps" id="passi"></ol>
+  <div class="card"><h3>Attrezzi</h3><ul class="plain" id="attrezzi"></ul></div></div>
+</div></section>
+
+<footer><div class="wrap">Calcoli con il modello di Thiele-Small (Small, Keele) e perdite QL 7. Il risultato reale dipende dalla stanza e dalle tolleranze del driver: misura, poi affina l'accordo accorciando il condotto.</div></footer>
+
+<dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="calc.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

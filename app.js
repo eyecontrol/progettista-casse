@@ -1,0 +1,1027 @@
+/* Interfaccia del Progettista casse. Usa Calc (calc.js) e three.js. */
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = v => Math.round(v).toLocaleString('it-IT');
+const n1 = v => (Math.round(v * 10) / 10).toLocaleString('it-IT');
+const n2 = v => (Math.round(v * 100) / 100).toLocaleString('it-IT');
+const eur = v => '€ ' + Math.round(v).toLocaleString('it-IT');
+
+const DRIVER_BASE = [
+  { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
+  { nome: 'Focal 46 KX 4', ruolo: 'sub', fs: 29.4, qts: 0.345, qes: 0.37, vas: 206.31, sd: 1320, xmax: 10, dout: 475, cut: 428, prof: 223.5, nViti: 8, dViti: 7, cViti: 454, z: 4, re: '', le: '', spl: '', vd: '' }
+];
+const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd'];
+
+const DEF = {
+  drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', t: '19', portaTipo: 'slot', nTubi: '1',
+  wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoOrd: 'lr2', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, ottimizza: true, attacchi: 'vaschetta',
+  vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
+  finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
+};
+// Finiture esterne: effetto (disegno), colore di base suggerito
+const FINITURE = {
+  tinta: { nome: 'Tinta unita (smalto)', col: '#1d1b19' },
+  rovere: { nome: 'Venatura rovere', col: '#b8915c' },
+  noce: { nome: 'Noce', col: '#6b4423' },
+  ciliegio: { nome: 'Ciliegio', col: '#9a4f2c' },
+  wenge: { nome: 'Wengé', col: '#3a2a20' },
+  acero: { nome: 'Acero chiaro', col: '#dcc39a' },
+  ebano: { nome: 'Ebano macassar (rigato)', col: '#2b1d14' },
+  radica: { nome: 'Radica', col: '#8a5a33' },
+  zebrano: { nome: 'Zebrano', col: '#c9a66b' },
+  carbonio: { nome: 'Fibra di carbonio', col: '#222426' },
+  martellato: { nome: 'Martellato metallico', col: '#5b6670' },
+  pietra: { nome: 'Effetto pietra / granito', col: '#7c7a76' }
+};
+const PRESET_COL = ['#1d1b19', '#f2efe8', '#8f1d1d', '#1f3a5f', '#2f4a32', '#6b4423', '#b8915c', '#c0c3c6'];
+let S = JSON.parse(JSON.stringify(DEF));
+const LS = 'progettista-casse-v1';
+try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); } catch (e) {}
+
+let libUtente = [];
+try { libUtente = JSON.parse(localStorage.getItem(LS + '-drv')) || []; } catch (e) {}
+
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
+let P = null; // progetto corrente
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+function salva() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+
+// ---------- Form ----------
+function riempiForm() {
+  CAMPI_D.forEach(k => { const el = $('d_' + k); if (el) el.value = S.drv[k] ?? ''; });
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k] ?? '';
+  });
+  $('esploso').value = S.esploso;
+  document.querySelectorAll('[data-vis]').forEach(el => { el.checked = S.vis[el.dataset.vis] !== false; });
+  document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.vista));
+  $('ottimizzaL').hidden = S.modoMis !== 'esatte';
+  $('frBox').hidden = !S.frDiv;
+  aggiornaLibreria();
+}
+function aggiornaLibreria() {
+  const tutti = [...DRIVER_BASE, ...libUtente];
+  const cur = tutti.findIndex(d => d.nome === S.drv.nome);
+  $('libreria').innerHTML = '<option value="">Scegli un driver salvato…</option>' + tutti.map((d, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(d.nome)}</option>`).join('');
+}
+$('libreria').addEventListener('change', e => {
+  const tutti = [...DRIVER_BASE, ...libUtente], d = tutti[+e.target.value];
+  if (!d) return;
+  S.drv = Object.assign({}, DEF.drv, d); S.vbMan = ''; S.fbMan = ''; S.wFisso = S.hFisso = S.dFisso = '';
+  S.drv.stimato = false; controllaMontaggio();
+  S.xoModo = d.ruolo === 'sub' ? 'sub' : d.ruolo === 'full' ? 'full' : '2vie';
+  riempiForm(); ricalcola();
+  toast(d.nome + ' caricato');
+});
+$('nuovoDrv').addEventListener('click', () => {
+  S.drv = { nome: '', ruolo: 'woofer' }; CAMPI_D.forEach(k => { if (!(k in S.drv)) S.drv[k] = ''; });
+  S.vbMan = S.fbMan = S.wFisso = S.hFisso = S.dFisso = ''; S.xoModo = '2vie';
+  riempiForm(); $('d_nome').focus();
+  $('avvisi').innerHTML = '<div class="warn" style="background:#26231f;color:#f1ede6">Scrivi i parametri del nuovo altoparlante: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>';
+});
+$('salvaDrv').addEventListener('click', () => {
+  if (!S.drv.nome) { toast('Dai un nome al driver'); return; }
+  libUtente = libUtente.filter(d => d.nome !== S.drv.nome).concat([Object.assign({}, S.drv)]);
+  try { localStorage.setItem(LS + '-drv', JSON.stringify(libUtente)); } catch (e) {}
+  aggiornaLibreria(); toast('Driver salvato in questo browser');
+});
+function suInput(e) {
+  const el = e.target;
+  if (el.id === 'prop' && S.modoMis === 'esatte' && S.wFisso && S.hFisso && S.dFisso) {
+    S.wFisso = S.hFisso = S.dFisso = ''; ['wFisso', 'hFisso', 'dFisso'].forEach(k => { $(k).value = ''; });
+    toast('Misure tornate automatiche per seguire la proporzione');
+  }
+  if (el.dataset.d) {
+    S.drv[el.dataset.d] = el.value;
+    if (el.dataset.d === 'nome') aggiornaLibreria();
+    if (['dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti'].includes(el.dataset.d)) S.drv.stimato = false;
+    if (el.dataset.d === 'sd' && controllaMontaggio()) {
+      ['dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti'].forEach(k => { $('d_' + k).value = S.drv[k]; });
+      toast('Misure di montaggio stimate da Sd: controllale');
+    }
+  }
+  else if (el.dataset.k) S[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  else return;
+  if (el.dataset.d === 'ruolo') { S.xoModo = el.value === 'sub' ? 'sub' : el.value === 'full' ? 'full' : '2vie'; $('xoModo').value = S.xoModo; }
+  ricalcola();
+}
+$('form').addEventListener('input', suInput);
+$('formDrv').addEventListener('input', suInput);
+$('formDrv').addEventListener('submit', e => e.preventDefault());
+document.querySelectorAll('section [data-k], #spazio [data-k], #finituraBox [data-k]').forEach(el => el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+  S[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  if (/^(fin|fr)[A-Z]/.test(el.dataset.k)) {
+    if (el.dataset.k === 'finEff') { S.finCol = FINITURE[S.finEff].col; $('finCol').value = S.finCol; }
+    if (el.dataset.k === 'frEff') { S.frCol = FINITURE[S.frEff].col; $('frCol').value = S.frCol; }
+    finituraCambiata(); return;
+  }
+  if (el.dataset.k === 'materiale') document.querySelectorAll('[data-k=materiale]').forEach(x => { x.value = S.materiale; });
+  ricalcola();
+}));
+$('form').addEventListener('submit', e => e.preventDefault());
+$('modoMis').addEventListener('click', e => {
+  const v = e.target.dataset.v; if (!v || v === S.modoMis) return;
+  S.modoMis = v;
+  if (v === 'esatte' && P) { S.wFisso = Math.round(P.ext.W); S.hFisso = Math.round(P.ext.H); S.dFisso = Math.round(P.ext.D); }
+  if (v === 'spazio') { S.wFisso = S.hFisso = S.dFisso = ''; }
+  riempiForm(); ricalcola();
+});
+$('aggiorna').addEventListener('click', () => {
+  ['wFisso', 'hFisso', 'dFisso'].forEach(k => { S[k] = $(k).value; });
+  ricalcola();
+  try { V3.costruisci(P); } catch (e) {}
+  $('v3d').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  toast(`Cassa aggiornata: ${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm`);
+});
+$('usaTutto').addEventListener('click', () => {
+  S.modoMis = 'esatte'; ['wFisso', 'hFisso', 'dFisso'].forEach(k => { S[k] = $(k).value; });
+  riempiForm(); ricalcola(); try { V3.costruisci(P); } catch (e) {}
+  $('v3d').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  toast(`Cassa ${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm, ${n1(P.vNet)} L`);
+});
+$('liberaMis').addEventListener('click', () => { S.wFisso = S.hFisso = S.dFisso = ''; riempiForm(); ricalcola(); });
+$('resetMan').addEventListener('click', () => { S.vbMan = ''; S.fbMan = ''; riempiForm(); ricalcola(); });
+
+['finEff', 'frEff'].forEach(id => { $(id).innerHTML = Object.entries(FINITURE).map(([k, f]) => `<option value="${k}">${f.nome}</option>`).join(''); });
+$('finPreset').innerHTML = PRESET_COL.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Colore ${c}"></button>`).join('');
+$('finPreset').addEventListener('click', e => { const c = e.target.dataset.c; if (!c) return; S.finCol = c; $('finCol').value = c; salva(); finituraCambiata(); });
+function finituraCambiata() { salva(); $('frBox').hidden = !S.frDiv; notaFinitura(); try { V3.finitura(); } catch (e) {} acquisti(); montaggio(); }
+function notaFinitura() {
+  const f = FINITURE[S.finEff] || FINITURE.tinta, legno = !['tinta', 'carbonio', 'martellato', 'pietra'].includes(S.finEff);
+  $('finNota').textContent = legno
+    ? `${f.nome}: si ottiene con impiallacciatura vera incollata e verniciata (${S.finLuc}), oppure con pellicola adesiva effetto legno, più facile su MDF.`
+    : S.finEff === 'tinta' ? `Smalto all'acqua ${S.finLuc} a rullo su fondo per MDF: 2 mani di fondo, carteggio a 240, 2-3 mani di colore.`
+    : `${f.nome}: pellicola adesiva o vernice spray a effetto, finitura ${S.finLuc}.`;
+}
+$('suono').innerHTML = Object.entries(Calc.SUONI).map(([k, s]) => `<button type="button" data-v="${k}">${s.nome}</button>`).join('');
+$('prop').innerHTML = Object.entries(Calc.PROPORZIONI).map(([k, s]) => `<option value="${k}">${s.nome}</option>`).join('');
+$('suono').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { S.suono = v; S.vbMan = ''; S.fbMan = ''; riempiForm(); ricalcola(); } });
+$('tipo').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { S.tipo = v; S.vbMan = ''; S.fbMan = ''; riempiForm(); ricalcola(); } });
+
+// Lettura della scheda tecnica incollata
+$('leggi').addEventListener('click', () => {
+  const t = $('incolla').value.replace(/,(\d)/g, '.$1');
+  const pat = {
+    fs: /\bF\s*[s0]\b[^0-9\n]{0,15}([0-9]+\.?[0-9]*)/i,
+    qts: /\bQ\s*ts\b[^0-9\n]{0,10}([0-9]*\.?[0-9]+)/i,
+    qes: /\bQ\s*es\b[^0-9\n]{0,10}([0-9]*\.?[0-9]+)/i,
+    vas: /\bV\s*as\b[^0-9\n]{0,15}([0-9]+\.?[0-9]*)\s*(m3|m³|l|lt|litri|liters|litres|dm3|cu\.?\s*ft|ft)?/i,
+    sd: /\bS\s*d\b[^0-9\n]{0,15}([0-9]+\.?[0-9]*)\s*(cm2|cm²|cm|m2|m²|mm2|mm²)?/i,
+    xmax: /\bX\s*max\b[^0-9\n]{0,15}([0-9]+\.?[0-9]*)/i,
+    re: /\b(?:Re|Rdc|Revc|R\s*e)\b[^0-9\n]{0,10}([0-9]+\.?[0-9]*)/,
+    le: /\b(?:Le|L\s*e)\b[^0-9\n]{0,10}([0-9]+\.?[0-9]*)/,
+    spl: /(?:SPL|sensitivity|sensibilit[aà]|efficienza)[^0-9\n]{0,30}([0-9]{2,3}\.?[0-9]*)/i,
+    z: /(?:impedenza|impedance|\bZ\b|nominal)[^0-9\n]{0,20}([0-9]+\.?[0-9]*)\s*(?:ohm|Ω)/i
+  };
+  const letti = [];
+  for (const [k, re] of Object.entries(pat)) {
+    const m = t.match(re); if (!m) continue;
+    let v = parseFloat(m[1]);
+    if (k === 'vas' && m[2]) { const u = m[2].toLowerCase(); if (u.startsWith('m')) v *= 1000; else if (u.includes('ft')) v *= 28.317; }
+    if (k === 'sd' && m[2]) { const u = m[2].toLowerCase(); if (u.startsWith('m2') || u === 'm²') v *= 1e4; else if (u.startsWith('mm')) v /= 100; }
+    if (!isFinite(v)) continue;
+    S.drv[k] = +v.toPrecision(4); letti.push(k);
+  }
+  const st = controllaMontaggio();
+  riempiForm(); ricalcola();
+  toast(letti.length ? 'Letti: ' + letti.join(', ') + (st ? '. Misure di montaggio stimate' : '') : 'Nessun valore riconosciuto');
+});
+
+// Misure di montaggio stimate dal diametro effettivo (da Sd) quando mancano o sono di un altro driver
+function stimaMontaggio(sd) {
+  const de = 2 * Math.sqrt(sd / Math.PI) * 10, r = v => Math.round(v);
+  return { dout: r(de * 1.16 + 25), cut: r(de * 1.04 + 15), prof: r(de * 0.45 + 25), nViti: de > 200 ? 8 : 4, dViti: de > 200 ? 7 : 4.5, cViti: r(((de * 1.16 + 25) + (de * 1.04 + 15)) / 2) };
+}
+function controllaMontaggio() {
+  const sd = num(S.drv.sd); if (!sd) return false;
+  const st = stimaMontaggio(sd), dout = num(S.drv.dout), cut = num(S.drv.cut);
+  const strano = !dout || !cut || dout < st.dout * 0.7 || dout > st.dout * 1.45 || cut >= dout;
+  if (!strano) return false;
+  Object.assign(S.drv, st); S.drv.stimato = true;
+  return true;
+}
+
+// ---------- Calcolo ----------
+function driver() {
+  const d = {}; CAMPI_D.forEach(k => { d[k] = k === 'nome' || k === 'ruolo' ? S.drv[k] : num(S.drv[k]); });
+  if (!d.dout) d.dout = Math.sqrt(d.sd / Math.PI) * 2 * 10 * 1.25;
+  if (!d.cut) d.cut = d.dout * 0.9;
+  if (!d.prof) d.prof = d.dout * 0.45;
+  if (!d.cViti) d.cViti = (d.dout + d.cut) / 2;
+  if (!d.z) d.z = 8;
+  return d;
+}
+function input() {
+  return {
+    driver: driver(), tipo: S.tipo, suono: S.suono, prop: S.prop, t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
+    porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
+    manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
+    ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
+    materiale: S.materiale, ottimizza: S.ottimizza !== false, attacchi: S.attacchi,
+    xo: { modo: S.xoModo, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75 }
+  };
+}
+function valido(d) { return d.fs > 0 && d.qts > 0 && d.qes > 0 && d.vas > 0 && d.sd > 0 && d.xmax > 0; }
+
+let timer = null;
+function ricalcola() {
+  salva();
+  document.querySelectorAll('#suono button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.suono));
+  document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tipo));
+  const refl = S.tipo === 'reflex';
+  $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = !refl;
+  $('xo2').hidden = S.xoModo !== '2vie';
+  const inp = input();
+  if (!valido(inp.driver)) { $('avvisi').innerHTML = '<div class="warn" style="color:#1a1a1a">Mancano dei parametri: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>'; return; }
+  P = Calc.progetta(inp);
+  P.imb = Calc.imbottitura(P);
+  P.xo = Calc.crossover(P, inp.xo);
+  const [SW, SH] = S.lastra.split('x').map(Number);
+  P.nest = Calc.nesting(P.pannelli, SW, SH, num(S.kerf) || 4);
+  P.peso = P.pannelli.reduce((s, p) => s + p.qta * p.a * p.b * p.sp, 0) / 1e9 * 750;
+  disegnaTutto();
+  clearTimeout(timer); timer = setTimeout(() => { try { V3.costruisci(P); } catch (e) { console.error(e); } }, 30);
+}
+
+function disegnaTutto() {
+  notaFinitura();
+  const p = P, refl = p.inp.tipo === 'reflex', c = p.al.curva;
+  const e = p.ebp;
+  const es = S.modoMis === 'esatte';
+  document.querySelectorAll('#modoMis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.modoMis));
+  $('lW').textContent = es ? 'Larghezza' : 'Larghezza max'; $('lH').textContent = es ? 'Altezza' : 'Altezza max'; $('lD').textContent = es ? 'Profondità' : 'Profondità max';
+  ['wFisso', 'hFisso', 'dFisso'].forEach((k, i) => { $(k).placeholder = es ? n0([p.ext.W, p.ext.H, p.ext.D][i]) : 'libero'; });
+  $('modoNota').textContent = es
+    ? 'Scrivi le misure esterne che vuoi. Con tutte e tre scritte il volume nasce dalle misure e il suono cambia di conseguenza.'
+    : 'Scrivi lo spazio che hai (nicchia, mobile, bagagliaio). La cassa cambia forma per starci e tiene lo stesso volume e lo stesso accordo.';
+  const nomiDim = { H: "l'altezza", W: 'la larghezza', D: 'la profondità' };
+  const fzL = [...new Set(p.forzati)].map(k => nomiDim[k]);
+  const fz = fzL.length > 1 ? fzL.slice(0, -1).join(', ') + ' e ' + fzL[fzL.length - 1] : (fzL[0] || ''), plur = new Set(p.forzati).size > 1;
+  const vinc = p.forzati.length && !p.tutteFisse && !p.stretto ? ` ${fz.charAt(0).toUpperCase() + fz.slice(1)} ${plur ? 'sono' : 'è'} al minimo per far entrare l'altoparlante.` : '';
+  const misure = `${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)} mm`;
+  const lim = [num(S.wFisso), num(S.hFisso), num(S.dFisso)];
+  const piuPiccola = !es && lim.every(x => x > 0) && !p.stretto && (p.ext.W < lim[0] - 5 || p.ext.H < lim[1] - 5 || p.ext.D < lim[2] - 5);
+  $('usaTutto').hidden = !piuPiccola;
+  $('misNota').textContent = piuPiccola
+    ? `La cassa sta già nello spazio: ${misure}, ${n1(p.vNet)} L, suono invariato. Il suono scelto non chiede più volume. Se la vuoi grande quanto lo spazio (${lim.join(' × ')} mm) premi "Usa tutto lo spazio": il volume cresce e il suono cambia.`
+    : es
+    ? (p.tutteFisse ? `Cassa ${misure}: volume netto ${n1(p.vNet)} L, ricavato dalle tue misure.` : `Cassa ${misure}: le misure vuote si adattano per tenere ${n1(p.vNet)} L.`)
+    : (p.stretto ? `Il suono non ci sta del tutto: cassa ${misure} con ${n1(p.vNet)} L invece di ${n1(p.vObiettivo)} L.` : `Cassa ${misure}, ${n1(p.vNet)} L netti: suono invariato.`);
+  if (!piuPiccola) $('misNota').textContent += vinc;
+  if (p.camera) {
+    const cm = p.camera, pz = [];
+    if (cm.retro) pz.push(`un divisorio dietro, a ${n0(cm.retro)} mm dal retro`);
+    if (cm.cielo) pz.push(`un ripiano in alto, a ${n0(cm.cielo)} mm dal cielo`);
+    if (cm.fianco) pz.push(`una parete sul fianco sinistro, a ${n0(cm.fianco)} mm`);
+    $('misNota').textContent += ` Suono riportato all'ottimo: ${pz.join(', ')} chiudono ${n1(cm.v)} L di camera morta, sigillata e vuota. Restano ${n1(p.vNet)} L utili, F3 ${n0(p.al.curva.f3)} Hz.`;
+  } else if (es && p.tutteFisse && S.ottimizza !== false && p.vNet < p.vObiettivo * 0.97) $('misNota').textContent += ` Il volume è meno dell'ottimale (${n1(p.vObiettivo)} L): una camera morta non può aggiungerlo, serve una cassa più grande.`;
+  $('consiglio').textContent = `EBP ${n0(e)}: ` + (e < 50 ? 'meglio cassa chiusa.' : e > 100 ? 'meglio bass reflex.' : 'vanno bene sia chiusa sia reflex.');
+  $('kfig').innerHTML = [
+    ['Volume netto', n1(p.vNet) + ' L', 1],
+    [refl ? 'Accordo Fb' : 'Risonanza Fc', n1(refl ? p.al.fb : p.al.fc) + ' Hz'],
+    ['F3 (−3 dB)', c.f3 ? n0(c.f3) + ' Hz' : '—', 1],
+    ['Esterno L × A × P mm', `<span style="font-size:.72em">${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)}</span>`],
+    ['Peso legno', n0(p.peso) + ' kg'],
+    ['Lastre ' + S.lastra.replace('x', '×'), String(p.nest.lastre.length)]
+  ].map(([l, v, a]) => `<div class="${a ? 'a' : ''}"><small>${l}</small><b>${v}</b></div>`).join('');
+  const av = (S.drv.stimato ? ['Misure di montaggio (Ø esterno, foro, profondità, viti) stimate da Sd: copiale dalla scheda del produttore in "Misure di montaggio ed elettriche" prima di tagliare.'] : []).concat(p.avvisi);
+  $('avvisi').innerHTML = av.map(a => `<div class="warn" style="background:#26231f;color:#f1ede6">${esc(a)}</div>`).join('');
+
+  // Risposta
+  $('rispTitolo').textContent = `Bassi fino a ${c.f3 ? n0(c.f3) : '—'} Hz a −3 dB` + (c.picco > 0.5 ? `, con ${n1(c.picco)} dB di rinforzo a ${n0(c.fPicco)} Hz` : '');
+  const r = [];
+  r.push(['F3 / F6 / F10', `${n0(c.f3)} / ${n0(c.f6)} / ${n0(c.f10)} Hz`]);
+  if (refl) {
+    r.push(['Accordo', n1(p.al.fb) + ' Hz']);
+    r.push(['Condotto', p.port.tipo === 'slot' ? `fessura ${n0(p.port.largo)} × ${n0(p.port.alto)} mm` : `${p.port.n} tubo${p.port.n > 1 ? 'i' : ''} Ø int. ${p.port.dia} mm`]);
+    r.push(['Area / lunghezza', `${n0(p.port.sp)} cm² / ${n0(p.port.l)} mm`]);
+    r.push(['Velocità aria a Xmax', n1(p.port.v) + ' m/s']);
+    r.push(['Risonanza del condotto', n0(p.port.fPipe) + ' Hz']);
+    r.push(['Riferimento Keele', `${n0(p.al.vbKeele)} L a ${n1(p.al.fbKeele)} Hz`]);
+  } else {
+    r.push(['Qtc', n2(p.al.qtc)]); r.push(['Fc', n1(p.al.fc) + ' Hz']);
+  }
+  r.push(['EBP (Fs / Qes)', n0(e)]);
+  $('rispDati').innerHTML = `<div class="card"><table>${r.map(([a, b]) => `<tr><th>${a}</th><td class="n">${b}</td></tr>`).join('')}</table></div>
+   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto. In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
+  graf();
+
+  // Misure
+  $('misTitolo').textContent = `${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)} mm fuori, ${n1(p.vReale)} L dentro`;
+  const vol = [['Aria utile', p.vNet, 1], ['Altoparlante', p.vDrv], ['Condotto', p.vPort], ['Rinforzo', p.vBrace]].filter(v => v[1] > 0.05);
+  const mx = Math.max(...vol.map(v => v[1]));
+  $('volumi').innerHTML = vol.map(([l, v, a]) => `<div><span>${l}</span><i class="${a ? 'a' : ''}" style="width:${(v / mx * 100).toFixed(1)}%"></i><span class="n">${n1(v)} L</span></div>`).join('');
+  $('misDati').innerHTML = `<table style="margin-top:14px">
+   <tr><th>Interno L × A × P</th><td class="n">${p.int.W} × ${p.int.H} × ${p.int.D} mm</td></tr>
+   <tr><th>Esterno L × A × P</th><td class="n">${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)} mm</td></tr>
+   <tr><th>Spessori</th><td class="n">pareti ${p.t} mm, frontale ${p.tb} mm</td></tr>
+   <tr><th>Volume lordo interno</th><td class="n">${n1(p.vReale)} L</td></tr></table>`;
+  schizzo();
+
+  // Taglio
+  taglio();
+  // Imbottitura
+  const im = p.imb, cm = n1(im.sp / 10);
+  $('imbBreve').textContent = `${im.nome}: ${cm} cm su ${n2(im.m2)} m²${im.grammi ? ` + ${im.grammi} g sciolti` : ''}. Nel 3D è lo strato ${{ poliestere: 'bianco', lana: 'color panna', roccia: 'giallo-bruno', bugnato: 'nero', feltro: 'marrone' }[im.mat]}.`;
+  $('imbTitolo').textContent = `Imbottitura: ${im.nome.toLowerCase()}, ${cm} cm`;
+  $('imbDati').innerHTML = `<div class="row" style="gap:14px;align-items:flex-start"><span style="flex:none;width:64px;height:64px;border-radius:10px;background:${im.colore};border:1px solid var(--line)"></span>
+    <p class="big" style="font-size:22px;flex:1 1 260px;margin:0">${esc(im.sintesi)}</p></div>
+    <div class="kfig" style="margin:16px 0;grid-template-columns:repeat(3,minmax(0,1fr))"><div><small>Spessore</small><b>${cm} cm</b></div><div><small>Superficie</small><b>${n2(im.m2)} m²</b></div><div><small>${im.grammi ? 'Riempimento' : 'Volume aggiunto'}</small><b>${im.grammi ? im.grammi + ' g' : n2(p.vImb) + ' L'}</b></div></div>
+    <h3>Pannelli da tagliare</h3><ul class="plain">${im.righe.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <ul class="plain mut">${im.note.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  $('matNota').textContent = {
+    poliestere: 'Bianco, non irrita la pelle, si taglia con le forbici, non assorbe umidità. È la scelta più semplice; serve più spessore degli altri.',
+    lana: 'Assorbe meglio dell\'ovatta sintetica a pari spessore, soprattutto sui medio-bassi. Costa di più.',
+    roccia: 'La più efficace a pari spessore, ma rilascia fibre: chiudila in tessuto non tessuto e usa guanti e mascherina.',
+    bugnato: 'Nero, si incolla facilmente. Lavora soprattutto su medi e alti: serve spessore maggiore per i bassi.',
+    feltro: 'Pannelli rigidi in fibra di legno, naturali. Occupano più volume: la cassa cresce un po\' per compensare.'
+  }[S.materiale] + ' Cambiando materiale il programma ricalcola spessore e misure: il suono resta lo stesso.';
+  crossover();
+  acquisti();
+  montaggio();
+}
+
+// ---------- Grafico risposta ----------
+function graf() {
+  const svg = $('chart'), W = svg.clientWidth || 600, H = 300, m = { l: 42, r: 14, t: 14, b: 32 };
+  const fx = f => m.l + Math.log(f / 10) / Math.log(30) * (W - m.l - m.r);
+  const fy = db => m.t + (6 - db) / 36 * (H - m.t - m.b);
+  const cl = db => Math.max(-30, Math.min(6, db));
+  const path = pts => pts.map(([f, d], i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('');
+  const d = P.d, altro = Calc.allineamento(d, P.inp.tipo === 'reflex' ? 'chiusa' : 'reflex', P.inp.suono);
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+  for (let db = 6; db >= -30; db -= 6) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${fy(db) + 4}" text-anchor="end" font-size="12" fill="var(--mut)">${db}</text>`;
+  [10, 20, 30, 50, 100, 200, 300].forEach(f => { s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="var(--line)"/><text x="${fx(f)}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--mut)">${f}</text>`; });
+  s += `<text x="${W - m.r}" y="${H - 10}" text-anchor="end" font-size="12" fill="var(--mut)" dx="0" dy="0"></text>`;
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(-3)}" y2="${fy(-3)}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
+  s += `<path d="${path(altro.curva.pts)}" fill="none" stroke="var(--mut)" stroke-width="2" opacity=".6"/>`;
+  s += `<path d="${path(P.al.curva.pts)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+  const f3 = P.al.curva.f3;
+  if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="5" fill="var(--acc)"/><text x="${fx(f3) + 8}" y="${fy(-3) + 18}" font-size="13" font-weight="700" fill="var(--ink)">F3 ${Math.round(f3)} Hz</text>`;
+  s += `<text x="${m.l + 4}" y="${m.t + 14}" font-size="12" fill="var(--mut)">dB</text><text x="${W - m.r - 4}" y="${H - m.b - 6}" font-size="12" text-anchor="end" fill="var(--mut)">Hz</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+}
+const roC = new ResizeObserver(() => P && graf()); roC.observe($('chart'));
+
+// ---------- Quote ----------
+function quota(x1, y1, x2, y2, txt, off, fs) {
+  // linea di quota tra due punti, spostata di off (perpendicolare)
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L * off, ny = dx / L * off;
+  const a = [x1 + nx, y1 + ny], b = [x2 + nx, y2 + ny], k = fs * 0.4;
+  const vert = Math.abs(dx) < Math.abs(dy);
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  return `<g stroke="var(--mut)" stroke-width="${fs / 14}" fill="none"><line x1="${x1}" y1="${y1}" x2="${a[0]}" y2="${a[1]}" stroke-dasharray="${fs / 4}"/><line x1="${x2}" y1="${y2}" x2="${b[0]}" y2="${b[1]}" stroke-dasharray="${fs / 4}"/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>
+   <line x1="${a[0] - k}" y1="${a[1] + k}" x2="${a[0] + k}" y2="${a[1] - k}"/><line x1="${b[0] - k}" y1="${b[1] + k}" x2="${b[0] + k}" y2="${b[1] - k}"/></g>
+   <text x="${mx}" y="${my}" font-size="${fs}" fill="var(--ink)" text-anchor="middle" ${vert ? `transform="rotate(-90 ${mx} ${my})" dy="${-fs * 0.35}"` : `dy="${-fs * 0.35}"`}>${txt}</text>`;
+}
+
+function schizzo() {
+  const p = P, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, refl = p.inp.tipo === 'reflex';
+  const fs = Math.max(We, He, De) / 28, gap = Math.max(We, De) * 0.35, M = fs * 4;
+  const Y = y => He - y; // da coordinate dal basso
+  let s = '';
+  const mdf = 'fill="var(--mdf)" fill-opacity=".85" stroke="var(--ink)" stroke-width="' + fs / 10 + '"';
+  // vista frontale
+  s += `<text x="${We / 2}" y="${-fs * 2.6}" font-size="${fs * 1.1}" font-weight="700" text-anchor="middle" fill="var(--ink)">Vista frontale</text>`;
+  s += `<rect x="0" y="0" width="${We}" height="${He}" ${mdf}/>`;
+  if (refl && p.port.tipo === 'slot') s += `<rect x="${t}" y="${Y(t + p.slotH)}" width="${p.int.W}" height="${p.slotH}" fill="#111"/>`;
+  const bx = t, by0 = t + p.yBaffle0;
+  const w = p.fori.woofer;
+  s += `<circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.dout / 2}" fill="#2a2724" stroke="#000" stroke-width="${fs / 8}"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.86}" fill="#3a3632"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.22}" fill="#1a1816"/>`;
+  if (p.fori.tweeter) { const tw = p.fori.tweeter; s += `<circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.dout / 2}" fill="#2a2724"/><circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.d / 3}" fill="#58524b"/>`; }
+  (p.fori.tubi || []).forEach(tu => { s += `<circle cx="${bx + tu.x}" cy="${Y(by0 + tu.y)}" r="${tu.d / 2}" fill="#111"/>`; });
+  s += quota(0, He, We, He, n0(We), M * 0.9, fs);
+  s += quota(0, He, 0, 0, n0(He), -M * 0.9, fs);
+  s += quota(bx + w.x, Y(by0 + w.y), bx + w.x, He, n0(by0 + w.y), w.dout / 2 + fs * 1.2, fs * 0.8);
+  // sezione laterale (fronte a destra)
+  const ox = We + gap;
+  s += `<g transform="translate(${ox},0)">`;
+  s += `<text x="${De / 2}" y="${-fs * 2.6}" font-size="${fs * 1.1}" font-weight="700" text-anchor="middle" fill="var(--ink)">Sezione laterale</text>`;
+  s += `<rect x="0" y="0" width="${De}" height="${He}" fill="var(--pan)" stroke="var(--ink)" stroke-width="${fs / 10}"/>`;
+  s += `<rect x="0" y="${He - t}" width="${De}" height="${t}" ${mdf}/><rect x="0" y="0" width="${De}" height="${t}" ${mdf}/>`;
+  s += `<rect x="0" y="${t}" width="${t}" height="${p.int.H}" ${mdf}/>`;
+  s += `<rect x="${De - tb}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${tb}" height="${p.hBaffle}" ${mdf}/>`;
+  if (refl && p.port.tipo === 'slot') s += `<rect x="${De - p.port.l}" y="${Y(t + p.slotH + t)}" width="${p.port.l}" height="${t}" ${mdf}/>`;
+  if (refl && p.port.tipo === 'tubo') { const tu = p.fori.tubi[0]; s += `<rect x="${De - p.port.l}" y="${Y(t + p.yBaffle0 + tu.y + tu.d / 2)}" width="${p.port.l}" height="${tu.d}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`; }
+  if (p.brace) s += `<rect x="${De - tb - p.brace.z - t}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" fill="var(--mdf)" fill-opacity=".45" stroke="var(--ink)" stroke-dasharray="${fs / 3}" stroke-width="${fs / 12}"/>`;
+  // profilo driver
+  const cy = Y(t + p.yBaffle0 + w.y), dp = p.d.prof;
+  s += `<path d="M${De - tb},${cy - w.dout / 2} L${De - tb - dp * 0.55},${cy - w.d * 0.18} L${De - tb - dp},${cy - w.d * 0.22} L${De - tb - dp},${cy + w.d * 0.22} L${De - tb - dp * 0.55},${cy + w.d * 0.18} L${De - tb},${cy + w.dout / 2}" fill="#2a2724" fill-opacity=".85"/>`;
+  s += quota(0, He, De, He, n0(De), M * 0.9, fs);
+  if (refl) s += quota(De - p.port.l, He - t, De, He - t, 'condotto ' + n0(p.port.l), -M * 0.5 - (p.port.tipo === 'slot' ? p.slotH : 0), fs * 0.8);
+  s += `<text x="${De / 2}" y="${-fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--mut)">interno ${p.int.W} × ${p.int.H} × ${p.int.D}</text>`;
+  s += `</g>`;
+  const VW = We + gap + De;
+  const svg = $('schizzo');
+  svg.setAttribute('viewBox', `${-M * 1.6} ${-M * 1.2} ${VW + M * 2.4} ${He + M * 2.6}`);
+  svg.innerHTML = s;
+}
+
+// ---------- Taglio ----------
+function foriTesto(pan) {
+  const p = P, out = [];
+  if (pan.fori) {
+    const w = p.fori.woofer;
+    out.push(`Foro altoparlante Ø ${n0(w.d)}, centro a ${n0(w.x)} da sinistra e ${n0(w.y)} dal basso`);
+    if (pan.id === 'fr' && w.viti) out.push(`${w.viti} fori Ø ${n1(w.dViti)} su circonferenza Ø ${n0(w.cViti)}`);
+    if (pan.id === 'fr2') out.push('Strato interno: stesso foro, smussa il bordo posteriore a 45° per far respirare il cono');
+    if (p.fori.tweeter) { const tw = p.fori.tweeter; out.push(`Foro tweeter Ø ${n0(tw.d)}, centro a ${n0(tw.x)} da sinistra e ${n0(tw.y)} dal basso`); }
+    (p.fori.tubi || []).forEach((tu, i) => out.push(`Foro tubo ${i + 1} Ø ${n0(tu.d)}, centro a ${n0(tu.x)} da sinistra e ${n0(tu.y)} dal basso`));
+  }
+  if (pan.terminale) {
+    const y = n0(Math.min(pan.b * 0.25, 160)), at = p.inp.attacchi;
+    if (at === 'banana') out.push(`2 fori Ø 10 per i morsetti a banana, interasse 19 mm, centrati a ${n0(pan.a / 2)} da sinistra e ${y} dal basso (rosso a destra guardando il retro)`);
+    else if (at === 'speakon') out.push(`Foro Speakon Ø 24, centro a ${n0(pan.a / 2)} da sinistra e ${y} dal basso, più 2 viti M3`);
+    else out.push(`Foro per la vaschetta Ø ${n0(p.inp.terminale)}, centro a ${n0(pan.a / 2)} da sinistra e ${y} dal basso`);
+  }
+  if (pan.id === 'cm') out.push(`Va a ${n0(p.camera.retro)} mm dal retro, incollato su listelli 20 × 20 e sigillato: la camera dietro resta vuota`);
+  if (pan.id === 'cm2') out.push(`Va a ${n0(p.camera.cielo)} mm dal cielo, su listelli e sigillato`);
+  if (pan.id === 'cm3') out.push(`Va a ${n0(p.camera.fianco)} mm dal fianco sinistro, su listelli e sigillato`);
+  if (pan.finestra) out.push(`Finestra ${n0(pan.a - 2 * pan.finestra)} × ${n0(pan.b - 2 * pan.finestra)}, cornice ${n0(pan.finestra)} mm`);
+  if (pan.id === 'ms') out.push(`Fessura sotto la mensola: ${p.slotH} mm. Il bordo anteriore va a filo del frontale`);
+  if (pan.id === 'cf') out.push('Coprono i fianchi: misure piene esterne');
+  if (pan.id === 'fi') out.push('Tra cielo e fondo');
+  return out;
+}
+function svgPannello(pan, fsx) {
+  const fs = Math.max(pan.a, pan.b) / 14, M = fs * 3;
+  const Y = y => pan.b - y;
+  let s = `<rect x="0" y="0" width="${pan.a}" height="${pan.b}" fill="var(--mdf)" fill-opacity=".8" stroke="var(--ink)" stroke-width="${fs / 10}"/>`;
+  Calc.disegnaFori(P, pan, (x, y, d) => { s += `<circle cx="${x}" cy="${Y(y)}" r="${d / 2}" fill="var(--pan)" stroke="var(--acc2)" stroke-width="${fs / 10}"/>`; },
+    (x, y, w, h) => { s += `<rect x="${x}" y="${Y(y + h)}" width="${w}" height="${h}" fill="var(--pan)" stroke="var(--acc2)" stroke-width="${fs / 10}"/>`; });
+  if (pan.fori) {
+    const w = P.fori.woofer;
+    s += `<line x1="${w.x}" y1="${Y(w.y) - w.d * 0.6}" x2="${w.x}" y2="${Y(w.y) + w.d * 0.6}" stroke="var(--acc2)" stroke-width="${fs / 16}" stroke-dasharray="${fs / 2} ${fs / 4}"/><line y1="${Y(w.y)}" x1="${w.x - w.d * 0.6}" y2="${Y(w.y)}" x2="${w.x + w.d * 0.6}" stroke="var(--acc2)" stroke-width="${fs / 16}" stroke-dasharray="${fs / 2} ${fs / 4}"/>`;
+  }
+  s += quota(0, pan.b, pan.a, pan.b, n0(pan.a), M * 0.8, fs);
+  s += quota(0, pan.b, 0, 0, n0(pan.b), -M * 0.8, fs);
+  return `<svg viewBox="${-M * 1.2} ${-fs} ${pan.a + M * 1.4} ${pan.b + M * 1.4}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+}
+function taglio() {
+  const p = P;
+  const tot = p.pannelli.reduce((s, x) => s + x.qta, 0);
+  $('taglioTitolo').textContent = `${tot} pannelli in MDF ${p.t} mm, ${n2(p.nest.area)} m² in tutto`;
+  $('tabTaglio').innerHTML = `<thead><tr><th>Pannello</th><th class="n">Q.tà</th><th class="n">Larghezza</th><th class="n">Altezza / prof.</th><th class="n">Spessore</th><th>Lavorazioni</th></tr></thead><tbody>` +
+    p.pannelli.map(x => `<tr><td><b>${esc(x.nome)}</b></td><td class="n">${x.qta}</td><td class="n">${x.a}</td><td class="n">${x.b}</td><td class="n">${x.sp}</td><td>${foriTesto(x).map(esc).join('<br>')}</td></tr>`).join('') + '</tbody>';
+  $('pannelli').innerHTML = p.pannelli.map(x => `<figure><figcaption>${esc(x.nome)}${x.qta > 1 ? ' × ' + x.qta : ''}</figcaption>${svgPannello(x)}<p class="mut" style="font-size:13px;margin:6px 0 0">${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') +
+    `<figure><figcaption>Prima di tagliare</figcaption><p style="margin:0">Controlla con il calibro il diametro del foro e la profondità sul tuo altoparlante: i dati delle schede a volte differiscono dal pezzo reale. Il frontale va tagliato per ultimo, dopo la verifica.</p></figure>`;
+  const [SW, SH] = S.lastra.split('x').map(Number);
+  const fs = SW / 30;
+  $('nesting').innerHTML = (p.nest.fuori.length ? `<div class="warn">Pannelli più grandi della lastra: ${p.nest.fuori.map(x => esc(x.nome)).join(', ')}</div>` : '') +
+    `<p class="mut">Resa ${Math.round(p.nest.resa * 100)}%, con ${S.kerf} mm di lama tra i pezzi.</p><div class="panels">` +
+    p.nest.lastre.map((L, i) => `<figure><figcaption>Lastra ${i + 1}</figcaption><svg viewBox="0 0 ${SW} ${SH}"><rect width="${SW}" height="${SH}" fill="var(--bg)" stroke="var(--ink)" stroke-width="${fs / 6}"/>` +
+      L.pos.map(q => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="var(--mdf)" stroke="var(--ink)" stroke-width="${fs / 8}"/><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${Math.min(fs, q.h / 3, q.w / 8)}" text-anchor="middle" fill="#1a1612">${esc(q.nome)}</text><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + Math.min(fs, q.h / 3, q.w / 8) * 1.2}" font-size="${Math.min(fs, q.h / 3, q.w / 8) * 0.9}" text-anchor="middle" fill="#1a1612">${q.w}×${q.h}</text>`).join('') +
+      `</svg></figure>`).join('') + '</div>';
+}
+
+// ---------- Crossover ----------
+function schema(lista, carico, lpad, zobel) {
+  // scala: elementi pari in serie, dispari in parallelo; ogni elemento occupa uno spazio di 130 px
+  const top = 30, bot = 130, step = 130;
+  const el = lista.slice();
+  if (lpad) el.push({ c: 'R1', tipo: 'R', lab: n2(lpad.R1) + ' Ω', serie: true }, { c: 'R2', tipo: 'R', lab: n2(lpad.R2) + ' Ω', serie: false });
+  if (zobel) el.push({ c: 'Zobel', tipo: 'R', lab: n1(zobel.R) + ' Ω + ' + n1(zobel.C) + ' µF', serie: false });
+  let x = 20, s = '';
+  const comp = (c, x1, y1, x2, y2) => {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, vert = x1 === x2;
+    const w = vert ? 18 : 44, h = vert ? 44 : 18;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--ink)" stroke-width="2"/><rect x="${mx - w / 2}" y="${my - h / 2}" width="${w}" height="${h}" rx="${c.tipo === 'L' ? 9 : 2}" fill="var(--pan)" stroke="var(--acc)" stroke-width="2"/>` +
+      (vert ? `<text x="${mx + 14}" y="${my - 2}" font-size="13" font-weight="700" fill="var(--ink)">${c.c}</text><text x="${mx + 14}" y="${my + 14}" font-size="12" fill="var(--ink)">${c.lab}</text>`
+            : `<text x="${mx}" y="${my - 14}" font-size="13" font-weight="700" fill="var(--ink)" text-anchor="middle">${c.c} ${c.lab}</text>`);
+  };
+  el.forEach((c, i) => {
+    const serie = c.serie != null ? c.serie : i % 2 === 0;
+    if (serie) { s += comp(c, x, top, x + step, top); x += step; }
+    else { s += comp(c, x + 10, top, x + 10, bot) + `<line x1="${x}" y1="${top}" x2="${x + 10}" y2="${top}" stroke="var(--ink)" stroke-width="2"/>`; x += step - 20; }
+  });
+  s += `<line x1="${x}" y1="${top}" x2="${x + 20}" y2="${top}" stroke="var(--ink)" stroke-width="2"/>`;
+  s += `<rect x="${x + 20}" y="${top - 10}" width="80" height="${bot - top + 20}" rx="8" fill="var(--mdf)"/><text x="${x + 60}" y="${(top + bot) / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1612">${carico}</text>`;
+  s = `<text x="4" y="${top + 5}" font-size="14" fill="var(--ink)">+</text><text x="4" y="${bot + 5}" font-size="14" fill="var(--ink)">−</text><line x1="12" y1="${top}" x2="20" y2="${top}" stroke="var(--ink)" stroke-width="2"/><line x1="12" y1="${bot}" x2="${x + 20}" y2="${bot}" stroke="var(--ink)" stroke-width="2"/><line x1="12" y1="${top}" x2="${x + 20}" y2="${top}" stroke="var(--ink)" stroke-width="2"/>` + s;
+  const W = x + 110;
+  return `<div class="scroll"><svg viewBox="0 0 ${W} 160" style="width:100%;min-width:${Math.min(560, W)}px;max-width:${W * 1.3}px;height:auto">${s}</svg></div>`;
+}
+function crossover() {
+  const xo = P.xo, el = $('xoDati');
+  if (xo.modo === 'sub') {
+    el.innerHTML = `<p class="big" style="font-size:24px">Nessun crossover passivo: filtra con l'amplificatore.</p>
+     <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>
+     ${xo.sub ? `<tr><th>Filtro subsonico</th><td class="n">${xo.sub} Hz, 24 dB/ottava</td></tr>` : ''}
+     <tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
+     <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Dentro la cassa non va nessun filtro: il crossover è nell'amplificatore. Scegli un amplificatore per subwoofer (o un modulo a piastra da montare sul retro) che abbia passa basso regolabile fino a ${xo.lp} Hz e filtro subsonico, e che regga ${n0(P.d.z)} Ω. Va bene anche un DSP o un crossover elettronico attivo tra preamplificatore e finale. Se hai solo un amplificatore normale, una bobina in serie da ${n1((P.d.re ? P.d.re * 1.25 : P.d.z) / (2 * Math.PI * 120) * 1000)} mH (filo 1,5 mm, passa basso 6 dB/ottava a 120 Hz) taglia almeno le voci, ma il risultato è peggiore.</div>
+     <p>${xo.sub ? `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria del condotto e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase dell'amplificatore ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
+    return;
+  }
+  if (xo.modo === 'full') {
+    const d = P.d, z = d.re && d.le ? { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) } : null;
+    el.innerHTML = `<p class="big" style="font-size:24px">Collegamento diretto, senza crossover.</p><p><b>Quale crossover mettere:</b> nessuno. Il full range copre da solo tutta la gamma: i morsetti rosso e nero vanno direttamente al + e al − dell'altoparlante.${z ? ` Se suona aspro in alto, una rete Zobel da ${z.R} Ω in serie a ${z.C} µF, in parallelo al driver, rende l'impedenza più piatta.` : ' Inserisci Re e Le per calcolare un\'eventuale rete Zobel.'}</p>`;
+    return;
+  }
+  const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
+  const lp = xo.lp.map(c => Object.assign({}, c, { lab: lab(c) })), hp = xo.hp.map(c => Object.assign({}, c, { lab: lab(c) }));
+  const riga = (c, ramo) => `<tr><td>${ramo}</td><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina in aria' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${c.lab}</td></tr>`;
+  el.innerHTML = `<p class="big" style="font-size:24px">${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
+   <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un crossover passivo a 2 vie, ${esc(xo.ord.nome)}, taglio a ${n0(xo.f)} Hz, per woofer da ${n0(P.d.z)} Ω e tweeter da ${n0(num(S.twZ))} Ω. Puoi costruirlo con i componenti qui sotto (consigliato: è calcolato per i tuoi driver) oppure comprarne uno già fatto con lo stesso taglio e le stesse impedenze. Va su una basetta avvitata all'interno del retro, vicino ai morsetti.</div>
+   <h3>Woofer</h3>${schema(lp, 'Woofer', null, xo.zobel)}
+   <h3>Tweeter</h3>${schema(hp, 'Tweeter', xo.lpad, null)}
+   <div class="scroll"><table class="stack"><thead><tr><th>Ramo</th><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
+   ${lp.map(c => riga(c, 'Woofer')).join('')}${hp.map(c => riga(c, 'Tweeter')).join('')}
+   ${xo.zobel ? `<tr><td>Woofer</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''}
+   ${xo.lpad ? `<tr><td>Tweeter</td><td><b>R1 / R2</b></td><td>Attenuatore −${n1(xo.lpad.att)} dB, resistenze 10 W</td><td class="n">${n2(xo.lpad.R1)} / ${n2(xo.lpad.R2)} Ω</td><td class="n">${n2(xo.lpad.R1)} / ${n2(xo.lpad.R2)} Ω</td></tr>` : ''}
+   </tbody></table></div>
+   <ul class="plain">
+    <li>${xo.invertiTweeter ? 'Con questo filtro collega il tweeter a <b>polarità invertita</b> (+ del filtro sul − del tweeter).' : 'Collega il tweeter con polarità normale.'}</li>
+    <li>Le formule usano impedenze costanti: woofer ${n1(P.d.re ? P.d.re * 1.25 : P.d.z)} Ω, tweeter ${n1(num(S.twZ))} Ω. ${xo.zobel ? 'La Zobel serve proprio a tenere piatta quella del woofer.' : 'Inserisci Re e Le del woofer per calcolare la Zobel.'}</li>
+    <li>Monta le bobine a 90° una dall'altra e ad almeno 5 cm, su una basetta in MDF fissata al retro.</li>
+    <li>Un crossover passivo preciso si rifinisce misurando: usa questi valori come punto di partenza.</li>
+   </ul>`;
+}
+
+// ---------- Acquisti ----------
+const PREZZO_M2 = { 12: 10, 16: 12, 18: 13, 19: 14, 22: 17, 25: 20, 30: 26 };
+function acquisti() {
+  const p = P, refl = p.inp.tipo === 'reflex', it = [];
+  const pezzi = p.pannelli.reduce((s, x) => s + x.qta, 0);
+  const add = (art, q, dove, prezzo) => it.push({ art, q, dove, prezzo });
+  add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
+  add('Servizio di taglio con sezionatrice', `circa ${pezzi * 2} tagli`, 'Rivendita legname / brico', pezzi * 2 * 0.8);
+  add(`Altoparlante ${p.d.nome || ''}`.trim(), '1', 'Già tuo o negozio audio', 0);
+  if (S.xoModo === '2vie') add('Tweeter', '1', 'Negozio audio / online', 0);
+  if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
+  add('Colla vinilica D3 per legno', p.nest.area > 2 ? '750 g' : '250 g', 'Brico / ferramenta', p.nest.area > 2 ? 9 : 5);
+  const viti = Math.ceil((4 * p.ext.D + 4 * p.ext.H + 4 * p.ext.W) / 150) + 6;
+  add(`Viti truciolari ${p.t >= 18 ? '4 × 50' : '3,5 × 35'} mm, testa svasata`, `${viti} (conf. da 100)`, 'Brico / ferramenta', 6);
+  if (p.d.nViti) add(p.d.dout > 300 ? `Bulloni M6 × 50 con inserti filettati a T` : 'Viti per legno 4 × 25 nere', String(p.d.nViti + (S.xoModo === '2vie' ? 4 : 0)), 'Ferramenta', p.d.dout > 300 ? 10 : 4);
+  add('Guarnizione adesiva in neoprene 3 × 10 mm', `${n1(Math.PI * p.d.dout / 1000 * 1.1 + (S.xoModo === '2vie' ? 0.4 : 0))} m`, 'Brico / negozio audio', 7);
+  add('Sigillante acrilico o silicone per gli spigoli interni', '1 cartuccia', 'Brico', 5);
+  if (S.attacchi === 'speakon') add('Presa Speakon NL4 da pannello + spina volante', '1 + 1', 'Negozio audio / online', 14);
+  else if (S.attacchi === 'banana') add('Coppia morsetti a banana passanti 4 mm placcati oro, rosso e nero, con dadi e capicorda', '1 coppia', 'Negozio audio / elettronica / online', 10);
+  else add('Vaschetta per terminali con 2 morsetti a banana 4 mm rosso e nero', '1', 'Negozio audio / elettronica / online', 9);
+  if (S.attacchi !== 'speakon') add('Spine a banana 4 mm per il cavo dell\'amplificatore (2 rosse, 2 nere)', '4', 'Elettronica / online', 6);
+  add(`Cavo per altoparlanti ${p.d.dout > 300 ? '2 × 2,5' : '2 × 1,5'} mm²`, '1,5 m', 'Elettronica / brico', 4);
+  add('Capicorda faston 6,3 mm isolati', '1 confezione', 'Elettronica / ferramenta', 4);
+  const imb = p.imb, mm = Calc.MATERIALI[imb.mat];
+  add(`${imb.nome}, pannelli da ${imb.sp} mm`, `${n2(imb.m2 * 1.1)} m²`, 'Negozio audio / brico / online', imb.m2 * 1.1 * mm.eurM2 * Math.pow(imb.sp / 25, 0.7));
+  if (imb.grammi) add(`${imb.nome} sciolto per il riempimento`, `${imb.grammi} g`, 'Negozio audio / tessuti / online', Math.max(6, imb.grammi / 1000 * 14));
+  add('Colla spray o colla a caldo per l\'imbottitura', '1', 'Brico', 8);
+  add('Piedini antivibranti', '4', 'Brico / negozio audio', 8);
+  add('Stucco per legno, carta abrasiva 120 e 240, fondo per MDF', '1 kit', 'Brico / colorificio', 25);
+  const mq = (2 * (p.ext.W * p.ext.H + p.ext.W * p.ext.D + p.ext.H * p.ext.D)) / 1e6;
+  const fin = (eff, luc, col, area, dove) => {
+    const f = FINITURE[eff] || FINITURE.tinta, legno = !['tinta', 'carbonio', 'martellato', 'pietra'].includes(eff);
+    if (eff === 'tinta') add(`Smalto all'acqua ${luc}, colore ${col} (fallo tintometrare)${dove}`, `${n2(area)} m², 0,75 L`, 'Colorificio', 18);
+    else if (legno) add(`${f.nome}: pellicola adesiva effetto legno, o impiallacciatura + vernice trasparente ${luc}${dove}`, `${n2(area * 1.2)} m²`, 'Brico / colorificio / falegnameria', area * 1.2 * 12 + 10);
+    else add(`${f.nome}: pellicola adesiva o vernice spray a effetto, finitura ${luc}${dove}`, `${n2(area * 1.2)} m²`, 'Brico / colorificio', area * 1.2 * 15 + 8);
+  };
+  const aFr = p.ext.W * p.ext.H / 1e6;
+  if (S.frDiv) { fin(S.finEff, S.finLuc, S.finCol, mq - aFr, ' per la cassa'); fin(S.frEff, S.frLuc, S.frCol, aFr, ' per il frontale'); }
+  else fin(S.finEff, S.finLuc, S.finCol, mq, '');
+  if (S.finLuc === 'lucido' || S.finLuc === 'laccato') add('Carta abrasiva ad acqua 600-1500 e polish per lucidare', '1 kit', 'Colorificio / autoricambi', 15);
+  if (S.xoModo === '2vie') {
+    const xo = p.xo;
+    [...xo.lp, ...xo.hp].forEach(c => add(c.tipo === 'L' ? `Bobina in aria ${n2(c.com)} mH, filo 1 mm` : `Condensatore poliestere ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 9 : 3));
+    if (xo.zobel) add(`Zobel: resistenza ${xo.zobel.R} Ω 10 W + condensatore ${xo.zobel.C} µF`, '1 + 1', 'Elettronica / online', 5);
+    if (xo.lpad) add(`Resistenze 10 W: ${xo.lpad.R1} Ω e ${xo.lpad.R2} Ω`, '1 + 1', 'Elettronica / online', 3);
+    add('Basetta in MDF o vetronite, fascette, stagno', '1', 'Elettronica', 6);
+  }
+  if (S.xoModo === 'sub') add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
+  const tot = it.reduce((s, x) => s + x.prezzo, 0);
+  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} esclusi altoparlanti${S.xoModo === 'sub' ? ' e amplificatore' : ''}`;
+  $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
+    it.map(x => `<tr><td>${esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
+    `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
+  acquisti.lista = it;
+  const maps = q => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
+  $('negozi').innerHTML = [
+    ['Legno tagliato a misura', 'Rivendite di legname e falegnamerie della zona tagliano l\'MDF con la sezionatrice, al millimetro. Porta la lista di taglio stampata o il DXF su chiavetta, e chiedi bordi a 90° puliti.', maps('rivendita legname taglio pannelli MDF Imola'), 'Cerca su Maps'],
+    ['Fai da te', 'Per colla, viti, guarnizioni, stucco e vernici: le catene con volantini attivi su Imola includono OBI, Brico io e Bricofer. Alcuni punti vendita tagliano anche i pannelli: chiedi prima.', 'https://www.doveconviene.it/imola/bricolage', 'Negozi bricolage a Imola'],
+    ['Ferramenta', 'Inserti filettati a T, bulloni M6, viti nere per il driver e capicorda si trovano in ogni ferramenta di zona.', maps('ferramenta Imola'), 'Cerca su Maps'],
+    ['Componenti audio', 'Per tubi reflex, morsettiere, fonoassorbenti e componenti del crossover: negozi di elettronica della zona di Bologna, oppure online (SoundImports spedisce in Italia).', 'https://www.soundimports.eu/it/', 'SoundImports'],
+    ['Elettronica vicino a te', 'Condensatori, resistenze, stagno e cavo si trovano anche nei negozi di componenti elettronici.', maps('negozio componenti elettronici Imola'), 'Cerca su Maps']
+  ].map(([t, d, u, l]) => `<figure><figcaption>${t}</figcaption><p style="margin:0 0 8px">${d}</p><a href="${u}" target="_blank" rel="noopener">${l}</a></figure>`).join('');
+}
+
+// ---------- Montaggio ----------
+function montaggio() {
+  const p = P, refl = p.inp.tipo === 'reflex', w = p.fori.woofer, xo2 = S.xoModo === '2vie';
+  const passi = [
+    `Fai tagliare i ${p.pannelli.reduce((s, x) => s + x.qta, 0)} pannelli della lista. A casa controlla ogni misura con il metro: tolleranza ±0,5 mm. Segna a matita il nome su ogni pezzo e la faccia esterna.`,
+    `Traccia il centro del foro altoparlante sul frontale (${n0(w.x)} da sinistra, ${n0(w.y)} dal basso) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora i ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
+    p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, allinea i fori con l\'altoparlante stesso e stringi con i morsetti. Aggiungi 6–8 viti dall\'interno. Lascia asciugare 2 ore.' : null,
+    (S.attacchi === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : S.attacchi === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`) + (p.d.dout > 300 ? ' Sul frontale monta gli inserti a T dall\'interno, battendoli con il martello.' : ''),
+    'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Preforo Ø 3 mm e svasatura per ogni vite: l\'MDF si spacca se avviti senza preforo.',
+    `Incolla i due fianchi sul fondo, poi il retro tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
+    refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` : null,
+    refl && p.port.tipo === 'tubo' ? `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.` : null,
+    p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
+    p.brace ? `Incolla il rinforzo a finestra a ${n0(p.brace.z)} mm dietro il frontale, tra i fianchi.` : null,
+    'Passa un cordone di sigillante su tutti gli spigoli interni: la cassa deve essere a tenuta d\'aria.',
+    xo2 ? 'Monta il crossover sulla basetta (bobine a 90° tra loro), avvitala al retro e collega: morsetto rosso → ingresso + del filtro, nero → ingresso −. Poi uscite verso woofer e tweeter su cavi separati.' : 'Collega il cavo interno ai morsetti: rosso (+) al + dell\'altoparlante, nero (−) al −. Lascia 30 cm di cavo in più per arrivare al driver.',
+    `Posa l'imbottitura: ${p.imb.sintesi.charAt(0).toLowerCase() + p.imb.sintesi.slice(1)}`,
+    'Incolla il frontale e poi il cielo, con morsetti e viti. Pulisci subito la colla che esce. Lascia asciugare una notte.',
+    'Rifinisci: rasa le viti con lo stucco, carteggia con grana 120 e poi 240, arrotonda gli spigoli. Sull\'MDF dai prima un fondo isolante, soprattutto sui bordi tagliati.',
+    `Finitura: ${FINITURE[S.finEff].nome.toLowerCase()}, ${S.finLuc}${S.frDiv ? `; frontale ${FINITURE[S.frEff].nome.toLowerCase()}, ${S.frLuc}` : ''}. ${$('finNota').textContent} Togli prima l'altoparlante e copri i fori.` + (S.finLuc === 'laccato' ? ' Per il laccato a specchio: almeno 4 mani, carteggio ad acqua 800-1500 tra le ultime e lucidatura con polish.' : ''),
+    `Applica la guarnizione sotto la flangia del driver, collega i faston (+ sul rosso o sul terminale più largo) e avvita in croce senza stringere troppo${p.d.dout > 300 ? ' i bulloni M6' : ''}.`,
+    refl ? 'Prova la tenuta e l\'accordo: con un generatore di toni il cono si ferma quasi del tutto alla frequenza di accordo. Se l\'accordo è troppo basso accorcia il condotto di 1 cm alla volta.' : 'Prova la tenuta: premendo piano il cono deve tornare indietro lentamente, senza fischi d\'aria.',
+    'Monta i piedini e regola l\'amplificatore come indicato nella sezione crossover.'
+  ].filter(Boolean);
+  $('passi').innerHTML = passi.map(x => `<li>${esc(x)}</li>`).join('');
+  $('attrezzi').innerHTML = ['Trapano avvitatore, punte per legno Ø 3, Ø 5 e svasatore', 'Fresatrice verticale con compasso, oppure seghetto alternativo e lima', 'Almeno 4 morsetti a barra da 60 cm o più', 'Squadra, metro, calibro, matita', 'Pistola per sigillante', 'Levigatrice orbitale o tampone con carta 120 e 240', xo2 ? 'Saldatore da 40 W e stagno' : 'Pinza crimpatrice per faston', 'Mascherina antipolvere: la polvere di MDF è fine e va evitata']
+    .map(x => `<li>${x}</li>`).join('');
+}
+
+// ---------- Esportazioni ----------
+let DL = null;
+function dialogo(titolo, testo) { $('dlgT').textContent = titolo; $('dlgTxt').value = testo; $('dlg').showModal(); }
+$('dlgChiudi').addEventListener('click', () => $('dlg').close());
+$('dlgCopia').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('dlgTxt').value); toast('Copiato'); } catch (e) { $('dlgTxt').select(); toast('Seleziona e copia con Ctrl+C'); } });
+async function copia(testo, titolo) { try { await navigator.clipboard.writeText(testo); toast('Copiato negli appunti'); } catch (e) { dialogo(titolo, testo); } }
+async function scarica(nome, dati, testoAlt) {
+  if (DL) {
+    try { await DL.save({ filename: nome, data: dati }); toast('File salvato'); return; }
+    catch (e) { if (e && (e.code === 'declined' || e.code === 'rate_limited')) return; }
+  }
+  if (!(window.claude && window.claude.use)) {
+    // fuori da Claude (es. GitHub Pages): download normale del browser
+    try {
+      const url = URL.createObjectURL(new Blob([dati], { type: 'application/octet-stream' }));
+      const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); toast('File scaricato'); return;
+    } catch (e) {}
+  }
+  dialogo('Copia il testo e salvalo in un file .dxf', testoAlt || (typeof dati === 'string' ? dati : ''));
+}
+// ZIP senza compressione (metodo store), per consegnare il DXF insieme ai disegni
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files) {
+  const enc = new TextEncoder(), parti = [], centrale = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [nome, testo] of files) {
+    const n = enc.encode(nome), d = enc.encode(testo), c = crc32(d);
+    const comune = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+    const loc = new Uint8Array([...u32(0x04034b50), ...comune]);
+    parti.push(loc, n, d);
+    centrale.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...comune, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), n);
+    off += loc.length + n.length + d.length;
+  }
+  const dimC = centrale.reduce((s, x) => s + x.length, 0);
+  const fine = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(dimC), ...u32(off), ...u16(0)]);
+  return new Blob([...parti, ...centrale, fine], { type: 'application/zip' });
+}
+const nomeFile = () => (P.d.nome || 'cassa').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+$('scaricaDxf').addEventListener('click', () => {
+  if (!P) return;
+  const dxf = Calc.dxf(P);
+  const csv = 'Pannello;Quantita;Larghezza mm;Altezza mm;Spessore mm;Lavorazioni\r\n' + P.pannelli.map(x => [x.nome, x.qta, x.a, x.b, x.sp, foriTesto(x).join(' / ')].join(';')).join('\r\n');
+  scarica(nomeFile() + '-taglio.zip', zip([[nomeFile() + '-pannelli.dxf', dxf], [nomeFile() + '-disegni.html', disegniHtml()], [nomeFile() + '-lista-taglio.csv', csv]]), dxf);
+});
+$('copiaDxf').addEventListener('click', () => P && copia(Calc.dxf(P), 'DXF dei pannelli'));
+function disegniHtml() {
+  const st = '<style>svg{--mdf:#c49a6c;--ink:#111;--mut:#555;--pan:#fff;--acc2:#c43d0c;--line:#ccc;--bg:#fff}</style>';
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Disegni ${esc(P.d.nome)}</title>${st}<style>body{font-family:sans-serif}figure{page-break-inside:avoid;margin:0 0 24px}svg{max-width:100%;height:auto}</style></head><body><h1>${esc(P.d.nome)}: pannelli in mm</h1>` +
+    `<figure>${$('schizzo').outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')}</figure>` +
+    P.pannelli.map(x => `<figure><h3>${esc(x.nome)} × ${x.qta} (${x.a} × ${x.b} × ${x.sp})</h3>${svgPannello(x)}<p>${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') + '</body></html>';
+  return html;
+}
+$('scaricaSvg').addEventListener('click', () => P && scarica(nomeFile() + '-disegni.html', disegniHtml(), Calc.dxf(P)));
+$('copiaLista').addEventListener('click', () => P && copia(P.pannelli.map(x => `${x.nome}\t${x.qta}\t${x.a} x ${x.b}\tsp ${x.sp} mm${foriTesto(x).length ? '\t' + foriTesto(x).join('; ') : ''}`).join('\n'), 'Lista di taglio'));
+$('copiaAcq').addEventListener('click', () => P && copia(acquisti.lista.map(x => `${x.art}\t${x.q}\t${x.dove}\t${x.prezzo ? eur(x.prezzo) : ''}`).join('\n'), 'Lista della spesa'));
+addEventListener('claude:export', e => {
+  if (!P) return;
+  e.detail.setRows('#tabTaglio', P.pannelli.map(x => ({ Pannello: x.nome, 'Q.tà': x.qta, Larghezza: x.a, 'Altezza / prof.': x.b, Spessore: x.sp, Lavorazioni: foriTesto(x).join('; ') })));
+});
+
+// ---------- 3D ----------
+const V3 = (() => { try {
+  const box = $('v3d');
+  if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {} }; }
+  $('v3dmsg').remove();
+  const T = THREE, scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(35, 1, 0.01, 50);
+  const ren = new T.WebGLRenderer({ antialias: true, alpha: true });
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  box.appendChild(ren.domElement);
+  const ctl = new T.OrbitControls(cam, ren.domElement); ctl.enableDamping = true;
+  scene.add(new T.HemisphereLight(0xfff3e0, 0x2a2018, 0.75));
+  const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(2, 3, 2.5); scene.add(sun);
+  const fill = new T.DirectionalLight(0xffd7b0, 0.3); fill.position.set(-3, 1, -1); scene.add(fill);
+  const matMdf = new T.MeshStandardMaterial({ color: 0xc49a6c, roughness: 0.85 });
+  const matMdf2 = new T.MeshStandardMaterial({ color: 0xb48654, roughness: 0.85 });
+  const matFin = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
+  const matFr = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
+  const MAT_LEGNO = [matMdf, matMdf2, matFin, matFr];
+  const matNero = new T.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.5, metalness: 0.2 });
+  const matCono = new T.MeshStandardMaterial({ color: 0x2c2a28, roughness: 0.8, side: T.DoubleSide });
+  const matMag = new T.MeshStandardMaterial({ color: 0x55504a, roughness: 0.35, metalness: 0.7 });
+  const matTubo = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, side: T.DoubleSide });
+  const matVite = new T.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.3, metalness: 0.9 });
+  const matOro = new T.MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.3, metalness: 0.9 });
+  const matRosso = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4 });
+  const matNeroM = new T.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+  const matRame = new T.MeshStandardMaterial({ color: 0xb8673a, roughness: 0.35, metalness: 0.8 });
+  const matCond = new T.MeshStandardMaterial({ color: 0xe8c840, roughness: 0.5 });
+  const matBase = new T.MeshStandardMaterial({ color: 0x2e6b3a, roughness: 0.7 });
+  const matLinea = new T.LineBasicMaterial({ color: 0x5a4030 });
+  const taglio = new T.Plane(new T.Vector3(-1, 0, 0), 0);
+  let grp = null, parti = [], diag = 1, primo = true;
+
+  // ---- Finiture: texture disegnate su canvas ----
+  const hex2rgb = h => { const n = parseInt(String(h).replace('#', ''), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const tono = (h, f) => { const c = hex2rgb(h).map(v => Math.max(0, Math.min(255, Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+  const cacheTex = {};
+  function rnd(seed) { let x = seed || 1; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }
+  function texFinitura(eff, col) {
+    const key = eff + col; if (cacheTex[key]) return cacheTex[key];
+    const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const g = cv.getContext('2d'), r = rnd(7);
+    g.fillStyle = col; g.fillRect(0, 0, N, N);
+    const venature = (n, amp, f1, contr, lw, alpha) => {
+      for (let i = 0; i < n; i++) {
+        const y0 = r() * N, ph = r() * 6.28, a = amp * (0.5 + r()), k = Math.round(f1 + r() * 2);
+        g.strokeStyle = tono(col, (r() < 0.55 ? -1 : 0.6) * contr * (0.4 + r())); g.globalAlpha = alpha * (0.4 + r() * 0.6);
+        g.lineWidth = lw * (0.4 + r() * 1.6); g.beginPath();
+        for (let x = 0; x <= N; x += 4) { const y = y0 + a * Math.sin(x / N * 6.283 * k + ph) + a * 0.12 * Math.sin(x / N * 6.283 * (k * 2 + 1) + ph * 2); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+        g.save(); g.translate(0, N); g.stroke(); g.restore(); g.save(); g.translate(0, -N); g.stroke(); g.restore();
+      }
+      g.globalAlpha = 1;
+    };
+    const strisce = (n, dark, light, amp) => {
+      for (let i = 0; i < n; i++) { const y = i * N / n; g.fillStyle = i % 2 ? tono(col, light) : tono(col, dark); g.globalAlpha = 0.7; g.beginPath(); g.moveTo(0, y);
+        for (let x = 0; x <= N; x += 8) g.lineTo(x, y + amp * Math.sin(x / N * 6.283 * 2 + i));
+        for (let x = N; x >= 0; x -= 8) g.lineTo(x, y + N / n * (0.5 + 0.4 * Math.sin(i * 1.7)) + amp * Math.sin(x / N * 6.283 * 2 + i + 0.5));
+        g.fill(); }
+      g.globalAlpha = 1;
+    };
+    switch (eff) {
+      case 'rovere': venature(140, 3, 1, 0.35, 1.2, 0.5); for (let i = 0; i < 60; i++) { g.fillStyle = tono(col, 0.35); g.globalAlpha = 0.35; g.fillRect(r() * N, r() * N, 6 + r() * 16, 1.5); } g.globalAlpha = 1; break;
+      case 'noce': venature(110, 7, 1, 0.4, 1.3, 0.5); venature(10, 9, 1, -0.0 + 0.35, 6, 0.15); break;
+      case 'ciliegio': venature(160, 4, 1, 0.22, 0.9, 0.45); break;
+      case 'wenge': venature(220, 2, 1, 0.8, 1.4, 0.65); break;
+      case 'acero': venature(120, 3, 1, 0.12, 0.8, 0.4); break;
+      case 'ebano': strisce(14, -0.5, 0.45, 6); venature(80, 3, 1, 0.3, 1, 0.4); break;
+      case 'zebrano': strisce(22, -0.65, 0.15, 10); venature(60, 4, 1, 0.25, 1, 0.35); break;
+      case 'radica': for (let i = 0; i < 260; i++) { const x = r() * N, y = r() * N, rr = 3 + r() * 22; g.strokeStyle = tono(col, (r() - 0.6) * 0.9); g.globalAlpha = 0.45; g.lineWidth = 1 + r() * 2; g.beginPath(); g.ellipse(x, y, rr, rr * (0.4 + r() * 0.6), r() * 3, 0, 6.283); g.stroke(); } g.globalAlpha = 1; break;
+      case 'carbonio': { const c = 16; for (let y = 0; y < N; y += c) for (let x = 0; x < N; x += c) { const o = ((x + y) / c) % 2; const gr = o ? g.createLinearGradient(x, y, x + c, y) : g.createLinearGradient(x, y, x, y + c); gr.addColorStop(0, tono(col, -0.5)); gr.addColorStop(0.5, tono(col, 0.35)); gr.addColorStop(1, tono(col, -0.5)); g.fillStyle = gr; g.fillRect(x, y, c, c); } break; }
+      case 'martellato': for (let i = 0; i < 700; i++) { const x = r() * N, y = r() * N, rr = 4 + r() * 10, gr = g.createRadialGradient(x - rr * 0.3, y - rr * 0.3, 0, x, y, rr); gr.addColorStop(0, tono(col, 0.45)); gr.addColorStop(1, tono(col, -0.35)); g.fillStyle = gr; g.globalAlpha = 0.5; g.beginPath(); g.arc(x, y, rr, 0, 6.283); g.fill(); } g.globalAlpha = 1; break;
+      case 'pietra': for (let i = 0; i < 9000; i++) { g.fillStyle = tono(col, (r() - 0.5) * 1.4); g.globalAlpha = 0.6; const z = 1 + r() * 3; g.fillRect(r() * N, r() * N, z, z); } g.globalAlpha = 1; break;
+      default: break;
+    }
+    const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / 600, 1 / 600); tx.anisotropy = 4;
+    cacheTex[key] = tx; return tx;
+  }
+  const LUCE = { opaco: [0.9, 0, 0.6], satinato: [0.55, 0.25, 0.4], lucido: [0.28, 0.7, 0.15], laccato: [0.12, 1, 0.03] };
+  function applicaFinitura(mat, eff, col, luc) {
+    const l = LUCE[luc] || LUCE.satinato;
+    mat.map = eff === 'tinta' ? null : texFinitura(eff, col);
+    mat.color.set(eff === 'tinta' ? col : 0xffffff);
+    mat.roughness = l[0]; mat.clearcoat = l[1]; mat.clearcoatRoughness = l[2];
+    mat.metalness = eff === 'martellato' ? 0.6 : eff === 'carbonio' ? 0.15 : 0;
+    mat.needsUpdate = true;
+  }
+  function finitura() {
+    applicaFinitura(matFin, S.finEff, S.finCol, S.finLuc);
+    if (S.frDiv) applicaFinitura(matFr, S.frEff, S.frCol, S.frLuc); else applicaFinitura(matFr, S.finEff, S.finCol, S.finLuc);
+    applicaVista(); render();
+  }
+  function applicaVista() {
+    const tr = S.vista === 'trasp', se = S.vista === 'sezione';
+    MAT_LEGNO.forEach(mt => { mt.transparent = tr; mt.opacity = tr ? 0.22 : 1; mt.depthWrite = !tr; mt.side = se ? T.DoubleSide : T.FrontSide; mt.needsUpdate = true; });
+    ren.clippingPlanes = se ? [taglio] : [];
+  }
+
+  function lastra(a, b, sp, foriFn, mat) {
+    // pannello a×b (mm) spessore sp con fori, piano XY, estruso su Z, origine al centro
+    const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(a, 0); sh.lineTo(a, b); sh.lineTo(0, b); sh.lineTo(0, 0);
+    if (foriFn) foriFn((x, y, d) => { const h = new T.Path(); h.absarc(x, y, d / 2, 0, Math.PI * 2, true); sh.holes.push(h); },
+      (x, y, w, h) => { const q = new T.Path(); q.moveTo(x, y); q.lineTo(x, y + h); q.lineTo(x + w, y + h); q.lineTo(x + w, y); q.lineTo(x, y); sh.holes.push(q); });
+    const g = new T.ExtrudeGeometry(sh, { depth: sp, bevelEnabled: false, curveSegments: 48 });
+    g.translate(-a / 2, -b / 2, -sp / 2); g.scale(0.001, 0.001, 0.001);
+    const m = new T.Mesh(g, mat || matMdf);
+    m.add(new T.LineSegments(new T.EdgesGeometry(g, 30), matLinea));
+    return m;
+  }
+  function parte(obj, pos, dir, k, nome, cat) { obj.position.set(...pos); obj.userData = { base: new T.Vector3(...pos), dir: new T.Vector3(...dir), k: k || 1, nome, cat: cat || 'mdf' }; grp.add(obj); parti.push(obj); return obj; }
+  function altoparlante(d, cut, prof) {
+    const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000;
+    const fl = new T.Mesh(new T.CylinderGeometry(r, r, 0.008, 64), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
+    const cono = new T.Mesh(new T.CylinderGeometry(rc * 0.9, rc * 0.25, pr * 0.45, 64, 1, true), matCono); cono.rotation.x = -Math.PI / 2; cono.position.z = -pr * 0.22; g.add(cono);
+    const sosp = new T.Mesh(new T.TorusGeometry(rc * 0.92, rc * 0.05, 12, 64), matCono); sosp.position.z = 0.004; g.add(sosp);
+    const cap = new T.Mesh(new T.SphereGeometry(rc * 0.25, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matNero); cap.rotation.x = Math.PI / 2; cap.position.z = -pr * 0.42; g.add(cap);
+    const cest = new T.Mesh(new T.CylinderGeometry(rc * 0.9, rc * 0.4, pr * 0.55, 8, 1, true), new T.MeshStandardMaterial({ color: 0x111111, wireframe: true })); cest.rotation.x = -Math.PI / 2; cest.position.z = -pr * 0.3; g.add(cest);
+    const mag = new T.Mesh(new T.CylinderGeometry(rc * 0.42, rc * 0.42, pr * 0.4, 48), matMag); mag.rotation.x = Math.PI / 2; mag.position.z = -pr * 0.78; g.add(mag);
+    return g;
+  }
+  // vite: testa sulla faccia (mm), asse a verso l'interno del legno
+  const Y = new T.Vector3(0, 1, 0);
+  function vite(pos, a, L, dir, k, nome) {
+    const g = new T.Group(), rr = L > 40 ? 0.002 : 0.00175;
+    const fusto = new T.Mesh(new T.CylinderGeometry(rr, rr * 0.4, L / 1000, 8), matVite); fusto.position.y = L / 2000; g.add(fusto);
+    const testa = new T.Mesh(new T.CylinderGeometry(rr * 2.1, rr, 0.003, 12), matVite); testa.position.y = 0.0015; g.add(testa);
+    g.quaternion.setFromUnitVectors(Y, new T.Vector3(...a).normalize());
+    return parte(g, pos.map(v => v / 1000), dir, k, nome || 'vite', 'viti');
+  }
+  const lungo = (a0, a1, passo, marg) => { const m0 = a0 + (marg || 40), m1 = a1 - (marg || 40); if (m1 <= m0) return [(a0 + a1) / 2]; const n = Math.max(2, Math.round((m1 - m0) / passo) + 1); return Array.from({ length: n }, (_, i) => m0 + (m1 - m0) * i / (n - 1)); };
+  function morsetto(colore, h) {
+    const g = new T.Group();
+    const base = new T.Mesh(new T.CylinderGeometry(0.0065, 0.0065, 0.006, 24), colore); base.position.y = 0.003; g.add(base);
+    const fus = new T.Mesh(new T.CylinderGeometry(0.0025, 0.0025, h, 16), matOro); fus.position.y = h / 2; g.add(fus);
+    const cap = new T.Mesh(new T.CylinderGeometry(0.0055, 0.006, 0.012, 24), colore); cap.position.y = h - 0.004; g.add(cap);
+    return g;
+  }
+  function costruisci(p) {
+    if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
+    grp = new T.Group(); parti = []; scene.add(grp);
+    const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = p.inp.tipo === 'reflex';
+    const zF = De / 2; // faccia anteriore
+    const yInt0 = -He / 2 + t; // fondo interno
+    const zB = -De / 2 + t; // faccia interna del retro
+    // fondo e cielo: a × b = We × De, piano orizzontale
+    const fondo = lastra(We, De, t, null, matFin); fondo.rotation.x = -Math.PI / 2; parte(fondo, [0, m(-He / 2 + t / 2), 0], [0, -1, 0], 1, 'fondo');
+    const cielo = lastra(We, De, t, null, matFin); cielo.rotation.x = -Math.PI / 2; parte(cielo, [0, m(He / 2 - t / 2), 0], [0, 1, 0], 1, 'cielo');
+    [-1, 1].forEach(s => { const f = lastra(De, I.H, t, null, matFin); f.rotation.y = Math.PI / 2; parte(f, [m(s * (We / 2 - t / 2)), 0, 0], [s, 0, 0], 1, s > 0 ? 'fiancoDx' : 'fiancoSx'); });
+    const panRe = p.pannelli.find(x => x.id === 're');
+    const retro = lastra(I.W, I.H, t, (c, r) => Calc.disegnaFori(p, panRe, c, r), matFin); retro.rotation.y = Math.PI; parte(retro, [0, 0, m(-De / 2 + t / 2)], [0, 0, -1], 1, 'retro');
+    // attacchi posteriori: rosso (+) a destra guardando il retro, cioè verso x negativo
+    const yT = yInt0 + Math.min(panRe.b * 0.25, 160), at = p.inp.attacchi || 'vaschetta';
+    const att = new T.Group();
+    if (at === 'speakon') {
+      const fl = new T.Mesh(new T.BoxGeometry(0.031, 0.031, 0.004), matNeroM); fl.position.z = -0.002; att.add(fl);
+      const corpo = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.012, 24), matNeroM); corpo.rotation.x = Math.PI / 2; corpo.position.z = -0.006; att.add(corpo);
+      const ghiera = new T.Mesh(new T.TorusGeometry(0.0105, 0.0015, 8, 24), new T.MeshStandardMaterial({ color: 0x2a6fdb })); ghiera.position.z = -0.012; att.add(ghiera);
+    } else {
+      if (at === 'vaschetta') { const s = m(p.inp.terminale + 24); const v = new T.Mesh(new T.BoxGeometry(s, s, 0.004), matNeroM); v.position.z = -0.002; att.add(v);
+        const inc = new T.Mesh(new T.BoxGeometry(s * 0.7, s * 0.7, 0.025), matNeroM); inc.position.z = 0.0125; att.add(inc); }
+      [[-0.0095, matRosso], [0.0095, matNeroM]].forEach(([x, mc]) => { const mo = morsetto(mc, 0.026); mo.rotation.x = -Math.PI / 2; mo.position.set(x, 0, at === 'vaschetta' ? -0.004 : 0); att.add(mo); });
+    }
+    parte(att, [0, m(yT), m(-De / 2)], [0, 0, -1], 1.25, 'attacchi', 'xo');
+    const yB = yInt0 + p.yBaffle0 + p.hBaffle / 2;
+    const panFr = p.pannelli.find(x => x.id === 'fr');
+    const fr = lastra(I.W, p.hBaffle, t, (c, r) => Calc.disegnaFori(p, panFr, c, r), matFr); parte(fr, [0, m(yB), m(zF - t / 2)], [0, 0, 1], 1.6, 'frontale');
+    if (p.inp.doppio) { const fr2 = lastra(I.W, p.hBaffle, t, (c, r) => Calc.disegnaFori(p, Object.assign({}, panFr, { id: 'fr2' }), c, r), matMdf2); parte(fr2, [0, m(yB), m(zF - 1.5 * t)], [0, 0, 1], 1.15, 'frontale2'); }
+    if (refl && p.port.tipo === 'slot') {
+      const ms = lastra(I.W, p.port.l, t); ms.rotation.x = -Math.PI / 2;
+      parte(ms, [0, m(yInt0 + p.slotH + t / 2), m(zF - p.port.l / 2)], [0, -0.25, 0.5], 1, 'mensola');
+    }
+    if (refl && p.port.tipo === 'tubo') p.fori.tubi.forEach(tu => {
+      const c = new T.Mesh(new T.CylinderGeometry(m(tu.d / 2), m(tu.d / 2), m(p.port.l), 40, 1, true), matTubo); c.rotation.x = Math.PI / 2;
+      parte(c, [m(tu.x - I.W / 2), m(yInt0 + p.yBaffle0 + tu.y), m(zF - p.port.l / 2)], [0, 0, 1], 2.2, 'tubo', 'spk');
+    });
+    if (p.brace) {
+      const panRf = p.pannelli.find(x => x.id === 'rf');
+      const rf = lastra(I.W, p.brace.h, t, (c, r) => Calc.disegnaFori(p, panRf, c, r), matMdf2);
+      parte(rf, [0, m(yB), m(zF - tb - p.brace.z - t / 2)], [0, 0.6, 0], 1, 'rinforzo');
+    }
+    // camera morta: divisori sigillati
+    const cm = p.camera || {}, xr = cm.retro || 0, yc = cm.cielo || 0, xs = cm.fianco || 0;
+    const zA = zB + (xr ? xr + t : 0); // prima faccia utile dietro
+    if (xr) { const d1 = lastra(I.W, I.H - yc, t, null, matMdf2); parte(d1, [0, m(yInt0 + (I.H - yc) / 2), m(zB + xr + t / 2)], [0, 0, -1], 0.6, 'cm'); }
+    const Dutil = zF - tb - zA;
+    if (yc) { const d2 = lastra(I.W, Dutil, t, null, matMdf2); d2.rotation.x = -Math.PI / 2; parte(d2, [0, m(yInt0 + I.H - yc - t / 2), m(zA + Dutil / 2)], [0, 1, 0], 0.6, 'cm2'); }
+    if (xs) { const d3 = lastra(Dutil, I.H - yc - (yc ? t : 0), t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + (I.H - yc - (yc ? t : 0)) / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
+    // imbottitura con il colore del materiale, sulle pareti utili
+    if (p.imb) {
+      const sp = p.imb.sp, col = new T.Color(p.imb.colore);
+      const mI = new T.MeshStandardMaterial({ color: col, roughness: 1 });
+      const yTop = yInt0 + I.H - (yc ? yc + t : 0), xL = -I.W / 2 + (xs ? xs + t : 0), xR = I.W / 2, Wu = xR - xL, Hu = yTop - yInt0;
+      const zIn0 = zA, zIn1 = zF - tb, Du = zIn1 - zIn0, zC = (zIn0 + zIn1) / 2, chiusa = p.inp.tipo === 'chiusa';
+      const strato = (w, h, dd, pos, dir) => parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, 0.75, 'imb', 'imb');
+      const xC = (xL + xR) / 2;
+      strato(Wu, Hu, sp, [xC, yInt0 + Hu / 2, zIn0 + sp / 2], [0, 0, -1]);
+      strato(Wu, sp, Du - sp, [xC, yTop - sp / 2, zC + sp / 2], [0, 1, 0]);
+      const y0 = chiusa ? sp : (p.port && p.port.tipo === 'slot' ? p.slotH + t : 0), hS = Hu - sp - y0;
+      strato(sp, hS, Du - sp, [xL + sp / 2, yInt0 + y0 + hS / 2, zC + sp / 2], [-1, 0, 0]);
+      strato(sp, hS, Du - sp, [xR - sp / 2, yInt0 + y0 + hS / 2, zC + sp / 2], [1, 0, 0]);
+      if (chiusa) strato(Wu, sp, Du - sp, [xC, yInt0 + sp / 2, zC + sp / 2], [0, -1, 0]);
+      if (chiusa && p.imb.grammi) {
+        const dd = Du - sp - Math.min(Du * 0.5, p.d.prof);
+        if (dd > 10) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wu - 2 * sp - 20), m(Hu - 2 * sp - 20), m(dd)), new T.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
+          parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'imb', 'imb'); }
+      }
+    }
+    const w = p.fori.woofer;
+    const drv = altoparlante(p.d.dout, p.d.cut, p.d.prof);
+    const pW = [m(w.x - I.W / 2), m(yInt0 + p.yBaffle0 + w.y), m(zF + 4)];
+    parte(drv, pW, [0, 0, 1], 2.6, 'driver', 'spk');
+    if (p.fori.tweeter) {
+      const tw = p.fori.tweeter, g = new T.Group();
+      const fl = new T.Mesh(new T.CylinderGeometry(m(tw.dout / 2), m(tw.dout / 2), 0.006, 48), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
+      const dome = new T.Mesh(new T.SphereGeometry(m(tw.d / 3), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matMag); dome.rotation.x = Math.PI / 2; g.add(dome);
+      const body = new T.Mesh(new T.CylinderGeometry(m(tw.d / 2), m(tw.d / 2), 0.04, 32), matNero); body.rotation.x = Math.PI / 2; body.position.z = -0.02; g.add(body);
+      parte(g, [m(tw.x - I.W / 2), m(yInt0 + p.yBaffle0 + tw.y), m(zF + 3)], [0, 0, 1], 2.6, 'tweeter', 'spk');
+    }
+    // crossover passivo su basetta, dentro sul retro (o sul divisorio della camera morta)
+    if (p.xo && p.xo.modo === '2vie') {
+      const bw = Math.min(180, I.W - 40), bh = Math.min(110, I.H * 0.35), g = new T.Group();
+      g.add(new T.Mesh(new T.BoxGeometry(m(bw), m(bh), 0.005), matBase));
+      const comp = [...p.xo.lp, ...p.xo.hp];
+      comp.forEach((c, i) => {
+        const x = -bw / 2 + (i + 0.5) * bw / comp.length;
+        if (c.tipo === 'L') { const tor = new T.Mesh(new T.TorusGeometry(m(Math.min(22, bw / comp.length / 2.4)), 0.006, 10, 28), matRame); tor.position.set(m(x), 0, 0.009); if (i % 2) tor.rotation.y = Math.PI / 2; g.add(tor); }
+        else { const cy = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, m(Math.min(45, bh * 0.6)), 16), matCond); cy.position.set(m(x), 0, 0.011); g.add(cy); }
+      });
+      parte(g, [0, m(Math.min(yT + 50 + bh / 2, yInt0 + I.H - bh / 2 - 10)), m(zA + 3)], [0, 0.4, 0.6], 1, 'crossover', 'xo');
+    }
+    // ---- viti ----
+    const lv = t >= 18 ? 50 : 35, zb = -De / 2 + t / 2, zf = zF - t / 2, yF0 = yInt0 + p.yBaffle0, yF1 = yF0 + p.hBaffle;
+    [[He / 2, -1, 'cielo', [0, 1, 0]], [-He / 2, 1, 'fondo', [0, -1, 0]]].forEach(([y, s, n, dir]) => {
+      [-1, 1].forEach(sx => lungo(-De / 2, De / 2, 150).forEach(z => vite([sx * (We / 2 - t / 2), y, z], [0, s, 0], lv, dir, 1)));
+      lungo(-I.W / 2, I.W / 2, 150).forEach(x => {
+        vite([x, y, zb], [0, s, 0], lv, dir, 1);
+        const tocca = s < 0 ? yF1 >= yInt0 + I.H - 1 : yF0 <= yInt0 + 1;
+        if (tocca) vite([x, y, zf], [0, s, 0], lv, dir, 1);
+      });
+    });
+    [-1, 1].forEach(sx => {
+      lungo(yInt0, yInt0 + I.H, 150).forEach(y => vite([sx * We / 2, y, zb], [-sx, 0, 0], lv, [sx, 0, 0], 1));
+      lungo(yF0, yF1, 150, 30).forEach(y => vite([sx * We / 2, y, zf], [-sx, 0, 0], lv, [sx, 0, 0], 1));
+      if (refl && p.port.tipo === 'slot') [zF - 40, zF - p.port.l + 40].forEach(z => vite([sx * We / 2, yInt0 + p.slotH + t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
+    });
+    if (w.viti) for (let i = 0; i < w.viti; i++) {
+      const a = Math.PI / 2 + i * 2 * Math.PI / w.viti + Math.PI / w.viti;
+      vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF + 8], [0, 0, -1], p.d.dout > 300 ? 50 : 25, [0, 0, 1], 2.6, 'vitiDriver');
+    }
+    const nd = Math.hypot(We, He, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
+    diag = nd;
+    finitura();
+    aggiorna();
+    if (primo || cambia) { vistaIniziale(); primo = false; }
+    render();
+  }
+  function aggiorna() {
+    const e = +S.esploso, k = diag * 0.28 * e;
+    parti.forEach(o => {
+      const u = o.userData; o.position.copy(u.base).addScaledVector(u.dir, k * u.k);
+      o.visible = S.vis[u.cat] !== false;
+    });
+  }
+  function vistaIniziale() { cam.position.set(diag * 1.55, diag * 0.75, diag * 1.9); ctl.target.set(0, 0, diag * 0.05); ctl.update(); }
+  function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
+  let raf = 0;
+  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(scene, cam); if (ctl.update()) render(); }); }
+  ctl.addEventListener('change', render);
+  const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
+  $('esploso').addEventListener('input', e => { S.esploso = e.target.value; salva(); aggiorna(); render(); });
+  $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); render(); });
+  $('vistaModo').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; S.vista = v; salva();
+    document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+    if (v === 'sezione' && +S.esploso > 0.15) { S.esploso = 0; $('esploso').value = 0; aggiorna(); }
+    applicaVista(); render(); });
+  $('vista').addEventListener('click', () => { vistaIniziale(); render(); });
+  return { costruisci: p => { try { costruisci(p); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } } };
+  } catch (e) {
+    const m = document.getElementById('v3dmsg') || document.createElement('div');
+    m.id = 'v3dmsg'; m.textContent = 'Il 3D non è disponibile su questo dispositivo: tutti i calcoli e i disegni funzionano lo stesso.';
+    if (!m.parentNode) $('v3d').appendChild(m);
+    return { costruisci() {}, finitura() {} };
+  }
+})();
+
+// ---------- Ricerca del modello con Claude ----------
+(async () => {
+  const cl = window.claude; if (!cl || !cl.use) return;
+  cl.use('downloads').then(d => { DL = d; }).catch(() => {});
+  let sample = null;
+  try { sample = await cl.use('sample'); } catch (e) {}
+  if (!sample) return;
+  $('cercaBox').hidden = false;
+  $('cerca').addEventListener('click', async () => {
+    const q = $('cercaModello').value.trim(); if (!q) return;
+    const b = $('cerca'); b.disabled = true; $('cercaEsito').textContent = 'Cerco la scheda tecnica di ' + q + '…';
+    let web = false; try { web = !!(await sample.limits()).webSearch; } catch (e) {}
+    const prompt = `Trova i parametri Thiele-Small e le misure di montaggio dell'altoparlante "${q}" dalla scheda tecnica del produttore.
+Rispondi SOLO con JSON con queste chiavi (numeri, null se non trovato):
+{"nome":string,"ruolo":"sub"|"woofer"|"full","fs":Hz,"qts":n,"qes":n,"vas":litri,"sd":cm2,"xmax":mm,"re":ohm,"le":mH,"z":ohm,"spl":dB,"dout":"diametro esterno mm","cut":"diametro foro di montaggio mm","prof":"profondità di montaggio mm","nViti":n,"dViti":mm,"cViti":"diametro della circonferenza delle viti mm","fonti":[url]}`;
+    try {
+      const r = await sample.json(prompt, web ? { webSearch: true, modelTier: 'default' } : { modelTier: 'default' });
+      if (!r || !r.fs) throw new Error('vuoto');
+      const nuovo = Object.assign({}, DEF.drv);
+      CAMPI_D.forEach(k => { if (r[k] != null && r[k] !== '') nuovo[k] = k === 'nome' || k === 'ruolo' ? String(r[k]) : num(r[k]) || ''; });
+      if (!['sub', 'woofer', 'full'].includes(nuovo.ruolo)) nuovo.ruolo = 'woofer';
+      ['dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 're', 'le', 'spl', 'vd'].forEach(k => { if (r[k] == null) nuovo[k] = ''; });
+      S.drv = nuovo; S.vbMan = ''; S.fbMan = ''; S.wFisso = S.hFisso = S.dFisso = ''; controllaMontaggio();
+      S.xoModo = nuovo.ruolo === 'sub' ? 'sub' : nuovo.ruolo === 'full' ? 'full' : '2vie';
+      riempiForm(); ricalcola();
+      const el = $('cercaEsito'); el.textContent = 'Dati trovati. Controllali con la scheda del produttore prima di tagliare. ';
+      (Array.isArray(r.fonti) ? r.fonti : []).filter(u => /^https:\/\//.test(u)).slice(0, 3).forEach((u, i) => {
+        const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'fonte ' + (i + 1); a.style.marginRight = '8px'; a.style.color = '#ff8a5c'; el.appendChild(a);
+      });
+    } catch (e) {
+      $('cercaEsito').textContent = e && e.code === 'rate_limited' ? 'Troppe ricerche ora, riprova tra poco.' : 'Non ho trovato dati affidabili: inseriscili dalla scheda tecnica o incollala qui sotto.';
+    }
+    b.disabled = false;
+  });
+})();
+
+// ---------- Avvio ----------
+controllaMontaggio(); riempiForm(); ricalcola();
+try {
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => S);
+  if (hot && hot.ready) hot.ready(d => { if (d && d.drv) { S = Object.assign(S, d); riempiForm(); ricalcola(); } });
+} catch (e) { console.error(e); }
+}
