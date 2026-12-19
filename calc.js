@@ -247,6 +247,8 @@
       if (fbN) {
         al = allineamento(d, inp.tipo, inp.suono, { vb: vNet, fb: fbN });
         lPort = lungPorta(al.fb); g = spazioPorta(lPort, { h: slotH, dia: port.dia });
+        // se ancora non entra, si accorda per la lunghezza massima che ci sta
+        if (!g.ok && g.max > tb + 2) { al = allineamento(d, inp.tipo, inp.suono, { vb: vNet, fb: fbPerLunghezza(g.max - 2) }); lPort = lungPorta(al.fb); g = spazioPorta(lPort, { h: slotH, dia: port.dia }); }
         avvisi.push(`${msg} l'accordo a ${al.fb.toFixed(0)} Hz perché ci stia (F3 ${Math.round(al.curva.f3)} Hz). Per tenere il suono scelto servono misure diverse.`);
       }
       port.l = lPort; port.geo = g; port.lOriz = g.lh; port.piega = g.piega ? { lh: g.lh, lv: g.lv, gap: g.gap || 0 } : null;
@@ -262,17 +264,19 @@
       if (inp.hFisso > 0) fisso.H = inp.hFisso - 2 * t;
       if (inp.dFisso > 0) fisso.D = inp.dFisso - t - tb;
       // il condotto può allungare la cassa al massimo fino a una profondità pari all'altezza naturale
-      const nat = tutteFisse ? null : adatta(gross, r, { H: hMin, W: wMinBase, D: dMin }, fisso, maxI);
+      // l'orientamento resta anche quando un altoparlante grande impone il minimo su un lato
+      const mH = orizz ? hMin : Math.max(hMin, wMinBase * r[0] / r[1]), mW = orizz ? Math.max(wMinBase, hMin * r[1] / r[0]) : wMinBase;
+      const nat = tutteFisse ? null : adatta(gross, r, { H: mH, W: mW, D: dMin }, fisso, maxI);
       let dMinP = reflex && lPort && nat ? Math.max(dMin, portaKo ? lPort - tb + 40 : Math.min(lPort - tb + 40, nat.H)) : dMin;
       if (cm) dMinP = Math.max(dMinP, cm.Do + (riv ? riv.sp : 25) + 10);
       if (maxI.D > 0) dMinP = Math.min(dMinP, Math.max(dMin, maxI.D));
       // misure esatte: mai sotto il minimo fisico per gli altoparlanti, il condotto e la camera del mid
       dims = tutteFisse ? { H: Math.max(hMin, fisso.H), W: Math.max(wMinBase, fisso.W), D: Math.max(dMin, fisso.D) }
-                        : adatta(gross, r, { H: hMin, W: wMinBase, D: dMinP }, fisso, maxI);
+                        : adatta(gross, r, { H: mH, W: mW, D: dMinP }, fisso, maxI);
       if (!tutteFisse && (maxI.W || maxI.H || maxI.D) && dims.H * dims.W * dims.D / 1e6 < gross * 0.99) stretto = true;
       if (stretto) {
         // lo spazio è tutto usato: ogni lato con un limite va al massimo
-        const f2 = Object.assign({}, fisso), mn = { H: hMin, W: wMinBase, D: dMin };
+        const f2 = Object.assign({}, fisso), mn = { H: mH, W: mW, D: dMin };
         ['W', 'H', 'D'].forEach(k => { if (maxI[k] > 0 && f2[k] == null) f2[k] = Math.max(maxI[k], mn[k]); });
         dims = adatta(gross, r, mn, f2);
       }
@@ -362,7 +366,10 @@
     const vReale = dims.H * dims.W * dims.D / 1e6;
 
     if (reflex) {
-      const g = sistemaAccordo();
+      sistemaAccordo();
+      // il condotto definitivo non deve attraversare il rinforzo
+      const gF = port.geo, spF = riv ? riv.sp : 25;
+      if (brace && ((port.tipo === 'tubo' && gF.lh - tb > brace.z - 10) || (port.tipo === 'slot' && gF.piega && dims.D - slotH - t - spF - 5 < brace.z + t))) { vBrace -= brace.v; brace = null; }
       port.fPipe = C / (2 * (lPort / 1000)) ;
       if (lPort < tb + 10) avvisi.push('Il condotto risulta più corto dello spessore del pannello: riduci l\'area del condotto o abbassa la frequenza di accordo.');
       if (port.ridotto && port.v > 17) avvisi.push(`Condotto ristretto per farlo stare nella cassa: l'aria arriva a ${port.v.toFixed(0)} m/s a pieno volume. Va bene ad ascolto normale; per alzare molto il volume usa una cassa più profonda o la cassa chiusa.`);

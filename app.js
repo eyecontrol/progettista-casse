@@ -213,7 +213,18 @@ document.querySelectorAll('section [data-k], #spazio [data-k], #finituraBox [dat
     finituraCambiata(); return;
   }
   if (el.dataset.k === 'materiale') document.querySelectorAll('[data-k=materiale]').forEach(x => { x.value = S.materiale; });
+  // con le misure esatte, girare la cassa scambia larghezza e altezza
+  if (el.dataset.k === 'orient' && S.modoMis === 'esatte' && num(S.wFisso) && num(S.hFisso) && (S.orient === 'orizzontale') === (num(S.hFisso) > num(S.wFisso))) {
+    [S.wFisso, S.hFisso] = [S.hFisso, S.wFisso]; $('wFisso').value = S.wFisso; $('hFisso').value = S.hFisso;
+    toast(`Cassa girata: ${S.wFisso} × ${S.hFisso} × ${S.dFisso} mm`);
+  }
+  if (el.dataset.k === 'prop' && S.modoMis === 'esatte' && S.wFisso && S.hFisso && S.dFisso) {
+    S.wFisso = S.hFisso = S.dFisso = ''; ['wFisso', 'hFisso', 'dFisso'].forEach(k => { $(k).value = ''; });
+    toast('Misure tornate automatiche per seguire la proporzione');
+  }
   ricalcola();
+  if (el.dataset.k === 'orient' && P && (S.orient === 'orizzontale') !== (P.ext.W > P.ext.H))
+    toast(S.modoMis === 'esatte' ? 'Con le misure esatte che hai scritto la cassa resta così: cambia larghezza e altezza' : 'Con le misure massime che hai scritto la cassa non può girarsi: allarga lo spazio');
 }));
 $('form').addEventListener('submit', e => e.preventDefault());
 $('modoMis').addEventListener('click', e => {
@@ -1242,4 +1253,70 @@ try {
   if (hot && hot.snapshot) hot.snapshot(() => S);
   if (hot && hot.ready) hot.ready(d => { if (d && d.drv) { S = Object.assign(S, d); riempiForm(); ricalcola(); } });
 } catch (e) { console.error(e); }
+
+// ---------- Spiegazioni "i" accanto a ogni funzione ----------
+const INFO = {
+  fAmbito: "Filtra l'archivio per uso: casa e Hi-Fi, home theater, auto, professionale, chitarra e basso. Serve solo a trovare prima lo speaker giusto.",
+  fTipo: 'Filtra per tipo: subwoofer, woofer, midrange, tweeter, full range, coassiale. Se scegli un tweeter o un mid, viene aggiunto alla cassa e la cassa passa a 2 o 3 vie.',
+  fMarca: 'Mostra solo gli altoparlanti di una marca.',
+  fTesto: 'Scrivi parte del modello o del codice, oppure la misura (per esempio 8" o 18W).',
+  libreria: 'Scegli l\'altoparlante: i suoi parametri e le misure di montaggio entrano nei calcoli e tutta la cassa si ridisegna subito. "Nuovo" lo inserisci a mano, "Salva" lo tiene in questo telefono.',
+  tipoFix: "Se l'archivio ha classificato male questo altoparlante (per esempio un woofer segnato come sub), correggilo qui.",
+  d_prezzo: 'Il prezzo che hai trovato: finisce nella lista della spesa per avere il costo totale.',
+  d_fs: 'Frequenza di risonanza in aria libera. Più è bassa, più bassi profondi può dare l\'altoparlante.',
+  d_qts: 'Smorzamento totale. Sotto circa 0,4 è adatto al reflex, sopra 0,5 alla cassa chiusa.',
+  d_qes: 'Smorzamento elettrico. Con Fs dice se il driver preferisce chiusa o reflex (EBP = Fs / Qes).',
+  d_vas: 'Volume d\'aria che ha la stessa rigidità della sospensione. Con Qts decide quanto deve essere grande la cassa.',
+  d_sd: 'Superficie del cono. Serve per la pressione sonora e per dimensionare il condotto.',
+  d_xmax: 'Quanto si muove il cono senza distorcere. Serve per la velocità dell\'aria nel condotto e la potenza massima.',
+  orient: 'Verticale: la cassa è più alta che larga e gli altoparlanti stanno uno sopra l\'altro. Orizzontale: è più larga che alta e gli altoparlanti stanno in fila uno accanto all\'altro. Volume e suono non cambiano.',
+  posDrv: 'Dove mettere gli altoparlanti sul frontale: in alto, al centro o in basso. Il suono non cambia, cambia solo l\'aspetto.',
+  prop: 'Il rapporto tra i lati della cassa. Lati diversi tra loro riducono le risonanze interne. Il volume resta quello calcolato.',
+  modoMis: 'Suono intatto: le misure che scrivi sono lo spazio massimo che hai, la cassa ci entra senza cambiare il suono. Misure esatte: la cassa avrà proprio quelle misure esterne e il programma ricalcola l\'accordo o aggiunge una camera morta.',
+  wFisso: 'Larghezza esterna in mm, pannelli compresi.',
+  hFisso: 'Altezza esterna in mm, cielo e fondo compresi.',
+  dFisso: 'Profondità esterna in mm, frontale e retro compresi.',
+  ottimizza: 'Se con le tue misure la cassa è più grande del necessario, un pannello interno sigillato chiude il volume in più, così il suono resta quello ottimale.',
+  materialeV: 'Il materiale assorbente sulle pareti interne. Lo spessore lo calcola il programma e il volume delle fibre viene aggiunto alla cassa, così il suono non cambia.',
+  suono: 'Il carattere del basso: più profondo, bilanciato o più potente. Cambia il volume della cassa e la frequenza di accordo.',
+  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso.',
+  t: 'Spessore dei pannelli di MDF. Più è spesso, più la cassa è rigida e pesante. 18–19 mm va bene quasi sempre, 22–25 per sub grandi.',
+  portaTipo: 'Fessura: un condotto largo quanto la cassa, sotto una mensola sul fondo, facile da costruire. Tubo: uno o più tubi tondi sul frontale.',
+  nTubi: 'Quanti tubi usare. Più tubi corti al posto di uno lungo aiutano quando la cassa è poco profonda.',
+  attacchi: 'Come collegare i cavi dell\'amplificatore sul retro: vaschetta, morsetti a banana o presa Speakon per amplificatori professionali.',
+  doppio: 'Due strati di MDF incollati sul frontale: più rigido, meno vibrazioni, regge meglio gli altoparlanti pesanti.',
+  rinforzo: 'Un pannello con una finestra dentro la cassa, dietro il magnete: irrigidisce i fianchi e riduce le vibrazioni.',
+  vbMan: 'Lascia vuoto per il calcolo automatico. Scrivi un volume solo se vuoi imporlo tu.',
+  fbMan: 'Lascia vuoto per il calcolo automatico. Scrivi una frequenza solo se vuoi accordare tu il condotto.',
+  vmax: 'Velocità massima dell\'aria nel condotto. Sotto 17 m/s non si sentono soffi.',
+  terminale: 'Diametro del foro per la vaschetta dei morsetti sul retro.',
+  finEff: 'L\'effetto della finitura esterna: venature di legno, carbonio, tinta unita e altri.',
+  finCol: 'Il colore della finitura esterna.',
+  finLuc: 'Quanto è lucida la superficie: da opaca a laccata a specchio.',
+  frDiv: 'Spunta per dare al frontale un effetto o un colore diverso dal resto della cassa.',
+  xoModo: 'Sub: solo il woofer, con un amplificatore attivo. Full range: un solo altoparlante senza filtro. 2 vie: woofer e tweeter con crossover passivo. 3 vie: woofer, mid e tweeter.',
+  xoFc: 'La frequenza in cui il suono passa dal woofer (o dal mid) al tweeter.',
+  xoOrd: 'Quanto velocemente il filtro taglia. Il 2° ordine Linkwitz-Riley è la scelta più sicura.',
+  xoFc1: 'La frequenza in cui il suono passa dal woofer al mid.',
+  esploso: 'Allontana i pezzi per vedere come si monta la cassa.',
+  vistaModo: 'Pieno: la cassa com\'è. Semitrasparente: vedi l\'interno attraverso i pannelli. Sezione: la cassa tagliata a metà.',
+  flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.'
+};
+function aggiungiInfo() {
+  Object.entries(INFO).forEach(([id, txt]) => {
+    const el = $(id); if (!el || el.dataset.info) return; el.dataset.info = '1';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ibtn'; b.textContent = 'i';
+    b.setAttribute('aria-label', 'Spiegazione'); b.setAttribute('aria-expanded', 'false');
+    const p = document.createElement('p'); p.className = 'info'; p.textContent = txt; p.hidden = true;
+    const lab = el.closest('label') || document.querySelector(`label[for="${id}"]`);
+    const fs = el.closest('fieldset'), leg = fs && fs.querySelector('legend');
+    if (lab && lab.querySelector('span')) { lab.querySelector('span').append(b); lab.after(p); }
+    else if (lab && lab.classList.contains('chk')) { lab.append(b); lab.after(p); }
+    else if (lab) { lab.after(p); if (lab.contains(el)) el.before(b); else lab.append(b); }
+    else if (leg && fs.querySelector('.seg') === el) { leg.append(b); leg.after(p); }
+    else { const h = el.parentElement.querySelector(':scope > b'); if (h) { h.append(b); el.parentElement.after(p); } else { el.before(b); el.after(p); } }
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });
+  });
+}
+aggiungiInfo();
 }

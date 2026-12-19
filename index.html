@@ -24,7 +24,7 @@ a{color:var(--acc2)}
 .wrap{max-width:1240px;margin:0 auto}
 header.band{background:var(--hero);color:var(--heroink);padding-bottom:28px}
 header p{color:#bdb5a8;margin:0;max-width:68ch}
-.hero{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;margin-top:22px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:22px;max-width:900px}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.viewer{order:-1}#v3d{height:clamp(300px,80vw,460px)}}
 @media(max-width:520px){.kfig{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ctrl{background:#26231f;border-radius:14px;padding:16px;color:var(--heroink)}
@@ -99,6 +99,10 @@ dialog::backdrop{background:#0008}
 footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.ibtn,.ctrl .ibtn,.spazio .ibtn{display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;margin-left:6px;border-radius:50%;border:1.5px solid #ff8a5c;background:transparent;color:#ff8a5c;font:italic 700 13px/1 Georgia,serif;vertical-align:middle;position:relative}
+.ibtn::after{content:'';position:absolute;inset:-11px}
+.ibtn[aria-expanded=true]{background:#ff8a5c;color:#1a0d06}
+.info{grid-column:1/-1;background:#14120f;border-left:3px solid #ff8a5c;padding:8px 10px;border-radius:6px;color:#e8e2d8;font-size:14px;line-height:1.45;margin:4px 0 8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -108,38 +112,6 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
   <h1>Progettista casse</h1>
   <p>Inserisci l'altoparlante e il suono che vuoi: il programma calcola la cassa, i pannelli da tagliare, il condotto, l'imbottitura e il crossover, e ti dà il 3D esploso, il DXF e la lista della spesa.</p>
   <div class="hero">
-   <form class="ctrl" id="form" autocomplete="off">
-    <fieldset>
-     <legend>Suono</legend>
-     <div class="seg" id="suono"></div>
-    </fieldset>
-    <fieldset>
-     <legend>Cassa</legend>
-     <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button></div>
-     <p id="consiglio" style="color:#bdb5a8;font-size:14px;margin:6px 0 10px"></p>
-     <div class="g2">
-      <label><span>Proporzioni</span><select id="prop" data-k="prop"></select></label>
-      <label><span>Cassa</span><select id="orient" data-k="orient"><option value="verticale">Verticale (altoparlanti sul lato lungo in altezza)</option><option value="orizzontale">Orizzontale (altoparlanti in fila sul lato lungo)</option></select></label>
-      <label><span>Altoparlanti sul frontale</span><select id="posDrv" data-k="posDrv"><option value="alto">In alto</option><option value="centro">Al centro</option><option value="basso">In basso</option></select></label>
-      <label><span>Spessore MDF</span><select id="t" data-k="t"><option>12</option><option>16</option><option>18</option><option>19</option><option>22</option><option>25</option><option>30</option></select></label>
-      <label id="portaL"><span>Condotto</span><select id="portaTipo" data-k="portaTipo"><option value="slot">A fessura sul fondo</option><option value="tubo">Tubo tondo</option></select></label>
-      <label id="nTubiL"><span>N° tubi</span><select id="nTubi" data-k="nTubi"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-     </div>
-     <label style="margin-top:8px"><span>Attacchi posteriori per i cavi</span><select id="attacchi" data-k="attacchi"><option value="vaschetta">Vaschetta con 2 morsetti a banana rosso e nero</option><option value="banana">2 morsetti a banana passanti rosso e nero</option><option value="speakon">Presa Speakon NL4 (per amplificatori pro)</option></select></label>
-     <label class="chk"><input type="checkbox" id="doppio" data-k="doppio"> Frontale doppio (più rigido)</label>
-     <label class="chk"><input type="checkbox" id="rinforzo" data-k="rinforzo"> Rinforzo interno a finestra</label>
-     <details class="more">
-      <summary>Volume e accordo a mano</summary>
-      <div class="g2">
-       <label><span>Volume netto L</span><input type="number" step="any" id="vbMan" data-k="vbMan" placeholder="auto"></label>
-       <label id="fbManL"><span>Accordo Fb Hz</span><input type="number" step="any" id="fbMan" data-k="fbMan" placeholder="auto"></label>
-       <label><span>Velocità max condotto m/s</span><input type="number" step="any" id="vmax" data-k="vmax"></label>
-       <label><span>Foro terminale Ø mm</span><input type="number" step="any" id="terminale" data-k="terminale"></label>
-      </div>
-      <button type="button" id="resetMan" style="margin-top:8px">Torna ai valori automatici</button>
-     </details>
-    </fieldset>
-   </form>
    <div class="viewer">
     <div id="v3d"><div id="v3dmsg">Carico il 3D…</div></div>
     <div class="vbar">
@@ -213,6 +185,12 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
     </fieldset>
     </form>
     <div class="spazio" id="spazio">
+     <b style="color:#fff;font-size:17px">Forma della cassa</b>
+     <div class="g3" style="margin:8px 0 14px">
+      <label><span>Cassa</span><select id="orient" data-k="orient"><option value="verticale">Verticale</option><option value="orizzontale">Orizzontale</option></select></label>
+      <label><span>Altoparlanti</span><select id="posDrv" data-k="posDrv"><option value="alto">In alto</option><option value="centro">Al centro</option><option value="basso">In basso</option></select></label>
+      <label><span>Proporzioni</span><select id="prop" data-k="prop"></select></label>
+     </div>
      <div class="row" style="justify-content:space-between">
       <b style="color:#fff;font-size:17px">Dimensioni della cassa</b>
       <div class="seg" id="modoMis" style="flex:0 1 auto"><button type="button" data-v="spazio">Suono intatto</button><button type="button" data-v="esatte">Misure esatte</button></div>
@@ -234,6 +212,36 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
       <option value="poliestere">Poliestere (ovatta acustica)</option><option value="lana">Lana di pecora</option><option value="roccia">Lana di roccia in tessuto</option><option value="bugnato">Poliuretano bugnato</option><option value="feltro">Feltro in fibra di legno</option></select></label>
      <p id="imbBreve" style="color:#bdb5a8;font-size:14px;margin:6px 0 0"></p>
     </div>
+   <form class="ctrl" id="form" autocomplete="off">
+    <b style="color:#fff;font-size:17px;display:block;margin-bottom:10px">Impostazioni della cassa</b>
+    <fieldset>
+     <legend>Suono</legend>
+     <div class="seg" id="suono"></div>
+    </fieldset>
+    <fieldset>
+     <legend>Cassa</legend>
+     <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button></div>
+     <p id="consiglio" style="color:#bdb5a8;font-size:14px;margin:6px 0 10px"></p>
+     <div class="g2">
+      <label><span>Spessore MDF</span><select id="t" data-k="t"><option>12</option><option>16</option><option>18</option><option>19</option><option>22</option><option>25</option><option>30</option></select></label>
+      <label id="portaL"><span>Condotto</span><select id="portaTipo" data-k="portaTipo"><option value="slot">A fessura sul fondo</option><option value="tubo">Tubo tondo</option></select></label>
+      <label id="nTubiL"><span>N° tubi</span><select id="nTubi" data-k="nTubi"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+     </div>
+     <label style="margin-top:8px"><span>Attacchi posteriori per i cavi</span><select id="attacchi" data-k="attacchi"><option value="vaschetta">Vaschetta con 2 morsetti a banana rosso e nero</option><option value="banana">2 morsetti a banana passanti rosso e nero</option><option value="speakon">Presa Speakon NL4 (per amplificatori pro)</option></select></label>
+     <label class="chk"><input type="checkbox" id="doppio" data-k="doppio"> Frontale doppio (più rigido)</label>
+     <label class="chk"><input type="checkbox" id="rinforzo" data-k="rinforzo"> Rinforzo interno a finestra</label>
+     <details class="more">
+      <summary>Volume e accordo a mano</summary>
+      <div class="g2">
+       <label><span>Volume netto L</span><input type="number" step="any" id="vbMan" data-k="vbMan" placeholder="auto"></label>
+       <label id="fbManL"><span>Accordo Fb Hz</span><input type="number" step="any" id="fbMan" data-k="fbMan" placeholder="auto"></label>
+       <label><span>Velocità max condotto m/s</span><input type="number" step="any" id="vmax" data-k="vmax"></label>
+       <label><span>Foro terminale Ø mm</span><input type="number" step="any" id="terminale" data-k="terminale"></label>
+      </div>
+      <button type="button" id="resetMan" style="margin-top:8px">Torna ai valori automatici</button>
+     </details>
+    </fieldset>
+   </form>
     <div class="spazio" id="finituraBox">
      <b style="color:#fff;font-size:17px">Finitura esterna</b>
      <div class="g3" style="margin-top:8px">
