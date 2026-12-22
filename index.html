@@ -111,6 +111,9 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
 .compCard .nm{font-weight:700;color:#f1ede6}
 .compCard .det{font-size:13px;color:#bdb5a8;margin-top:2px}
 .compCard .x{margin-left:auto;min-height:36px;padding:4px 10px}
+.vista3d{display:flex;flex-direction:column;gap:12px}
+@media(min-width:1000px){.hero{max-width:none}.viewer{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);column-gap:28px;row-gap:12px;align-items:start}.vista3d{grid-column:1;grid-row:1/span 30;position:sticky;top:12px}.viewer>:not(.vista3d){grid-column:2;min-width:0}#v3d{height:min(64vh,660px)}}
+@media(min-width:1000px) and (max-height:700px){#v3d{height:54vh}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -121,6 +124,7 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
   <p>Inserisci l'altoparlante e il suono che vuoi: il programma calcola la cassa, i pannelli da tagliare, il condotto, l'imbottitura e il crossover, e ti dà il 3D esploso, il DXF e la lista della spesa.</p>
   <div class="hero">
    <div class="viewer">
+     <div class="vista3d">
     <div id="v3d"><div id="v3dmsg">Carico il 3D…</div></div>
     <div class="vbar">
      <label for="esploso" style="color:#bdb5a8">Esploso</label>
@@ -137,6 +141,7 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
       <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
      </div>
     </div>
+     </div>
     <div class="spazio" id="sezioneBox">
      <b style="color:#fff;font-size:17px">Che cosa vuoi costruire?</b>
      <div class="seg" id="sezione" style="margin-top:8px"><button type="button" data-v="sub">Solo sub</button><button type="button" data-v="comp">Altoparlanti e vie</button></div>
