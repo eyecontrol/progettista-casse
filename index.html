@@ -247,11 +247,13 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
     </fieldset>
     <fieldset>
      <legend>Cassa</legend>
-     <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button></div>
+     <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button><button type="button" data-v="radiatore">Radiatore passivo</button></div>
      <p id="consiglio" style="color:#bdb5a8;font-size:14px;margin:6px 0 10px"></p>
      <div class="g2">
       <label><span>Spessore MDF</span><select id="t" data-k="t"><option>12</option><option>16</option><option>18</option><option>19</option><option>22</option><option>25</option><option>30</option></select></label>
       <label id="portaL"><span>Condotto</span><select id="portaTipo" data-k="portaTipo"><option value="slot">A fessura sul fondo</option><option value="tubo">Tubo tondo</option></select></label>
+      <label id="radConfL"><span>Radiatori passivi</span><select id="radConf" data-k="radConf"><option value="uno">1, una misura più grande</option><option value="due">2, della stessa misura</option></select></label>
+      <label id="radVasL"><span>Vas del radiatore L</span><input type="number" step="any" id="radVas" data-k="radVas" placeholder="stimata"></label>
       <label id="nTubiL"><span>N° tubi</span><select id="nTubi" data-k="nTubi"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
      </div>
      <label style="margin-top:8px"><span>Attacchi posteriori per i cavi</span><select id="attacchi" data-k="attacchi"><option value="vaschetta">Vaschetta con 2 morsetti a banana rosso e nero</option><option value="banana">2 morsetti a banana passanti rosso e nero</option><option value="speakon">Presa Speakon NL4 (per amplificatori pro)</option></select></label>

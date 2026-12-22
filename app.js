@@ -14,7 +14,7 @@ const DRIVER_BASE = [
 const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista', 'diam'];
 
 const DEF = {
-  drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
+  drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
   materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
@@ -402,7 +402,7 @@ function riassuntoComp(c) {
   if (DER.soloTw) { if (r === 'tweeter') out.push('nessuna cassa', `passa alto da ${n0(num(S.xoFc) || 2500)} Hz`); return out.join(' · '); }
   if (!P) return out.join(' · ');
   if (d === DER.main) {
-    out.push(`cassa ${P.inp.tipo === 'reflex' ? 'reflex' : 'chiusa'} ${n1(P.vNet)} L${P.inp.tipo === 'reflex' ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
+    out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
     if (xo.modo === '3vie') out.push(`fino a ${n0(xo.f1)} Hz`); else if (xo.modo === '2vie') out.push(`fino a ${n0(xo.f)} Hz`);
     else if (xo.modo === 'solo' && xo.lp) out.push(`passa basso ${n0(xo.f)} Hz`); else if (xo.modo === 'solo' && xo.mid) out.push(`passa banda ${n0(xo.f1)}–${n0(xo.f)} Hz`); else out.push('collegato diretto');
   } else if (r === 'mid') {
@@ -482,6 +482,7 @@ function driver(src) {
 function input() {
   return {
     driver: driver(DER.main), tipo: DER.tipo || S.tipo, suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
+    radiatore: { conf: S.radConf || 'uno', vas: num(S.radVas) || 0 },
     porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
     manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
     ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
@@ -498,7 +499,7 @@ function ricalcola() {
   document.querySelectorAll('#suono button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.suono));
   document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tipo));
   const refl = S.tipo === 'reflex';
-  $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = !refl;
+  $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = S.tipo === 'chiusa'; $('radConfL').hidden = $('radVasL').hidden = S.tipo !== 'radiatore';
   DER = deriva();
   aggiornaSezioni();
   const vie = S.xoModo === '2vie' || S.xoModo === '3vie', solo = S.xoModo === 'solo' && DER.ruolo !== 'full' && DER.ruolo !== 'coax';
@@ -554,7 +555,7 @@ function disegnaTutto() {
   $('consiglio').textContent = `EBP ${n0(e)}: ` + (e < 50 ? 'meglio cassa chiusa.' : e > 100 ? 'meglio bass reflex.' : 'vanno bene sia chiusa sia reflex.');
   $('kfig').innerHTML = [
     ['Volume netto', n1(p.vNet) + ' L', 1],
-    [refl ? 'Accordo Fb' : 'Risonanza Fc', n1(refl ? p.al.fb : p.al.fc) + ' Hz'],
+    [p.al.fb ? 'Accordo Fb' : 'Risonanza Fc', n1(p.al.fb || p.al.fc) + ' Hz'],
     ['F3 (−3 dB)', c.f3 ? n0(c.f3) + ' Hz' : '—', 1],
     ['Esterno L × A × P mm', `<span style="font-size:.72em">${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)}</span>`],
     ['Peso legno', n0(p.peso) + ' kg'],
@@ -574,12 +575,21 @@ function disegnaTutto() {
     r.push(['Velocità aria a Xmax', n1(p.port.v) + ' m/s']);
     r.push(['Risonanza del condotto', n0(p.port.fPipe) + ' Hz']);
     r.push(['Riferimento Keele', `${n0(p.al.vbKeele)} L a ${n1(p.al.fbKeele)} Hz`]);
+  } else if (p.al.rad) {
+    const q = p.al.rad;
+    r.push(['Accordo', n1(p.al.fb) + ' Hz']);
+    r.push(['Radiatori passivi', `${q.n} da ${String(q.pol).replace('.', ',')}" (Ø ${q.dout} mm, Sd ${q.sd} cm²)`]);
+    r.push(['Massa mobile di ogni radiatore', `${n0(q.mms)} g (con le masse aggiunte)`]);
+    r.push(['Escursione lineare minima', `${n1(q.xmax)} mm per lato`]);
+    r.push(['Vas del radiatore', `${n0(q.vas)} L${q.vasStimata ? ' (stimata)' : ''}`]);
+    r.push(['Buco nella risposta', `${n1(q.fp)} Hz, sotto la banda utile`]);
+    r.push(['Riferimento Keele', `${n0(p.al.vbKeele)} L a ${n1(p.al.fbKeele)} Hz`]);
   } else {
     r.push(['Qtc', n2(p.al.qtc)]); r.push(['Fc', n1(p.al.fc) + ' Hz']);
   }
   r.push(['EBP (Fs / Qes)', n0(e)]);
   $('rispDati').innerHTML = `<div class="card"><table>${r.map(([a, b]) => `<tr><th>${a}</th><td class="n">${b}</td></tr>`).join('')}</table></div>
-   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto. In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
+   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto.${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
   graf();
 
   // Misure
@@ -667,6 +677,7 @@ function schizzo() {
   if (p.fori.tweeter) { const tw = p.fori.tweeter; s += `<circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.dout / 2}" fill="#2a2724"/><circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.d / 3}" fill="#58524b"/>`; }
   if (p.fori.mid) { const mi = p.fori.mid; s += `<circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.dout / 2}" fill="#2a2724"/><circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.d / 2 * 0.8}" fill="#3a3632"/>`; }
   (p.fori.tubi || []).forEach(tu => { s += `<circle cx="${bx + tu.x}" cy="${Y(by0 + tu.y)}" r="${tu.d / 2}" fill="#111"/>`; });
+  (p.fori.pr || []).forEach(q => { s += `<circle cx="${bx + q.x}" cy="${Y(by0 + q.y)}" r="${q.dout / 2}" fill="#2a2724" stroke="#000" stroke-width="${fs / 8}"/><circle cx="${bx + q.x}" cy="${Y(by0 + q.y)}" r="${q.d / 2 * 0.86}" fill="#4a4540"/>`; });
   s += quota(0, He, We, He, n0(We), M * 0.9, fs);
   s += quota(0, He, 0, 0, n0(He), -M * 0.9, fs);
   s += quota(bx + w.x, Y(by0 + w.y), bx + w.x, He, n0(by0 + w.y), w.dout / 2 + fs * 1.2, fs * 0.8);
@@ -712,6 +723,7 @@ function foriTesto(pan) {
     if (pan.id === 'fr2') out.push('Strato interno: stesso foro, smussa il bordo posteriore a 45° per far respirare il cono');
     if (p.fori.mid) { const mi = p.fori.mid; out.push(`Foro mid Ø ${n0(mi.d)}, centro a ${n0(mi.x)} da sinistra e ${n0(mi.y)} dal basso`); }
     if (p.fori.tweeter) { const tw = p.fori.tweeter; out.push(`Foro tweeter Ø ${n0(tw.d)}, centro a ${n0(tw.x)} da sinistra e ${n0(tw.y)} dal basso`); }
+    (p.fori.pr || []).forEach((q, i) => out.push(`Foro radiatore passivo${p.fori.pr.length > 1 ? ' ' + (i + 1) : ''} Ø ${n0(q.d)}, centro a ${n0(q.x)} da sinistra e ${n0(q.y)} dal basso (controlla il foro sulla scheda del radiatore scelto)`));
     (p.fori.tubi || []).forEach((tu, i) => out.push(`Foro tubo ${i + 1} Ø ${n0(tu.d)}, centro a ${n0(tu.x)} da sinistra e ${n0(tu.y)} dal basso`));
   }
   if (pan.terminale) {
@@ -888,6 +900,7 @@ function acquisti() {
   add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
   add('Servizio di taglio con sezionatrice', `circa ${pezzi * 2} tagli`, 'Rivendita legname / brico', pezzi * 2 * 0.8);
   add(`Altoparlante ${p.d.nome || ''}`.trim(), '1', 'Già tuo o negozio audio', num(S.drv.prezzo));
+  if (p.al.rad) { const q = p.al.rad; add(`Radiatore passivo ${String(q.pol).replace('.', ',')}" (Ø ${q.dout} mm), massa regolabile fino a ${n0(q.mms)} g, escursione almeno ${n1(q.xmax)} mm`, String(q.n), 'Negozio audio / online', q.n * [0, 30, 40, 55, 75, 95, 130, 180][Math.max(0, Calc.RADIATORI.findIndex(r => r[0] === q.pol) + 1)]); }
   if (S.xoModo === '2vie' || S.xoModo === '3vie') add('Tweeter' + (S.twNome ? ' ' + S.twNome : ''), '1', 'Negozio audio / online', 0);
   if (S.xoModo === '3vie') { add('Midrange' + (S.midNome ? ' ' + S.midNome : ''), '1', 'Negozio audio / online', 0); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
   if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
@@ -975,6 +988,7 @@ function montaggio() {
     'Rifinisci: rasa le viti con lo stucco, carteggia con grana 120 e poi 240, arrotonda gli spigoli. Sull\'MDF dai prima un fondo isolante, soprattutto sui bordi tagliati.',
     `Finitura: ${FINITURE[S.finEff].nome.toLowerCase()}, ${S.finLuc}${S.frDiv ? `; frontale ${FINITURE[S.frEff].nome.toLowerCase()}, ${S.frLuc}` : ''}. ${$('finNota').textContent} Togli prima l'altoparlante e copri i fori.` + (S.finLuc === 'laccato' ? ' Per il laccato a specchio: almeno 4 mani, carteggio ad acqua 800-1500 tra le ultime e lucidatura con polish.' : ''),
     `Applica la guarnizione sotto la flangia del driver, collega i faston (+ sul rosso o sul terminale più largo) e avvita in croce senza stringere troppo${p.d.dout > 300 ? ' i bulloni M6' : ''}.`,
+    p.al.rad ? `Monta ${p.al.rad.n > 1 ? 'i radiatori passivi' : 'il radiatore passivo'} con la guarnizione, come il woofer. Avvita le masse fino a circa ${n0(p.al.rad.mms)} g di massa mobile ciascuno (somma la massa del cono, dalla scheda, e i pesetti). Con un generatore di toni il woofer si ferma quasi del tutto a ${n0(p.al.fb)} Hz: se succede più in alto aggiungi massa, se più in basso toglila. Con due radiatori usa la stessa massa su entrambi.` : null,
     refl ? 'Prova la tenuta e l\'accordo: con un generatore di toni il cono si ferma quasi del tutto alla frequenza di accordo. Se l\'accordo è troppo basso accorcia il condotto di 1 cm alla volta.' : 'Prova la tenuta: premendo piano il cono deve tornare indietro lentamente, senza fischi d\'aria.',
     'Monta i piedini e regola l\'amplificatore come indicato nella sezione crossover.'
   ].filter(Boolean);
@@ -1250,6 +1264,7 @@ const V3 = (() => { try {
     const Dutil = zF - tb - zA;
     if (yc) { const d2 = lastra(I.W, Dutil, t, null, matMdf2); d2.rotation.x = -Math.PI / 2; parte(d2, [0, m(yInt0 + I.H - yc - t / 2), m(zA + Dutil / 2)], [0, 1, 0], 0.6, 'cm2'); }
     if (xs) { const ys0 = refl && p.port.tipo === 'slot' ? p.slotH + t : 0, h3 = I.H - yc - (yc ? t : 0) - ys0; const d3 = lastra(Dutil, h3, t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + ys0 + h3 / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
+    (p.fori.pr || []).forEach(q => { const x = q.x - I.W / 2, y = yInt0 + p.yBaffle0 + q.y; ost(x - q.d / 2, x + q.d / 2, y - q.d / 2, y + q.d / 2, zF - tb - q.prof, zF - tb); });
     if (p.fori.mid && p.camMid) { const mi = p.fori.mid, c = p.camMid, x = mi.x - I.W / 2, y = yInt0 + p.yBaffle0 + mi.y;
       ost(x - c.Wo / 2, x + c.Wo / 2, y - c.Ho / 2, y + c.Ho / 2, zF - tb - c.Do, zF - tb); }
     // il retro utile: davanti al pannello verticale del condotto piegato
@@ -1299,6 +1314,11 @@ const V3 = (() => { try {
     const drv = altoparlante(p.d.dout, p.d.cut, p.d.prof);
     const pW = [m(w.x - I.W / 2), m(yInt0 + p.yBaffle0 + w.y), m(zF + 4)];
     parte(drv, pW, [0, 0, 1], 2.6, 'driver', 'spk');
+    (p.fori.pr || []).forEach((q, i) => {
+      const g = altoparlante(q.dout, q.d, q.prof);
+      g.remove(g.children[g.children.length - 1]); // il radiatore passivo non ha magnete
+      parte(g, [m(q.x - I.W / 2), m(yInt0 + p.yBaffle0 + q.y), m(zF + 4)], [0, 0, 1], 2.6, 'radiatore' + i, 'spk');
+    });
     if (p.fori.tweeter) {
       const tw = p.fori.tweeter, g = new T.Group();
       const fl = new T.Mesh(new T.CylinderGeometry(m(tw.dout / 2), m(tw.dout / 2), 0.006, 48), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
@@ -1491,7 +1511,9 @@ const INFO = {
   ottimizza: 'Se con le tue misure la cassa è più grande del necessario, un pannello interno sigillato chiude il volume in più, così il suono resta quello ottimale.',
   materialeV: 'Il materiale assorbente sulle pareti interne. Lo spessore lo calcola il programma e il volume delle fibre viene aggiunto alla cassa, così il suono non cambia.',
   suono: 'Il carattere del basso: più profondo, bilanciato o più potente. Cambia il volume della cassa e la frequenza di accordo.',
-  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso.',
+  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso. Radiatore passivo: un secondo cono senza magnete al posto del condotto; bassi come il reflex senza soffi e senza un condotto lungo, ottimo per casse piccole e sub in auto.',
+  radConf: 'Uno più grande del woofer, oppure due della stessa misura. Insieme devono spostare almeno il doppio dell\'aria del woofer.',
+  radVas: 'La Vas del radiatore passivo che compri, dalla sua scheda. Se la lasci vuota viene stimata dal woofer.',
   t: 'Spessore dei pannelli di MDF. Più è spesso, più la cassa è rigida e pesante. 18–19 mm va bene quasi sempre, 22–25 per sub grandi.',
   portaTipo: 'Fessura: un condotto largo quanto la cassa, sotto una mensola sul fondo, facile da costruire. Tubo: uno o più tubi tondi sul frontale.',
   nTubi: 'Quanti tubi usare. Più tubi corti al posto di uno lungo aiutano quando la cassa è poco profonda.',
