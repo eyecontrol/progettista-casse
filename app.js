@@ -402,7 +402,7 @@ function riassuntoComp(c) {
   if (DER.soloTw) { if (r === 'tweeter') out.push('nessuna cassa', `passa alto da ${n0(num(S.xoFc) || 2500)} Hz`); return out.join(' · '); }
   if (!P) return out.join(' · ');
   if (d === DER.main) {
-    out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
+    out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo', passabanda: 'passa banda' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
     if (xo.modo === '3vie') out.push(`fino a ${n0(xo.f1)} Hz`); else if (xo.modo === '2vie') out.push(`fino a ${n0(xo.f)} Hz`);
     else if (xo.modo === 'solo' && xo.lp) out.push(`passa basso ${n0(xo.f)} Hz`); else if (xo.modo === 'solo' && xo.mid) out.push(`passa banda ${n0(xo.f1)}–${n0(xo.f)} Hz`); else out.push('collegato diretto');
   } else if (r === 'mid') {
@@ -457,7 +457,7 @@ function soloTweeter() {
   const xo = Calc.crossover({ d: Object.assign({}, d, { z: num(S.twZ) || d.z || 6 }), inp: {} }, { modo: 'solo', ruolo: 'tweeter', ordine: S.xoOrd, fc: num(S.xoFc) || 3000, twZ: num(S.twZ) || 6 });
   const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
   const hp = xo.hp.map(c => Object.assign({}, c, { lab: lab(c) }));
-  $('xoDati').innerHTML = `<p class="big" style="font-size:24px">${esc(S.twNome || 'Tweeter')}: passa alto ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
+  $('xoDati').innerHTML = `<p class="big">${esc(S.twNome || 'Tweeter')}: passa alto ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il tweeter non può ricevere i bassi: in serie va sempre almeno questo filtro passa alto, calcolato per ${n1(xo.Z)} Ω. Così puoi affiancarlo a un woofer o a casse che hai già. Foro sul pannello: Ø ${n0(num(S.twCut))} mm (bordo esterno Ø ${n0(num(S.twDout))} mm).</div>
    <h3>Tweeter</h3>${schema(hp, 'Tweeter', null, null)}
    <div class="scroll"><table class="stack"><thead><tr><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
@@ -481,7 +481,7 @@ function driver(src) {
 }
 function input() {
   return {
-    driver: driver(DER.main), tipo: DER.tipo || S.tipo, suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
+    driver: driver(DER.main), tipo: DER.tipo || (S.tipo === 'passabanda' && S.sezione !== 'sub' ? 'reflex' : S.tipo), suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
     radiatore: { conf: S.radConf || 'uno', vas: num(S.radVas) || 0 },
     porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
     manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
@@ -498,7 +498,9 @@ function ricalcola() {
   salva();
   document.querySelectorAll('#suono button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.suono));
   document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tipo));
-  const refl = S.tipo === 'reflex';
+  const pbOk = S.sezione === 'sub', tipoV = S.tipo === 'passabanda' && !pbOk ? 'reflex' : S.tipo, refl = tipoV === 'reflex';
+  $('tipoPB').hidden = !pbOk; if (!pbOk && S.tipo === 'passabanda') document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'reflex'));
+  $('vbManL').hidden = tipoV === 'passabanda'; $('rinforzo').closest('label').hidden = tipoV === 'passabanda';
   $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = S.tipo === 'chiusa'; $('radConfL').hidden = $('radVasL').hidden = S.tipo !== 'radiatore';
   DER = deriva();
   aggiornaSezioni();
@@ -522,11 +524,11 @@ function ricalcola() {
 
 function disegnaTutto() {
   notaFinitura();
-  const p = P, refl = p.inp.tipo === 'reflex', c = p.al.curva;
+  const p = P, refl = !!p.port, c = p.al.curva;
   const e = p.ebp;
   const es = S.modoMis === 'esatte';
   document.querySelectorAll('#modoMis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.modoMis));
-  $('lW').textContent = es ? 'Larghezza' : 'Larghezza max'; $('lH').textContent = es ? 'Altezza' : 'Altezza max'; $('lD').textContent = es ? 'Profondità' : 'Profondità max';
+  $('lW').textContent = 'Larghezza'; $('lH').textContent = 'Altezza'; $('lD').textContent = 'Profondità';
   ['wFisso', 'hFisso', 'dFisso'].forEach((k, i) => { $(k).placeholder = es ? n0([p.ext.W, p.ext.H, p.ext.D][i]) : 'libero'; });
   $('modoNota').textContent = es
     ? 'Scrivi le misure esterne che vuoi. Con tutte e tre scritte il volume nasce dalle misure e il suono cambia di conseguenza.'
@@ -557,7 +559,7 @@ function disegnaTutto() {
     ['Volume netto', n1(p.vNet) + ' L', 1],
     [p.al.fb ? 'Accordo Fb' : 'Risonanza Fc', n1(p.al.fb || p.al.fc) + ' Hz'],
     ['F3 (−3 dB)', c.f3 ? n0(c.f3) + ' Hz' : '—', 1],
-    ['Esterno L × A × P mm', `<span style="font-size:.72em">${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)}</span>`],
+    ['Esterno mm', `<span style="font-size:.7em;white-space:nowrap">${n0(p.ext.W)}×${n0(p.ext.H)}×${n0(p.ext.D)}</span>`],
     ['Peso legno', n0(p.peso) + ' kg'],
     ['Lastre ' + S.lastra.replace('x', '×'), String(p.nest.lastre.length)]
   ].map(([l, v, a]) => `<div class="${a ? 'a' : ''}"><small>${l}</small><b>${v}</b></div>`).join('');
@@ -568,13 +570,21 @@ function disegnaTutto() {
   $('rispTitolo').textContent = `Bassi fino a ${c.f3 ? n0(c.f3) : '—'} Hz a −3 dB` + (c.picco > 0.5 ? `, con ${n1(c.picco)} dB di rinforzo a ${n0(c.fPicco)} Hz` : '');
   const r = [];
   r.push(['F3 / F6 / F10', `${n0(c.f3)} / ${n0(c.f6)} / ${n0(c.f10)} Hz`]);
-  if (refl) {
+  if (refl && !p.bp) {
     r.push(['Accordo', n1(p.al.fb) + ' Hz']);
     r.push(['Condotto', p.port.tipo === 'slot' ? `fessura ${n0(p.port.largo)} × ${n0(p.port.alto)} mm` : `${p.port.n} tubo${p.port.n > 1 ? 'i' : ''} Ø int. ${p.port.dia} mm`]);
     r.push(['Area / lunghezza', `${n0(p.port.sp)} cm² / ${n0(p.port.l)} mm`]);
     r.push(['Velocità aria a Xmax', n1(p.port.v) + ' m/s']);
     r.push(['Risonanza del condotto', n0(p.port.fPipe) + ' Hz']);
     r.push(['Riferimento Keele', `${n0(p.al.vbKeele)} L a ${n1(p.al.fbKeele)} Hz`]);
+  } else if (p.bp) {
+    const cv = p.al.curva;
+    r.push(['Banda a −3 dB', `${n0(cv.f3)} – ${cv.fh ? n0(cv.fh) : '300+'} Hz`]);
+    r.push(['Guadagno nella banda', `${cv.picco >= 0 ? '+' : ''}${n1(cv.picco)} dB`]);
+    r.push(['Camera chiusa (dietro al magnete)', `${n1(p.bp.vr)} L, Qbc ${n2(p.al.qbc)}`]);
+    r.push(['Camera accordata', `${n1(p.bp.vf)} L a ${n1(p.al.fb)} Hz`]);
+    r.push(['Fessura', `${n0(p.port.largo)} × ${n0(p.port.alto)} mm, lunga ${n0(p.port.l)} mm${p.port.piega ? ' (piegata a L)' : ''}`]);
+    r.push(['Velocità aria a Xmax', n1(p.port.v) + ' m/s']);
   } else if (p.al.rad) {
     const q = p.al.rad;
     r.push(['Accordo', n1(p.al.fb) + ' Hz']);
@@ -589,7 +599,7 @@ function disegnaTutto() {
   }
   r.push(['EBP (Fs / Qes)', n0(e)]);
   $('rispDati').innerHTML = `<div class="card"><table>${r.map(([a, b]) => `<tr><th>${a}</th><td class="n">${b}</td></tr>`).join('')}</table></div>
-   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto.${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
+   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl && !p.bp ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto.${p.bp ? ` Il passa banda suona solo dalla fessura: sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo, per questo è adatto al sub in auto. Il passa basso dell'amplificatore va a ${n0(num(S.subFc) || 80)} Hz o meno.` : ''}${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
   graf();
 
   // Misure
@@ -611,7 +621,7 @@ function disegnaTutto() {
   $('imbBreve').textContent = `${im.nome}: ${cm} cm su ${n2(im.m2)} m²${im.grammi ? ` + ${im.grammi} g sciolti` : ''}. Nel 3D è lo strato ${{ poliestere: 'bianco', lana: 'color panna', roccia: 'giallo-bruno', bugnato: 'nero', feltro: 'marrone' }[im.mat]}.`;
   $('imbTitolo').textContent = `Imbottitura: ${im.nome.toLowerCase()}, ${cm} cm`;
   $('imbDati').innerHTML = `<div class="row" style="gap:14px;align-items:flex-start"><span style="flex:none;width:64px;height:64px;border-radius:10px;background:${im.colore};border:1px solid var(--line)"></span>
-    <p class="big" style="font-size:22px;flex:1 1 260px;margin:0">${esc(im.sintesi)}</p></div>
+    <p class="big" style="flex:1 1 260px;margin:0">${esc(im.sintesi)}</p></div>
     <div class="kfig" style="margin:16px 0;grid-template-columns:repeat(3,minmax(0,1fr))"><div><small>Spessore</small><b>${cm} cm</b></div><div><small>Superficie</small><b>${n2(im.m2)} m²</b></div><div><small>${im.grammi ? 'Riempimento' : 'Volume aggiunto'}</small><b>${im.grammi ? im.grammi + ' g' : n2(p.vImb) + ' L'}</b></div></div>
     <h3>Pannelli da tagliare</h3><ul class="plain">${im.righe.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     <ul class="plain mut">${im.note.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -635,6 +645,7 @@ function graf() {
   const cl = db => Math.max(-30, Math.min(6, db));
   const path = pts => pts.map(([f, d], i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('');
   const d = P.d, altro = Calc.allineamento(d, P.inp.tipo === 'reflex' ? 'chiusa' : 'reflex', P.inp.suono);
+  const f3 = P.al.curva.f3;
   let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
   for (let db = 6; db >= -30; db -= 6) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${fy(db) + 4}" text-anchor="end" font-size="12" fill="var(--mut)">${db}</text>`;
   [10, 20, 30, 50, 100, 200, 300].forEach(f => { s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="var(--line)"/><text x="${fx(f)}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--mut)">${f}</text>`; });
@@ -642,7 +653,6 @@ function graf() {
   s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(-3)}" y2="${fy(-3)}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
   s += `<path d="${path(altro.curva.pts)}" fill="none" stroke="var(--mut)" stroke-width="2" opacity=".6"/>`;
   s += `<path d="${path(P.al.curva.pts)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
-  const f3 = P.al.curva.f3;
   if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="5" fill="var(--acc)"/><text x="${fx(f3) + 8}" y="${fy(-3) + 18}" font-size="13" font-weight="700" fill="var(--ink)">F3 ${Math.round(f3)} Hz</text>`;
   s += `<text x="${m.l + 4}" y="${m.t + 14}" font-size="12" fill="var(--mut)">dB</text><text x="${W - m.r - 4}" y="${H - m.b - 6}" font-size="12" text-anchor="end" fill="var(--mut)">Hz</text>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
@@ -662,7 +672,7 @@ function quota(x1, y1, x2, y2, txt, off, fs) {
 }
 
 function schizzo() {
-  const p = P, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, refl = p.inp.tipo === 'reflex';
+  const p = P, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, refl = !!p.port;
   const fs = Math.max(We, He, De) / 28, gap = Math.max(We, De) * 0.35, M = fs * 4;
   const Y = y => He - y; // da coordinate dal basso
   let s = '';
@@ -673,7 +683,8 @@ function schizzo() {
   if (refl && p.port.tipo === 'slot') s += `<rect x="${t}" y="${Y(t + p.slotH)}" width="${p.int.W}" height="${p.slotH}" fill="#111"/>`;
   const bx = t, by0 = t + p.yBaffle0;
   const w = p.fori.woofer;
-  s += `<circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.dout / 2}" fill="#2a2724" stroke="#000" stroke-width="${fs / 8}"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.86}" fill="#3a3632"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.22}" fill="#1a1816"/>`;
+  if (p.bp) s += `<circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.dout / 2}" fill="none" stroke="var(--ink)" stroke-dasharray="${fs / 2}" stroke-width="${fs / 10}"/><text x="${bx + w.x}" y="${Y(by0 + w.y)}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--ink)">altoparlante dentro, sul divisorio</text>`;
+  else s += `<circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.dout / 2}" fill="#2a2724" stroke="#000" stroke-width="${fs / 8}"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.86}" fill="#3a3632"/><circle cx="${bx + w.x}" cy="${Y(by0 + w.y)}" r="${w.d / 2 * 0.22}" fill="#1a1816"/>`;
   if (p.fori.tweeter) { const tw = p.fori.tweeter; s += `<circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.dout / 2}" fill="#2a2724"/><circle cx="${bx + tw.x}" cy="${Y(by0 + tw.y)}" r="${tw.d / 3}" fill="#58524b"/>`; }
   if (p.fori.mid) { const mi = p.fori.mid; s += `<circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.dout / 2}" fill="#2a2724"/><circle cx="${bx + mi.x}" cy="${Y(by0 + mi.y)}" r="${mi.d / 2 * 0.8}" fill="#3a3632"/>`; }
   (p.fori.tubi || []).forEach(tu => { s += `<circle cx="${bx + tu.x}" cy="${Y(by0 + tu.y)}" r="${tu.d / 2}" fill="#111"/>`; });
@@ -702,7 +713,12 @@ function schizzo() {
   if (p.brace) s += `<rect x="${De - tb - p.brace.z - t}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" fill="var(--mdf)" fill-opacity=".45" stroke="var(--ink)" stroke-dasharray="${fs / 3}" stroke-width="${fs / 12}"/>`;
   // profilo driver
   const cy = Y(t + p.yBaffle0 + w.y), dp = p.d.prof;
-  s += `<path d="M${De - tb},${cy - w.dout / 2} L${De - tb - dp * 0.55},${cy - w.d * 0.18} L${De - tb - dp},${cy - w.d * 0.22} L${De - tb - dp},${cy + w.d * 0.22} L${De - tb - dp * 0.55},${cy + w.d * 0.18} L${De - tb},${cy + w.dout / 2}" fill="#2a2724" fill-opacity=".85"/>`;
+  if (p.bp) {
+    const xd = De - tb - p.bp.dr - t; // faccia posteriore del divisorio, l'altoparlante guarda indietro
+    s += `<rect x="${xd}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" ${mdf}/>`;
+    s += `<path d="M${xd},${cy - w.dout / 2} L${xd + dp * 0.55},${cy - w.d * 0.18} L${xd + dp},${cy - w.d * 0.22} L${xd + dp},${cy + w.d * 0.22} L${xd + dp * 0.55},${cy + w.d * 0.18} L${xd},${cy + w.dout / 2}" fill="#2a2724" fill-opacity=".85"/>`;
+    s += `<text x="${De - tb - p.bp.dr / 2}" y="${t + fs * 1.6}" font-size="${fs * 0.75}" text-anchor="middle" fill="var(--mut)">chiusa</text><text x="${t + p.bp.df / 2}" y="${t + fs * 1.6}" font-size="${fs * 0.75}" text-anchor="middle" fill="var(--mut)">accordata</text>`;
+  } else s += `<path d="M${De - tb},${cy - w.dout / 2} L${De - tb - dp * 0.55},${cy - w.d * 0.18} L${De - tb - dp},${cy - w.d * 0.22} L${De - tb - dp},${cy + w.d * 0.22} L${De - tb - dp * 0.55},${cy + w.d * 0.18} L${De - tb},${cy + w.dout / 2}" fill="#2a2724" fill-opacity=".85"/>`;
   s += quota(0, He, De, He, n0(De), M * 0.9, fs);
   if (refl) s += quota(De - lO, He - t, De, He - t, (pg ? 'condotto a L ' : 'condotto ') + n0(p.port.l), -M * 0.5 - (p.port.tipo === 'slot' ? p.slotH : 0), fs * 0.8);
   s += `<text x="${De / 2}" y="${-fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--mut)">interno ${p.int.W} × ${p.int.H} × ${p.int.D}</text>`;
@@ -718,8 +734,8 @@ function foriTesto(pan) {
   const p = P, out = [];
   if (pan.fori) {
     const w = p.fori.woofer;
-    out.push(`Foro altoparlante Ø ${n0(w.d)}, centro a ${n0(w.x)} da sinistra e ${n0(w.y)} dal basso`);
-    if (pan.id === 'fr' && w.viti) out.push(`${w.viti} fori Ø ${n1(w.dViti)} su circonferenza Ø ${n0(w.cViti)}`);
+    out.push(`Foro altoparlante Ø ${n0(w.d)}, centro a ${n0(w.x)} da sinistra e ${n0(w.y)} dal basso${pan.id === 'dv' ? ' (l\'altoparlante si monta sulla faccia verso il retro)' : ''}`);
+    if ((pan.id === 'fr' || pan.id === 'dv') && w.viti) out.push(`${w.viti} fori Ø ${n1(w.dViti)} su circonferenza Ø ${n0(w.cViti)}`);
     if (pan.id === 'fr2') out.push('Strato interno: stesso foro, smussa il bordo posteriore a 45° per far respirare il cono');
     if (p.fori.mid) { const mi = p.fori.mid; out.push(`Foro mid Ø ${n0(mi.d)}, centro a ${n0(mi.x)} da sinistra e ${n0(mi.y)} dal basso`); }
     if (p.fori.tweeter) { const tw = p.fori.tweeter; out.push(`Foro tweeter Ø ${n0(tw.d)}, centro a ${n0(tw.x)} da sinistra e ${n0(tw.y)} dal basso`); }
@@ -770,7 +786,7 @@ function taglio() {
   $('nesting').innerHTML = (p.nest.fuori.length ? `<div class="warn">Pannelli più grandi della lastra: ${p.nest.fuori.map(x => esc(x.nome)).join(', ')}</div>` : '') +
     `<p class="mut">Resa ${Math.round(p.nest.resa * 100)}%, con ${S.kerf} mm di lama tra i pezzi.</p><div class="panels">` +
     p.nest.lastre.map((L, i) => `<figure><figcaption>Lastra ${i + 1}</figcaption><svg viewBox="0 0 ${SW} ${SH}"><rect width="${SW}" height="${SH}" fill="var(--bg)" stroke="var(--ink)" stroke-width="${fs / 6}"/>` +
-      L.pos.map(q => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="var(--mdf)" stroke="var(--ink)" stroke-width="${fs / 8}"/><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${Math.min(fs, q.h / 3, q.w / 8)}" text-anchor="middle" fill="#1a1612">${esc(q.nome)}</text><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + Math.min(fs, q.h / 3, q.w / 8) * 1.2}" font-size="${Math.min(fs, q.h / 3, q.w / 8) * 0.9}" text-anchor="middle" fill="#1a1612">${q.w}×${q.h}</text>`).join('') +
+      L.pos.map(q => { const nm = q.nome.replace(/\s*\(.*?\)/g, ''), f = Math.min(fs, q.h / 3, q.w * 0.92 / (0.56 * Math.max(nm.length, 9))); return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="var(--mdf)" stroke="var(--ink)" stroke-width="${fs / 8}"/><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${f}" text-anchor="middle" fill="#1a1612">${esc(nm)}</text><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + f * 1.2}" font-size="${f * 0.9}" text-anchor="middle" fill="#1a1612">${q.w}×${q.h}</text>`; }).join('') +
       `</svg></figure>`).join('') + '</div>';
 }
 
@@ -809,7 +825,7 @@ function crossover() {
     const subs = xo.sub ? `<tr><th>Filtro subsonico</th><td class="n">${xo.sub} Hz, 24 dB/ottava</td></tr>` : '';
     const prot = `<p>${xo.sub ? `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria del condotto e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
     if (xo.uso === 'auto') {
-      el.innerHTML = `<p class="big" style="font-size:24px">Sub per auto: filtra con l'amplificatore.</p>
+      el.innerHTML = `<p class="big">Sub per auto: filtra con l'amplificatore.</p>
        <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>${subs}<tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
        <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Nessun filtro dentro la cassa: usa un amplificatore monofonico per auto (classe D) con passa basso regolato a ${xo.lp} Hz${xo.sub ? ` e subsonico a ${xo.sub} Hz` : ''}, stabile a ${n0(P.d.z)} Ω. Con una bobina doppia collega le due bobine in serie o in parallelo per arrivare all'impedenza che l'amplificatore regge meglio. Alimentazione dalla batteria con fusibile vicino al polo positivo.</div>
        <p>In auto l'abitacolo piccolo rinforza da solo i bassi più profondi: se senti rimbombo abbassa il guadagno o alza un po' il passa basso.</p>${prot}`;
@@ -817,14 +833,14 @@ function crossover() {
     }
     if (xo.filtro === 'passivo' && xo.lpPass) {
       const lp = xo.lpPass.map(c => Object.assign({}, c, { lab: labC(c) }));
-      el.innerHTML = `<p class="big" style="font-size:24px">Sub per casa: passa basso passivo a ${n0(xo.lp)} Hz</p>
+      el.innerHTML = `<p class="big">Sub per casa: passa basso passivo a ${n0(xo.lp)} Hz</p>
        <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un filtro passivo ${esc(xo.ord.nome)} a ${n0(xo.lp)} Hz dentro la cassa, tra i morsetti e il sub, calcolato per ${n1(xo.Z)} Ω. Così il sub funziona con un amplificatore normale: le voci restano alle casse principali. Alle frequenze del sub la bobina è grande: prendila con nucleo in ferrite o lamierini e filo grosso (almeno 1,5 mm), perché la sua resistenza deve stare sotto 0,5 Ω. Il condensatore può essere elettrolitico bipolare.</div>
        <h3>Subwoofer</h3>${schema(lp, 'Sub', null, xo.zobel)}
        ${tabella(lp.map(c => rigaC(c, 'Sub')).join('') + (xo.zobel ? `<tr><td>Sub</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''))}
        <p>Un amplificatore attivo resta la soluzione migliore: puoi regolare taglio, volume e fase. Il filtro passivo è comodo se hai solo un amplificatore stereo libero.</p>${prot}`;
       return;
     }
-    el.innerHTML = `<p class="big" style="font-size:24px">Sub per casa: filtra con l'amplificatore.</p>
+    el.innerHTML = `<p class="big">Sub per casa: filtra con l'amplificatore.</p>
      <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>${subs}<tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
      <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Dentro la cassa non va nessun filtro: usa un modulo amplificatore a piastra da montare sul retro, o un amplificatore per subwoofer, con passa basso regolabile fino a ${xo.lp} Hz e filtro subsonico, stabile a ${n0(P.d.z)} Ω. Collegalo all'uscita SUB/LFE del sintoamplificatore. Se hai solo un amplificatore normale, scegli "Filtro passivo nella cassa".</div>${prot}`;
     return;
@@ -832,13 +848,13 @@ function crossover() {
   if (xo.modo === 'solo') {
     const d = P.d, nome = esc(d.nome || RUOLI[xo.ruolo]);
     if (!xo.lp && !xo.mid && !xo.hp) {
-      el.innerHTML = `<p class="big" style="font-size:24px">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> ${xo.ruolo === 'coax' ? 'nessuno in più: il coassiale ha già il suo filtro per il tweeter, quindi i morsetti vanno direttamente al + e al − dell\'altoparlante.' : 'nessuno. Il full range copre da solo tutta la gamma: i morsetti vanno direttamente al + e al − dell\'altoparlante.'}</p>`;
+      el.innerHTML = `<p class="big">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> ${xo.ruolo === 'coax' ? 'nessuno in più: il coassiale ha già il suo filtro per il tweeter, quindi i morsetti vanno direttamente al + e al − dell\'altoparlante.' : 'nessuno. Il full range copre da solo tutta la gamma: i morsetti vanno direttamente al + e al − dell\'altoparlante.'}</p>`;
       return;
     }
     const lista = (xo.lp || xo.mid || xo.hp).map(c => Object.assign({}, c, { lab: labC(c) }));
     const titolo = xo.lp ? `passa basso ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz` : `passa banda ${esc(xo.ord.nome)} da ${n0(xo.f1)} a ${n0(xo.f)} Hz`;
     const ramo = RUOLI[xo.ruolo];
-    el.innerHTML = `<p class="big" style="font-size:24px">${nome}: ${titolo}</p>
+    el.innerHTML = `<p class="big">${nome}: ${titolo}</p>
      <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il filtro di questo ${ramo.toLowerCase()} da solo, calcolato per ${n1(xo.Z)} Ω, per affiancarlo agli altri altoparlanti del tuo impianto. Quando aggiungi gli altri con "+", il crossover diventa a 2 o 3 vie e si ricalcola tutto insieme.</div>
      <h3>${ramo}</h3>${schema(lista, ramo, null, null)}
      ${tabella(lista.map(c => rigaC(c, ramo)).join(''))}`;
@@ -846,7 +862,7 @@ function crossover() {
   }
   if (xo.modo === 'full') {
     const d = P.d, z = d.re && d.le ? { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) } : null;
-    el.innerHTML = `<p class="big" style="font-size:24px">Collegamento diretto, senza crossover.</p><p><b>Quale crossover mettere:</b> nessuno. Il full range copre da solo tutta la gamma: i morsetti rosso e nero vanno direttamente al + e al − dell'altoparlante.${z ? ` Se suona aspro in alto, una rete Zobel da ${z.R} Ω in serie a ${z.C} µF, in parallelo al driver, rende l'impedenza più piatta.` : ' Inserisci Re e Le per calcolare un\'eventuale rete Zobel.'}</p>`;
+    el.innerHTML = `<p class="big">Collegamento diretto, senza crossover.</p><p><b>Quale crossover mettere:</b> nessuno. Il full range copre da solo tutta la gamma: i morsetti rosso e nero vanno direttamente al + e al − dell'altoparlante.${z ? ` Se suona aspro in alto, una rete Zobel da ${z.R} Ω in serie a ${z.C} µF, in parallelo al driver, rende l'impedenza più piatta.` : ' Inserisci Re e Le per calcolare un\'eventuale rete Zobel.'}</p>`;
     return;
   }
   const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
@@ -856,7 +872,7 @@ function crossover() {
 
   const riga = (c, ramo) => `<tr><td>${ramo}</td><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina in aria' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${c.lab}</td></tr>`;
   if (tre) {
-    el.innerHTML = `<p class="big" style="font-size:24px">3 vie, ${esc(xo.ord.nome)}: ${n0(xo.f1)} Hz e ${n0(xo.f)} Hz</p>
+    el.innerHTML = `<p class="big">3 vie, ${esc(xo.ord.nome)}: ${n0(xo.f1)} Hz e ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un crossover passivo a 3 vie: il woofer lavora fino a ${n0(xo.f1)} Hz, il mid da ${n0(xo.f1)} a ${n0(xo.f)} Hz, il tweeter sopra ${n0(xo.f)} Hz. Impedenze: woofer ${n0(P.d.z)} Ω, mid ${n0(num(S.midZ))} Ω, tweeter ${n0(num(S.twZ))} Ω. Costruiscilo con i componenti qui sotto, o comprane uno già fatto con gli stessi tagli e impedenze. Il mid lavora nella sua camera chiusa, così il woofer non lo disturba.</div>
    <h3>Woofer</h3>${schema(lp, 'Woofer', null, xo.zobel)}
    <h3>Midrange (passa banda)</h3>${schema(md, 'Mid', xo.lpadMid, null)}
@@ -874,7 +890,7 @@ function crossover() {
    </ul>`;
     return;
   }
-  el.innerHTML = `<p class="big" style="font-size:24px">${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
+  el.innerHTML = `<p class="big">${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un crossover passivo a 2 vie, ${esc(xo.ord.nome)}, taglio a ${n0(xo.f)} Hz, per woofer da ${n0(P.d.z)} Ω e tweeter da ${n0(num(S.twZ))} Ω. Puoi costruirlo con i componenti qui sotto (consigliato: è calcolato per i tuoi driver) oppure comprarne uno già fatto con lo stesso taglio e le stesse impedenze. Va su una basetta avvitata all'interno del retro, vicino ai morsetti.</div>
    <h3>Woofer</h3>${schema(lp, 'Woofer', null, xo.zobel)}
    <h3>Tweeter</h3>${schema(hp, 'Tweeter', xo.lpad, null)}
@@ -894,7 +910,7 @@ function crossover() {
 // ---------- Acquisti ----------
 const PREZZO_M2 = { 12: 10, 16: 12, 18: 13, 19: 14, 22: 17, 25: 20, 30: 26 };
 function acquisti() {
-  const p = P, refl = p.inp.tipo === 'reflex', it = [];
+  const p = P, refl = !!p.port, it = [];
   const pezzi = p.pannelli.reduce((s, x) => s + x.qta, 0);
   const add = (art, q, dove, prezzo) => it.push({ art, q, dove, prezzo });
   add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
@@ -968,10 +984,11 @@ function acquisti() {
 
 // ---------- Montaggio ----------
 function montaggio() {
-  const p = P, refl = p.inp.tipo === 'reflex', w = p.fori.woofer, xo2 = S.xoModo === '2vie' || S.xoModo === '3vie';
+  const p = P, refl = !!p.port, w = p.fori.woofer, xo2 = S.xoModo === '2vie' || S.xoModo === '3vie';
   const passi = [
+    p.bp ? `Passa banda: il frontale è pieno e l'altoparlante sta sul divisorio interno, rivolto verso il retro. La camera davanti (chiusa, ${n1(p.bp.vr)} L) contiene il magnete, quella dietro (${n1(p.bp.vf)} L) è accordata dalla fessura sotto la mensola.` : null,
     `Fai tagliare i ${p.pannelli.reduce((s, x) => s + x.qta, 0)} pannelli della lista. A casa controlla ogni misura con il metro: tolleranza ±0,5 mm. Segna a matita il nome su ogni pezzo e la faccia esterna.`,
-    `Traccia il centro del foro altoparlante sul frontale (${n0(w.x)} da sinistra, ${n0(w.y)} dal basso) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora i ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
+    `Traccia il centro del foro altoparlante sul ${p.bp ? 'divisorio' : 'frontale'} (${n0(w.x)} da sinistra, ${n0(w.y)} dal basso) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora i ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
     p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, allinea i fori con l\'altoparlante stesso e stringi con i morsetti. Aggiungi 6–8 viti dall\'interno. Lascia asciugare 2 ore.' : null,
     ((p.term ? p.term.at : S.attacchi) === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : (p.term ? p.term.at : S.attacchi) === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`) + (p.d.dout > 300 ? ' Sul frontale monta gli inserti a T dall\'interno, battendoli con il martello.' : ''),
     'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Preforo Ø 3 mm e svasatura per ogni vite: l\'MDF si spacca se avviti senza preforo.',
@@ -980,6 +997,7 @@ function montaggio() {
     refl && p.port.tipo === 'tubo' ? (p.port.piega ? `I tubi sono piegati a L: taglia il tratto dritto a ${n0(p.port.piega.lh)} mm (misurati dalla faccia del frontale), monta la curva a 90° rivolta verso l'alto e aggiungi un tratto verticale di ${n0(p.port.piega.lv - p.port.dia / 2)} mm. Incolla il tubo nel foro del frontale e fissa il tratto verticale al retro con una fascetta.` : `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.`) : null,
     p.camMid ? `Camera del mid: incolla retro, fianchi, cielo e fondo della camera (${p.camMid.W} × ${p.camMid.H} × ${p.camMid.D} mm interni) sul frontale interno, centrata sul foro del mid. Fai passare i cavi del mid in un foro piccolo sigillato col silicone e riempi la camera di ovatta senza pressarla.` : null,
     p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
+    p.bp ? `Monta l'altoparlante sul divisorio dalla faccia verso il retro, con la guarnizione e i cavi già saldati e fatti passare in un foro sigillato. Poi incolla il divisorio sulla mensola a ${n0(p.bp.dr)} mm dietro il frontale, tra i fianchi, e sigillalo tutto intorno: la camera chiusa deve restare stagna.` : null,
     p.brace ? `Incolla il rinforzo a finestra a ${n0(p.brace.z)} mm dietro il frontale, tra i fianchi.` : null,
     'Passa un cordone di sigillante su tutti gli spigoli interni: la cassa deve essere a tenuta d\'aria.',
     xo2 ? 'Monta il crossover sulla basetta (bobine a 90° tra loro), avvitala al retro e collega: morsetto rosso → ingresso + del filtro, nero → ingresso −. Poi uscite verso woofer e tweeter su cavi separati.' : 'Collega il cavo interno ai morsetti: rosso (+) al + dell\'altoparlante, nero (−) al −. Lascia 30 cm di cavo in più per arrivare al driver.',
@@ -1169,6 +1187,7 @@ const V3 = (() => { try {
     m.add(new T.LineSegments(new T.EdgesGeometry(g, 30), matLinea));
     return m;
   }
+  const w0x = p => p.fori.woofer.x - p.int.W / 2;
   function parte(obj, pos, dir, k, nome, cat) { obj.position.set(...pos); obj.userData = { base: new T.Vector3(...pos), dir: new T.Vector3(...dir), k: k || 1, nome, cat: cat || 'mdf' }; grp.add(obj); parti.push(obj); return obj; }
   function altoparlante(d, cut, prof) {
     const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000;
@@ -1200,7 +1219,7 @@ const V3 = (() => { try {
   function costruisci(p) {
     if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
     grp = new T.Group(); parti = []; scene.add(grp);
-    const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = p.inp.tipo === 'reflex';
+    const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = !!p.port;
     const zF = De / 2; // faccia anteriore
     const yInt0 = -He / 2 + t; // fondo interno
     const zB = -De / 2 + t; // faccia interna del retro
@@ -1265,6 +1284,13 @@ const V3 = (() => { try {
     if (yc) { const d2 = lastra(I.W, Dutil, t, null, matMdf2); d2.rotation.x = -Math.PI / 2; parte(d2, [0, m(yInt0 + I.H - yc - t / 2), m(zA + Dutil / 2)], [0, 1, 0], 0.6, 'cm2'); }
     if (xs) { const ys0 = refl && p.port.tipo === 'slot' ? p.slotH + t : 0, h3 = I.H - yc - (yc ? t : 0) - ys0; const d3 = lastra(Dutil, h3, t, null, matMdf2); d3.rotation.y = Math.PI / 2; parte(d3, [m(-I.W / 2 + xs + t / 2), m(yInt0 + ys0 + h3 / 2), m(zA + Dutil / 2)], [-1, 0, 0], 0.6, 'cm3'); }
     (p.fori.pr || []).forEach(q => { const x = q.x - I.W / 2, y = yInt0 + p.yBaffle0 + q.y; ost(x - q.d / 2, x + q.d / 2, y - q.d / 2, y + q.d / 2, zF - tb - q.prof, zF - tb); });
+    if (p.bp) {
+      const panDv = p.pannelli.find(x => x.id === 'dv'), zd = zF - tb - p.bp.dr - t;
+      const dv = lastra(I.W, p.hBaffle, t, (c, r) => Calc.disegnaFori(p, panDv, c, r), matMdf2);
+      parte(dv, [0, m(yB), m(zd + t / 2)], [0, 0.6, 0], 1, 'divisorio');
+      ost(-I.W / 2, I.W / 2, yInt0 + p.yBaffle0, yInt0 + I.H, zd, zd + t);
+      ost(w0x(p) - p.d.cut / 2, w0x(p) + p.d.cut / 2, yInt0 + p.yBaffle0 + p.fori.woofer.y - p.d.cut / 2, yInt0 + p.yBaffle0 + p.fori.woofer.y + p.d.cut / 2, zd, zF - tb);
+    }
     if (p.fori.mid && p.camMid) { const mi = p.fori.mid, c = p.camMid, x = mi.x - I.W / 2, y = yInt0 + p.yBaffle0 + mi.y;
       ost(x - c.Wo / 2, x + c.Wo / 2, y - c.Ho / 2, y + c.Ho / 2, zF - tb - c.Do, zF - tb); }
     // il retro utile: davanti al pannello verticale del condotto piegato
@@ -1312,8 +1338,10 @@ const V3 = (() => { try {
     }
     const w = p.fori.woofer;
     const drv = altoparlante(p.d.dout, p.d.cut, p.d.prof);
-    const pW = [m(w.x - I.W / 2), m(yInt0 + p.yBaffle0 + w.y), m(zF + 4)];
-    parte(drv, pW, [0, 0, 1], 2.6, 'driver', 'spk');
+    const zDv = p.bp ? zF - tb - p.bp.dr - t : 0; // faccia posteriore del divisorio del passa banda
+    if (p.bp) drv.rotation.y = Math.PI;
+    const pW = [m(w.x - I.W / 2), m(yInt0 + p.yBaffle0 + w.y), m(p.bp ? zDv - 4 : zF + 4)];
+    parte(drv, pW, p.bp ? [0, 0.4, -1] : [0, 0, 1], p.bp ? 1.2 : 2.6, 'driver', 'spk');
     (p.fori.pr || []).forEach((q, i) => {
       const g = altoparlante(q.dout, q.d, q.prof);
       g.remove(g.children[g.children.length - 1]); // il radiatore passivo non ha magnete
@@ -1398,7 +1426,8 @@ const V3 = (() => { try {
     });
     if (w.viti) for (let i = 0; i < w.viti; i++) {
       const a = Math.PI / 2 + i * 2 * Math.PI / w.viti + Math.PI / w.viti;
-      vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF + 8], [0, 0, -1], p.d.dout > 300 ? 50 : 25, [0, 0, 1], 2.6, 'vitiDriver');
+      if (p.bp) vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF - tb - p.bp.dr - t - 8], [0, 0, 1], Math.min(t + 6, 25), [0, 0.4, -1], 1.2, 'vitiDriver');
+      else vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF + 8], [0, 0, -1], p.d.dout > 300 ? 50 : 25, [0, 0, 1], 2.6, 'vitiDriver');
     }
     const nd = Math.hypot(We, He, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
     diag = nd;
@@ -1511,7 +1540,7 @@ const INFO = {
   ottimizza: 'Se con le tue misure la cassa è più grande del necessario, un pannello interno sigillato chiude il volume in più, così il suono resta quello ottimale.',
   materialeV: 'Il materiale assorbente sulle pareti interne. Lo spessore lo calcola il programma e il volume delle fibre viene aggiunto alla cassa, così il suono non cambia.',
   suono: 'Il carattere del basso: più profondo, bilanciato o più potente. Cambia il volume della cassa e la frequenza di accordo.',
-  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso. Radiatore passivo: un secondo cono senza magnete al posto del condotto; bassi come il reflex senza soffi e senza un condotto lungo, ottimo per casse piccole e sub in auto.',
+  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso. Radiatore passivo: un secondo cono senza magnete al posto del condotto; bassi come il reflex senza soffi e senza un condotto lungo, ottimo per casse piccole e sub in auto. Passa banda (solo nella sezione Solo sub): l\'altoparlante è chiuso dentro tra due camere e suona solo dalla fessura; più pressione in una banda stretta e taglia da solo le frequenze alte, tipico dei sub per auto.',
   radConf: 'Uno più grande del woofer, oppure due della stessa misura. Insieme devono spostare almeno il doppio dell\'aria del woofer.',
   radVas: 'La Vas del radiatore passivo che compri, dalla sua scheda. Se la lasci vuota viene stimata dal woofer.',
   t: 'Spessore dei pannelli di MDF. Più è spesso, più la cassa è rigida e pesante. 18–19 mm va bene quasi sempre, 22–25 per sub grandi.',
@@ -1548,7 +1577,7 @@ function aggiungiInfo() {
     else if (lab && lab.classList.contains('chk')) { lab.append(b); lab.after(p); }
     else if (lab) { lab.after(p); if (lab.contains(el)) el.before(b); else lab.append(b); }
     else if (leg && fs.querySelector('.seg') === el) { leg.append(b); leg.after(p); }
-    else { const h = el.parentElement.querySelector(':scope > b'); if (h) { h.append(b); el.parentElement.after(p); } else { el.before(b); el.after(p); } }
+    else { const h = el.parentElement.querySelector(':scope > b, :scope > .passo'); if (h) { h.append(b); el.parentElement.after(p); } else { el.before(b); el.after(p); } }
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });
   });
 }

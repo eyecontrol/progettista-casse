@@ -219,6 +219,7 @@
 
   // ---------- Progetto completo ----------
   function progetta(inp) {
+    if (inp.tipo === 'passabanda') return progettaPB(inp);
     const d = inp.driver;
     const t = inp.t, tb = inp.doppio ? 2 * t : t;
     const AL = man => allineamento(d, inp.tipo, inp.suono, Object.assign({}, man, { rad: inp.radiatore }));
@@ -519,6 +520,16 @@
       break;
     }
 
+    // il ripiano della camera morta non deve toccare la fessura piegata che risale lungo il retro
+    if (camera && camera.cielo && reflex && port.tipo === 'slot' && port.piega) {
+      const top = slotH + t + port.piega.lv + slotH + 5, libero = dims.H - top - t;
+      if (camera.cielo > libero) {
+        const tolto = (camera.cielo - Math.max(0, libero)) * dims.W * (dims.D - (camera.retro || 0)) / 1e6;
+        camera.cielo = libero > t + 5 ? Math.round(libero) : 0; camera.v -= tolto;
+        if (!camera.cielo && !camera.retro && !camera.fianco) camera = null;
+        avvisi.push('La camera morta in alto è stata ridotta per lasciare libera la fessura piegata: il volume utile cresce un poco.');
+      }
+    }
     if (reflex) {
       const g = port.geo;
       if (g.piega && g.ok) avvisi.push(port.tipo === 'slot'
@@ -575,6 +586,195 @@
     };
   }
 
+
+  // ---------- Passa banda 4° ordine ----------
+  // Camera posteriore chiusa (Vr) dietro all'altoparlante, camera anteriore (Vf) con condotto: suona solo il condotto.
+  // Stesso circuito acustico equivalente del radiatore, risolto in numeri complessi (unità normalizzate sul driver).
+  function rispPassaBanda(f, fs, vas, qts, vr, vf, fb, qp = 10) {
+    const cx = (re, im) => ({ re, im: im || 0 });
+    const sm = (a, b) => cx(a.re + b.re, a.im + b.im), ml = (a, b) => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+    const dv = (a, b) => { const q = b.re * b.re + b.im * b.im; return cx((a.re * b.re + a.im * b.im) / q, (a.im * b.re - a.re * b.im) / q); };
+    const s = cx(0, f / fs), Cr = vr / vas, Cf = vf / vas, wb = fb / fs, Map = 1 / (wb * wb * Cf);
+    const Zd = sm(sm(cx(1 / qts), s), dv(cx(1), s));
+    const Zr = dv(cx(1), ml(s, cx(Cr))), Zc = dv(cx(1), ml(s, cx(Cf))), Zp = sm(cx(wb * Map / qp), ml(s, cx(Map)));
+    const Zfr = dv(ml(Zc, Zp), sm(Zc, Zp)), Ud = dv(cx(1), sm(sm(Zd, Zr), Zfr)), Up = dv(ml(Ud, Zc), sm(Zc, Zp)), o = ml(s, Up);
+    return 20 * Math.log10(Math.hypot(o.re, o.im));
+  }
+  // F3 bassa e alta misurate dal livello massimo della banda, ondulazione nella banda
+  function curvaBanda(fn) {
+    const pts = [];
+    for (let i = 0; i <= 300; i++) { const f = 10 * Math.pow(30, i / 300); pts.push([f, fn(f)]); }
+    let picco = -99, fPicco = 0;
+    pts.forEach(([f, db]) => { if (db > picco) { picco = db; fPicco = f; } });
+    const iP = pts.findIndex(q => q[1] === picco);
+    let iL = iP; while (iL > 0 && pts[iL - 1][1] > picco - 3) iL--;
+    let iH = iP; while (iH < pts.length - 1 && pts[iH + 1][1] > picco - 3) iH++;
+    let minB = 99; for (let i = iL; i <= iH; i++) minB = Math.min(minB, pts[i][1]);
+    // l'ondulazione conta solo le valli tra due picchi
+    let ond = 0;
+    for (let i = iL + 1; i < iH; i++) if (pts[i][1] < pts[i - 1][1] && pts[i][1] <= pts[i + 1][1]) ond = Math.max(ond, picco - pts[i][1]);
+    const fh = iH < pts.length - 1 ? pts[iH][0] : null, f3 = iL > 0 ? pts[iL][0] : null;
+    const f6 = (pts.find(q => q[1] > picco - 6) || [null])[0], f10 = (pts.find(q => q[1] > picco - 10) || [null])[0];
+    return { pts, f3, fh, f6, f10, picco, fPicco, ond };
+  }
+  // Qbc della camera chiusa e ondulazione ammessa per ogni suono; la banda deve arrivare almeno a fhMin
+  const PB = { morbido: { qbc: 0.707, ond: 0.3, g: -2 }, bilanciato: { qbc: 0.8, ond: 0.6, g: -0.5 }, profondo: { qbc: 0.75, ond: 1, g: -2 }, potente: { qbc: 1.0, ond: 1.5, g: 2 } };
+  function allineamentoPB(d, suono, man) {
+    man = man || {};
+    const k = PB[suono] || PB.bilanciato, fhMin = man.fhMin || 100;
+    let vr = man.vr, vfFix = man.vf;
+    if (!vr) vr = d.qts < k.qbc * 0.95 ? d.vas / ((k.qbc / d.qts) ** 2 - 1) : d.vas * 0.5;
+    // tra le combinazioni con guadagno sufficiente, banda piatta e taglio alto oltre fhMin: la F3 più bassa
+    const tutte = [];
+    const prova = (vf, fb) => {
+      const c = curvaBanda(f => rispPassaBanda(f, d.fs, d.vas, d.qts, vr, vf, fb));
+      if (!c.f3 || c.ond > k.ond + 0.05 || (c.fh || 300) < fhMin) return;
+      tutte.push({ vf, fb, c });
+    };
+    const fbs = []; for (let fb = d.fs * 0.7; fb <= Math.min(d.fs * 5, 160); fb *= 1.04) fbs.push(fb);
+    if (man.fb && vfFix) prova(vfFix, man.fb);
+    else if (vfFix) fbs.forEach(fb => prova(vfFix, fb));
+    else for (let r = 0.25; r <= 4; r *= 1.1) fbs.forEach(fb => prova(vr * r, fb));
+    let best = null;
+    for (let gMin = k.g; !best && gMin > -12; gMin -= 1)
+      tutte.forEach(x => { if (x.c.picco >= gMin && (!best || x.c.f3 < best.c.f3 - 0.3 || (Math.abs(x.c.f3 - best.c.f3) <= 0.3 && x.vf < best.vf))) best = x; });
+    if (!best) { // nessuna combinazione rispetta i limiti: la più larga possibile
+      const vf = vfFix || vr * 0.7, fb = man.fb || d.fs * 1.8;
+      best = { vf, fb, c: curvaBanda(f => rispPassaBanda(f, d.fs, d.vas, d.qts, vr, vf, fb)), fuori: true };
+    }
+    const qbc = d.qts * Math.sqrt(1 + d.vas / vr);
+    return { tipo: 'passabanda', vb: vr + best.vf, vr, vf: best.vf, fb: best.fb, qbc, fuoriLimiti: !!best.fuori, ok: true, curva: best.c };
+  }
+
+  // Costruzione (dal frontale al retro): sopra una mensola sul fondo la camera chiusa con il magnete, poi il divisorio
+  // con l'altoparlante rivolto indietro, poi la camera accordata. Il condotto è la fessura sotto la mensola: entra dal
+  // frontale, passa sotto la camera chiusa e il divisorio e sbuca nella camera dietro; se è più lungo risale lungo il retro.
+  function progettaPB(inp) {
+    const d = inp.driver, t = inp.t, tb = inp.doppio ? 2 * t : t, avvisi = [];
+    const fcSub = (inp.xo && inp.xo.fcSub) || 80, fhMin = Math.max(90, 1.3 * fcSub);
+    const vDrv = d.vd > 0 ? d.vd : vDriverStimato(d);
+    const fbMan = inp.manuale && inp.manuale.fb;
+    let al = allineamentoPB(d, inp.suono, { fhMin, fb: fbMan });
+    const vObiettivo = al.vb, f3Obiettivo = al.curva.f3;
+    const r0 = (PROPORZIONI[inp.prop] || PROPORZIONI.aurea).r, orizz = inp.orient === 'orizzontale';
+    const r = [orizz ? Math.min(r0[0], r0[1]) : Math.max(r0[0], r0[1]), orizz ? Math.max(r0[0], r0[1]) : Math.min(r0[0], r0[1]), r0[2]];
+    const drMin = Math.max(d.prof - t + 20, 50);
+    const fisso = {}; if (inp.wFisso > 0) fisso.W = inp.wFisso - 2 * t; if (inp.hFisso > 0) fisso.H = inp.hFisso - 2 * t; if (inp.dFisso > 0) fisso.D = inp.dFisso - t - tb;
+    const maxI = { W: inp.maxW > 0 ? inp.maxW - 2 * t : 0, H: inp.maxH > 0 ? inp.maxH - 2 * t : 0, D: inp.maxD > 0 ? inp.maxD - t - tb : 0 };
+    const tutteFisse = fisso.W > 0 && fisso.H > 0 && fisso.D > 0;
+    let vm = (inp.porta && inp.porta.vmax) || 17, W, H, D, Df, Dr, h = 30, L = 0, g = null, stretto = false, ridotto = false;
+    const minW = Math.max(d.dout + 10 - 2 * t, d.cut + 40);
+    // fessura larga quanto la cassa: altezza dall'area, lunghezza dall'accordo con la camera anteriore
+    const fessura = () => {
+      let sp = areaCondotto(d, al.fb, vm);
+      h = Math.max(15, Math.ceil(sp * 100 / W)); sp = h * W / 100;
+      L = lunghezzaCondotto(sp, al.fb, al.vf, 0.932);
+      // deve almeno arrivare oltre il divisorio: se è più corta si allarga
+      const lMin = tb + Dr + t + h + 10;
+      for (let k = 0; k < 80 && L < lMin; k++) { h += 2; sp = h * W / 100; L = lunghezzaCondotto(sp, al.fb, al.vf, 0.932); }
+    };
+    const spazio = () => {
+      const dritto = tb + Dr + t + Df - Math.max(h, 25);
+      if (L <= dritto) return { ok: true, lh: L };
+      const lh = tb + Dr + t + Df - h, lv = Math.max(30, L - lh - t), lvMax = H - h - t - Math.max(h + 10, 40);
+      return { ok: Df >= 2 * h + t + 15 && lv <= lvMax, lh, lv, piega: true };
+    };
+    const camere = () => {
+      const hs = H - h - t; // sopra la mensola
+      Dr = Math.max(drMin, (al.vr + vDrv) * 1e6 / (W * hs));
+      // camera dietro: tutta l'altezza, meno la fessura che la attraversa (e risale se piegata)
+      const base = al.vf * 1e6, lIn = Math.max(0, L - tb - Dr - t);
+      Df = Math.max(2 * h + t + 15, 60, (base + W * (h + t) * Math.min(lIn, 1e9)) / (W * H));
+      const gg = spazio();
+      if (gg.piega) Df = Math.max(2 * h + t + 15, 60, (base + W * (h + t) * (gg.lh - tb - Dr - t) + W * (h + t) * gg.lv) / (W * H));
+    };
+    const hsMin = d.dout + 20, alzaH = () => { if (H - h - t < hsMin) H = Math.round(hsMin + h + t); };
+    for (let giro = 0; giro < 5; giro++) {
+      const vStima = al.vr + vDrv + al.vf + 0.3 * (al.vr + al.vf);
+      if (tutteFisse) { W = Math.max(fisso.W, minW); H = Math.max(fisso.H, hsMin + 60); D = fisso.D; }
+      else {
+        // camera chiusa sottile quanto basta per il magnete: la sua faccia ha le proporzioni scelte
+        const ar = (al.vr + vDrv) * 1e6 / drMin, q = r[0] / r[1];
+        W = fisso.W || Math.sqrt(ar / q); if (maxI.W) W = Math.min(W, maxI.W); W = Math.max(W, minW);
+        let hs = fisso.H ? fisso.H - h - t : ar / W; if (maxI.H) hs = Math.min(hs, maxI.H - h - t); hs = Math.max(hs, hsMin);
+        W = Math.round(W); H = Math.round(hs + h + t);
+      }
+      Dr = drMin; Df = 100;
+      for (let k = 0; k < 4; k++) { fessura(); alzaH(); camere(); }
+      if (tutteFisse) {
+        // volumi dalle misure, nella stessa proporzione tra le camere; l'accordo si ricalcola
+        const tot = (W * (H - h - t) * Math.max(drMin, 1) + W * H * Math.max(60, D - t - drMin)) / 1e6 - vDrv;
+        const q = al.vr / (al.vr + al.vf);
+        al = allineamentoPB(d, inp.suono, { fhMin, vr: Math.max(1, tot * q * 0.85), vf: Math.max(0.5, tot * (1 - q) * 0.85), fb: fbMan });
+        for (let k = 0; k < 4; k++) { fessura(); alzaH(); camere(); }
+      }
+      g = spazio();
+      for (let k = 0; k < 20 && !g.ok && vm < 26; k++) { vm += 1.5; ridotto = true; fessura(); alzaH(); camere(); g = spazio(); }
+      if (!tutteFisse && maxI.D && Dr + t + Df > maxI.D + 1) stretto = true;
+      // la camera chiusa più grande del richiesto (magnete profondo): si ricalcola la camera anteriore
+      const vrReale = W * (H - h - t) * Dr / 1e6 - vDrv;
+      if (vrReale > al.vr * 1.05 && giro < 4) al = allineamentoPB(d, inp.suono, { fhMin, vr: vrReale, fb: fbMan });
+      else if (giro >= 1) break;
+    }
+    Dr = Math.round(Dr); Df = Math.round(Df); D = Dr + t + Df; g = spazio();
+    // la fessura deve stare nella cassa e arrivare oltre il divisorio: se no si sposta l'accordo sulla lunghezza possibile
+    const riAccorda = Lnew => {
+      const A = h * W / 1e6, dv = 2 * Math.sqrt(A / Math.PI);
+      const fbN = Math.sqrt(C * C * A / (4 * Math.PI ** 2 * (al.vf / 1000) * (Lnew / 1000 + 0.932 * dv)));
+      al = allineamentoPB(d, inp.suono, { fhMin, vr: al.vr, vf: al.vf, fb: fbN }); L = Lnew;
+    };
+    const lMinF = tb + Dr + t + h + 10;
+    if (L < lMinF) { riAccorda(lMinF); g = spazio(); avvisi.push(`La fessura veniva troppo corta per arrivare alla camera accordata: ho abbassato l'accordo a ${al.fb.toFixed(0)} Hz.`); }
+    if (!g.ok && g.piega) {
+      const lvMax = Math.max(30, H - h - t - Math.max(h + 10, 40));
+      riAccorda(g.lh + t + lvMax - 1); g = spazio();
+      avvisi.push(`La fessura non entrava nella cassa: ho alzato l'accordo a ${al.fb.toFixed(0)} Hz perché ci stia (banda da ${Math.round(al.curva.f3)} Hz). Per tenere il suono scelto servono misure più grandi.`);
+    }
+    const port = { tipo: 'slot', n: 1, sp: h * W / 100, l: L, alto: h, largo: W, vmax: vm, lOriz: g.lh, piega: g.piega ? { lh: g.lh, lv: g.lv, gap: 0 } : null, geo: g };
+    port.v = velocita(d, al.fb, port.sp); port.fPipe = C / (2 * L / 1000);
+    if (g.piega && g.ok) avvisi.push(`La fessura (${Math.round(L)} mm) è più lunga della cassa: è piegata a L. La mensola corre sul fondo per ${Math.round(g.lh)} mm e un pannello verticale alto ${Math.round(g.lv)} mm, a ${h} mm dal retro, la fa risalire.`);
+    if (ridotto && port.v > 17) avvisi.push(`Fessura ristretta per farla stare: l'aria arriva a ${port.v.toFixed(0)} m/s a pieno volume. In auto va bene, al massimo volume può soffiare.`);
+    if (al.fuoriLimiti) avvisi.push('Con questo altoparlante il passa banda non riesce a dare una banda piatta fino al taglio scelto: prova il reflex o un altro suono.');
+    if (d.qts > 0.6) avvisi.push(`Qts ${d.qts}: per il passa banda servono altoparlanti con Qts sotto 0,5 circa.`);
+    if (stretto) avvisi.push(`Nello spazio indicato la cassa non ci sta con i volumi ottimali (${vObiettivo.toFixed(0)} L).`);
+    const dims = { W: Math.round(W), H: Math.round(H), D: Math.round(D) };
+    const ext = { W: dims.W + 2 * t, H: dims.H + 2 * t, D: dims.D + t + tb };
+    if (d.dout > ext.W) avvisi.push('Il bordo esterno dell\'altoparlante è più largo della cassa.');
+    const fuori = [['W', 'larghezza'], ['H', 'altezza'], ['D', 'profondità']].filter(([k]) => inp['max' + k] > 0 && ext[k] > inp['max' + k] + 1);
+    if (fuori.length) avvisi.push(`La cassa non entra nello spazio: servono almeno ${fuori.map(([k, nn]) => `${nn} ${Math.ceil(ext[k])} mm`).join(', ')}.`);
+    if (tutteFisse) {
+      const alz = [['W', 'larghezza'], ['H', 'altezza'], ['D', 'profondità']].filter(([k]) => ext[k] > inp[k.toLowerCase() + 'Fisso'] + 1);
+      if (alz.length) avvisi.push(`Le misure scelte sono troppo piccole per questo passa banda: ho portato ${alz.map(([k, nn]) => `la ${nn} a ${Math.round(ext[k])} mm`).join(', ')}.`);
+    }
+    const yB0 = h + t, hB = dims.H - yB0;
+    // altoparlante al centro del divisorio (coordinate del divisorio: dal suo bordo basso, sopra la mensola)
+    const fori = { woofer: { x: dims.W / 2, y: hB / 2, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout } };
+    const lIn = Math.max(0, g.lh - tb), vPort = (h + t) * dims.W * (lIn + (g.lv || 0)) / 1e6;
+    const riv = rivestimento(dims, inp.materiale, 'passabanda', inp.suono);
+    const P = [];
+    const tag = (nome, qta, a, b, sp, extra) => P.push(Object.assign({ nome, qta, a: Math.round(a), b: Math.round(b), sp }, extra || {}));
+    tag('Cielo e fondo', 2, ext.W, ext.D, t, { id: 'cf' });
+    tag('Fianchi', 2, dims.H, ext.D, t, { id: 'fi' });
+    if (inp.doppio) { tag('Frontale esterno (pieno)', 1, dims.W, hB, t, { id: 'fr' }); tag('Frontale interno (pieno)', 1, dims.W, hB, t, { id: 'fr2' }); }
+    else tag('Frontale (pieno, sopra la fessura)', 1, dims.W, hB, t, { id: 'fr' });
+    tag('Divisorio con l\'altoparlante', 1, dims.W, hB, t, { id: 'dv', fori: true });
+    tag('Retro', 1, dims.W, dims.H, t, { id: 're', terminale: true });
+    tag('Mensola condotto', 1, dims.W, g.lh, t, { id: 'ms' });
+    if (g.piega) tag('Pannello verticale condotto', 1, dims.W, g.lv, t, { id: 'mv' });
+    const misura = k => k === 'vaschetta' ? (inp.terminale || 60) + 24 : k === 'speakon' ? 31 : 26;
+    let yMin = g.piega ? h + t + g.lv + h + 5 : 5; const yMax = dims.H - 5;
+    let at = inp.attacchi || 'vaschetta', sz = misura(at);
+    if (yMin + sz > yMax || sz > dims.W - 10) { const alt = ['banana', 'speakon'].find(k => yMin + misura(k) <= yMax); if (alt) { avvisi.push('Sul retro non c\'è posto per la vaschetta: uso attacchi più piccoli.'); at = alt; sz = misura(alt); } }
+    if (yMin + sz > yMax) { at = 'banana'; sz = misura(at); yMin = 5; avvisi.push('Sul retro la fessura piegata occupa quasi tutto: i morsetti a banana finiscono nel condotto. Usa morsetti passanti ben sigillati.'); }
+    const term = { at, y: Math.round(Math.max(yMin + sz / 2, Math.min(Math.min(dims.H * 0.25, 160), yMax - sz / 2))), sz };
+    const bp = { df: Df, dr: Dr, vf: al.vf, vr: dims.W * hB * Dr / 1e6 - vDrv, fhMin };
+    return {
+      inp, d, al, ebp: ebp(d), term, vNet: al.vr + al.vf, vDrv, vPort, vBrace: 0, gross: al.vr + al.vf + vDrv + vPort, vReale: dims.W * dims.H * dims.D / 1e6,
+      int: dims, ext, t, tb, port, brace: null, hBaffle: hB, yBaffle0: yB0, slotH: h, fori, pannelli: P, avvisi, tutteFisse, forzati: [], stretto, riv, vImb: riv.vSolido,
+      vObiettivo, f3Obiettivo, camera: null, mid: null, camMid: null, bp
+    };
+  }
+
   // Camera chiusa per il midrange: volume per Qtc 0,707 (o stimato dal diametro), misure interne e ingombro
   function cameraMid(m, t) {
     let vb;
@@ -594,7 +794,10 @@
     const righe = r.pareti.map(([n, a, b]) => `${n.charAt(0).toUpperCase() + n.slice(1)}: ${Math.round(a)} × ${Math.round(b)} mm, ${(a * b / 1e6).toFixed(2).replace('.', ',')} m²`);
     const out = { mat: r.mat, nome: m.nome, colore: m.colore, sp: r.sp, m2: r.area, pareti: r.pareti, righe, grammi: 0 };
     const bocca = p.port ? Math.round(Math.max(50, (p.port.tipo === 'slot' ? p.slotH : p.port.dia) * 1.5)) : 0;
-    if (p.inp.tipo === 'chiusa') {
+    if (p.bp) {
+      out.sintesi = `${m.nome} da ${cm} cm sulle pareti delle due camere, senza riempire il volume.`;
+      out.note = [`Tieni libere le bocche interne dei tubi per almeno ${bocca} mm e lo spazio davanti al cono.`, 'Non riempire la camera con i tubi: smorzerebbe l\'accordo.'];
+    } else if (p.inp.tipo === 'chiusa') {
       if (m.gL) {
         out.grammi = Math.round(p.vNet * 0.7 * r.gL / 10) * 10;
         out.sintesi = `${m.nome} da ${cm} cm su tutte le pareti tranne il frontale, più ${out.grammi} g dello stesso materiale sciolto nel volume.`;
@@ -744,16 +947,17 @@
 
   // Chiama cerchio/rettangolo per i fori di un pannello (coordinate del pannello, origine in basso a sinistra)
   function disegnaFori(p, pan, cerchio, rett) {
-    if (pan.fori) {
+    if (pan.fori && p.bp && pan.id !== 'dv') { p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d)); }
+    else if (pan.fori) {
       const w = p.fori.woofer;
       cerchio(w.x, w.y, w.d);
-      if (pan.id === 'fr' && w.viti) for (let i = 0; i < w.viti; i++) {
+      if ((pan.id === 'fr' || pan.id === 'dv') && w.viti) for (let i = 0; i < w.viti; i++) {
         const a = Math.PI / 2 + i * 2 * Math.PI / w.viti + Math.PI / w.viti;
         cerchio(w.x + Math.cos(a) * w.cViti / 2, w.y + Math.sin(a) * w.cViti / 2, w.dViti);
       }
       if (p.fori.tweeter) cerchio(p.fori.tweeter.x, p.fori.tweeter.y, p.fori.tweeter.d);
       if (p.fori.mid) cerchio(p.fori.mid.x, p.fori.mid.y, p.fori.mid.d);
-      if (p.fori.tubi) p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d));
+      if (p.fori.tubi && !p.bp) p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d));
       if (p.fori.pr) p.fori.pr.forEach(q => cerchio(q.x, q.y, q.d));
     }
     if (pan.terminale) {
@@ -765,7 +969,7 @@
     if (pan.finestra) rett(pan.finestra, pan.finestra, pan.a - 2 * pan.finestra, pan.b - 2 * pan.finestra);
   }
 
-  const api = { rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
+  const api = { rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
     velocita, fbOttimale, progetta, cameraMid, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
   if (typeof module !== 'undefined') module.exports = api; else g.Calc = api;
 })(this);
