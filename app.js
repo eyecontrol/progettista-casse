@@ -11,13 +11,14 @@ const DRIVER_BASE = [
   { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
   { nome: 'Focal 46 KX 4', ruolo: 'sub', fs: 29.4, qts: 0.345, qes: 0.37, vas: 206.31, sd: 1320, xmax: 10, dout: 475, cut: 428, prof: 223.5, nViti: 8, dViti: 7, cViti: 454, z: 4, re: '', le: '', spl: '', vd: '' }
 ];
-const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista'];
+const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista', 'diam'];
 
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
   materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
+  sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
   finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
 };
 // Finiture esterne: effetto (disegno), colore di base suggerito
@@ -38,7 +39,17 @@ const FINITURE = {
 const PRESET_COL = ['#1d1b19', '#f2efe8', '#8f1d1d', '#1f3a5f', '#2f4a32', '#6b4423', '#b8915c', '#c0c3c6'];
 let S = JSON.parse(JSON.stringify(DEF));
 const LS = 'progettista-casse-v1';
-try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) { const nuovoStato = !('sezione' in s); S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); if (nuovoStato) migraSezioni(); } } catch (e) {}
+// Stati salvati prima delle sezioni: il sub resta nella sezione sub, il resto diventa una lista di componenti
+function migraSezioni() {
+  if (S.xoModo === 'sub') { S.sezione = 'sub'; return; }
+  S.sezione = 'comp';
+  const low = Object.assign({}, S.drv), r = low.ruolo === 'full' ? 'full' : 'woofer';
+  S.comp = [{ ruolo: r, d: low }];
+  if (S.xoModo === '3vie') S.comp.push({ ruolo: 'mid', d: { nome: S.midNome || 'Midrange', ruolo: 'mid', z: S.midZ, spl: S.midSpl, dout: S.midDout, cut: S.midCut, prof: S.midProf, re: S.midRe, qts: S.midQts, vas: S.midVas, sd: S.midSd } });
+  if (S.xoModo === '2vie' || S.xoModo === '3vie') S.comp.push({ ruolo: 'tweeter', d: { nome: S.twNome || 'Tweeter', ruolo: 'tweeter', z: S.twZ, spl: S.twSpl, dout: S.twDout, cut: S.twCut } });
+  S.compSel = 0;
+}
 
 let libUtente = [];
 try { libUtente = JSON.parse(localStorage.getItem(LS + '-drv')) || []; } catch (e) {}
@@ -156,25 +167,36 @@ function usaTweeter(d) {
 $('libreria').addEventListener('change', e => {
   const tutti = tuttiDriver(), d = tutti[+e.target.value];
   if (!d) return;
-  if (tipoBase(d) === 'tweeter') { usaTweeter(d); return; }
-  if (tipoBase(d) === 'mid') { usaMid(d); return; }
+  let ruoloC = null;
+  if (S.sezione === 'sub') {
+    if (['tweeter', 'mid'].includes(tipoBase(d))) { toast('In "Solo sub" scegli un subwoofer o un woofer. Per tweeter e mid usa "Altoparlanti e vie".'); aggiornaLibreria(); return; }
+  } else {
+    ruoloC = tipoBase(d) === 'sub' ? 'woofer' : tipoBase(d);
+    const altro = S.comp.findIndex((c, i) => i !== S.compSel && (c.ruolo === ruoloC || (BASSI.includes(ruoloC) && BASSI.includes(c.ruolo))));
+    if (altro >= 0) { toast(`Nella lista c'è già un ${RUOLI[S.comp[altro].ruolo].toLowerCase()}: modifica quella scheda o toglila`); aggiornaLibreria(); return; }
+    S.comp[S.compSel].ruolo = ruoloC;
+  }
   const nuovo = Object.assign({}, DEF.drv);
   CAMPI_D.forEach(k => { nuovo[k] = d[k] != null && d[k] !== 0 ? d[k] : ''; });
-  nuovo.nome = d.nome; nuovo.ruolo = d.ruolo || 'woofer';
+  nuovo.nome = d.nome; nuovo.ruolo = ruoloC || d.ruolo || 'woofer';
   const manca = ['fs', 'qts', 'qes', 'vas', 'sd'].filter(k => !num(nuovo[k]));
   nuovo.xmaxStimato = false;
   if (!num(nuovo.xmax) && num(nuovo.sd)) { nuovo.xmax = Math.round(Math.min(12, Math.max(0.8, Math.sqrt(num(nuovo.sd)) * 0.15)) * 10) / 10; nuovo.xmaxStimato = true; }
-  S.drv = nuovo; S.vbMan = ''; S.fbMan = ''; S.wFisso = S.hFisso = S.dFisso = '';
-  S.drv.stimato = false; controllaMontaggio();
-  S.xoModo = nuovo.ruolo === 'sub' ? 'sub' : nuovo.ruolo === 'full' ? 'full' : '2vie';
+  S.drv = nuovo; S.vbMan = ''; S.fbMan = '';
+  if (ruoloC !== 'tweeter') { S.wFisso = S.hFisso = S.dFisso = ''; }
+  S.drv.stimato = false; if (ruoloC !== 'tweeter') controllaMontaggio();
+  if (S.sezione === 'comp') S.comp[S.compSel].d = S.drv;
   riempiForm(); ricalcola();
   toast(manca.length ? `${d.nome}: mancano ${manca.join(', ')} nella scheda, inseriscili a mano` : d.nome + ' caricato' + (nuovo.xmaxStimato ? ' (Xmax stimato)' : ''));
 });
 $('nuovoDrv').addEventListener('click', () => {
-  S.drv = { nome: '', ruolo: 'woofer' }; CAMPI_D.forEach(k => { if (!(k in S.drv)) S.drv[k] = ''; });
-  S.vbMan = S.fbMan = S.wFisso = S.hFisso = S.dFisso = ''; S.xoModo = '2vie';
+  const r = S.sezione === 'comp' ? S.comp[S.compSel].ruolo : 'sub';
+  S.drv = vuoto(r);
+  if (S.sezione === 'comp') S.comp[S.compSel].d = S.drv;
+  S.vbMan = S.fbMan = ''; if (r !== 'tweeter') S.wFisso = S.hFisso = S.dFisso = '';
   riempiForm(); $('d_nome').focus();
-  $('avvisi').innerHTML = '<div class="warn" style="background:#26231f;color:#f1ede6">Scrivi i parametri del nuovo altoparlante: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>';
+  $('avvisi').innerHTML = `<div class="warn" style="background:#26231f;color:#f1ede6">${r === 'tweeter' ? 'Scrivi nome, impedenza Z, SPL e, in "Misure di montaggio ed elettriche", Ø esterno e Ø foro del tweeter.' : 'Scrivi nome e parametri del nuovo altoparlante: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.'}</div>`;
+  if (r === 'tweeter') document.querySelector('#formDrv details.more').open = true;
 });
 $('salvaDrv').addEventListener('click', () => {
   if (!S.drv.nome) { toast('Dai un nome al driver'); return; }
@@ -199,13 +221,21 @@ function suInput(e) {
   }
   else if (el.dataset.k) S[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
   else return;
-  if (el.dataset.d === 'ruolo') { S.xoModo = el.value === 'sub' ? 'sub' : el.value === 'full' ? 'full' : '2vie'; $('xoModo').value = S.xoModo; }
+  if (el.dataset.d === 'ruolo') {
+    if (S.sezione === 'sub') { if (!['sub', 'woofer'].includes(el.value)) { S.drv.ruolo = 'sub'; el.value = 'sub'; toast('In "Solo sub" il ruolo è subwoofer o woofer'); } }
+    else {
+      const r = el.value === 'sub' ? 'woofer' : el.value;
+      const altro = S.comp.findIndex((c, i) => i !== S.compSel && (c.ruolo === r || (BASSI.includes(r) && BASSI.includes(c.ruolo))));
+      if (altro >= 0) { el.value = S.comp[S.compSel].ruolo; S.drv.ruolo = el.value; toast(`Nella lista c'è già un ${RUOLI[S.comp[altro].ruolo].toLowerCase()}`); }
+      else { S.comp[S.compSel].ruolo = r; S.drv.ruolo = r; }
+    }
+  }
   ricalcola();
 }
 $('form').addEventListener('input', suInput);
 $('formDrv').addEventListener('input', suInput);
 $('formDrv').addEventListener('submit', e => e.preventDefault());
-document.querySelectorAll('section [data-k], #spazio [data-k], #finituraBox [data-k]').forEach(el => el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+document.querySelectorAll('section [data-k], #spazio [data-k], #finituraBox [data-k], #sezioneBox [data-k]').forEach(el => el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
   S[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
   if (/^(fin|fr)[A-Z]/.test(el.dataset.k)) {
     if (el.dataset.k === 'finEff') { S.finCol = FINITURE[S.finEff].col; $('finCol').value = S.finCol; }
@@ -309,9 +339,139 @@ function controllaMontaggio() {
   return true;
 }
 
+// ---------- Sezioni: solo sub, oppure altoparlanti e vie ----------
+const RUOLI = { tweeter: 'Tweeter', mid: 'Midrange', woofer: 'Woofer', full: 'Full range', coax: 'Coassiale' };
+const BASSI = ['woofer', 'full', 'coax'];
+let DER = { main: null };
+function vuoto(ruolo) { const d = { nome: '', ruolo }; CAMPI_D.forEach(k => { if (!(k in d)) d[k] = ''; }); d.ruolo = ruolo; return d; }
+// Dalla lista dei componenti: quale altoparlante fa la cassa, quante vie, i dati di tweeter e mid
+function deriva() {
+  if (S.sezione !== 'comp') { S.xoModo = 'sub'; return { main: S.drv, ruolo: 'sub' }; }
+  if (!S.comp.length) S.comp = [{ ruolo: 'woofer', d: S.drv }];
+  S.compSel = Math.min(S.compSel || 0, S.comp.length - 1);
+  S.comp[S.compSel].d = S.drv;
+  const f = r => S.comp.find(c => c.ruolo === r);
+  const tw = f('tweeter'), mid = f('mid'), low = S.comp.find(c => BASSI.includes(c.ruolo));
+  if (tw) { const d = tw.d, de = num(d.diam) || 26; S.twNome = d.nome; S.twZ = num(d.z) || 6; S.twSpl = num(d.spl) || 90; S.twDout = Math.round(num(d.dout) || Math.max(de * 3.4, 90)); S.twCut = Math.round(num(d.cut) || Math.max(de * 2.6, 60)); }
+  if (mid) {
+    const d = mid.d, st = num(d.sd) ? stimaMontaggio(num(d.sd)) : null;
+    S.midNome = d.nome; S.midZ = num(d.z) || 8; S.midSpl = num(d.spl) || 88;
+    S.midDout = Math.round(num(d.dout) || (st ? st.dout : 130)); S.midCut = Math.round(num(d.cut) || (st ? st.cut : 100)); S.midProf = Math.round(num(d.prof) || (st ? st.prof : 65));
+    S.midRe = num(d.re) || ''; S.midQts = num(d.qts) || ''; S.midVas = num(d.vas) || ''; S.midSd = num(d.sd) || '';
+  }
+  const o = { tw, mid, low, avviso: '' };
+  if (low && mid && tw) { S.xoModo = '3vie'; o.main = low.d; o.ruolo = low.ruolo; }
+  else if (tw && (low || mid)) { S.xoModo = '2vie'; o.main = (low || mid).d; o.ruolo = (low || mid).ruolo; }
+  else if (low && mid) { S.xoModo = 'solo'; o.main = low.d; o.ruolo = low.ruolo; o.avviso = 'Per un 3 vie aggiungi anche il tweeter: per ora la cassa è calcolata solo per il woofer.'; }
+  else if (low || mid) { S.xoModo = 'solo'; o.main = (low || mid).d; o.ruolo = (low || mid).ruolo; }
+  else { S.xoModo = 'solo'; o.ruolo = 'tweeter'; o.soloTw = true; o.main = tw.d; }
+  // un midrange che fa da cassa principale lavora in cassa chiusa
+  if (!low && mid) o.tipo = 'chiusa';
+  return o;
+}
+function selezionaComp(i) {
+  if (S.sezione !== 'comp') return;
+  S.comp[S.compSel].d = S.drv; S.compSel = i; S.drv = S.comp[i].d;
+  const r = S.comp[i].ruolo; $('fTipo').value = r === 'woofer' ? 'woofer' : r; $('fMarca').value = ''; $('fTesto').value = '';
+  riempiForm(); ricalcola();
+}
+function aggiornaSezioni() {
+  const comp = S.sezione === 'comp';
+  document.querySelectorAll('#sezione button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sezione));
+  $('subBox').hidden = comp; $('compBox').hidden = !comp;
+  $('subFiltroL').hidden = S.subUso !== 'casa';
+  $('sezNota').textContent = comp
+    ? 'Parti da un altoparlante qualsiasi e aggiungine altri con "+": tweeter, midrange, woofer, full range o coassiale, fino a un 3 vie. Tocca una scheda per scegliere il modello dall\'archivio o scriverne i dati a mano.'
+    : 'Un subwoofer da solo, per l\'auto o per la casa. Se non lo trovi nell\'archivio premi "Nuovo" e scrivi nome e dati a mano.';
+  $('xoModoL').hidden = true;
+  document.querySelectorAll('.midCampo, .twCampo').forEach(el => { el.hidden = comp; });
+  if (comp) $('xo3').querySelector('label:not(.midCampo)').hidden = !(S.xoModo === '3vie' || (S.xoModo === 'solo' && DER.ruolo === 'mid'));
+  $('lnome').textContent = comp ? `Nome del ${RUOLI[S.comp[S.compSel].ruolo].toLowerCase()} (scrivilo se non è nell'archivio)` : 'Nome del subwoofer';
+  const ce = S.comp.map(c => c.ruolo), haBasso = ce.some(r => BASSI.includes(r));
+  $('compAdd').innerHTML = '<option value="">+ Aggiungi…</option>' + Object.entries(RUOLI)
+    .filter(([r]) => !ce.includes(r) && !(BASSI.includes(r) && haBasso))
+    .map(([r, n]) => `<option value="${r}">+ ${n}</option>`).join('');
+  $('compAdd').parentElement.hidden = $('compAdd').options.length < 2;
+  const vie = { sub: 'Subwoofer', full: 'Full range', solo: 'Un altoparlante da solo', '2vie': '2 vie', '3vie': '3 vie' };
+  $('xoRiassunto').textContent = 'Configurazione: ' + (vie[S.xoModo] || S.xoModo) + (comp ? ' (decisa dagli altoparlanti che hai aggiunto)' : '');
+}
+function riassuntoComp(c) {
+  const xo = P && P.xo, d = c.d, r = c.ruolo, out = [];
+  if (!d.nome) out.push('senza nome: scegli dall\'archivio o scrivi i dati');
+  const ord = xo && xo.ord ? xo.ord.nome : '';
+  if (DER.soloTw) { if (r === 'tweeter') out.push('nessuna cassa', `passa alto da ${n0(num(S.xoFc) || 2500)} Hz`); return out.join(' · '); }
+  if (!P) return out.join(' · ');
+  if (d === DER.main) {
+    out.push(`cassa ${P.inp.tipo === 'reflex' ? 'reflex' : 'chiusa'} ${n1(P.vNet)} L${P.inp.tipo === 'reflex' ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
+    if (xo.modo === '3vie') out.push(`fino a ${n0(xo.f1)} Hz`); else if (xo.modo === '2vie') out.push(`fino a ${n0(xo.f)} Hz`);
+    else if (xo.modo === 'solo' && xo.lp) out.push(`passa basso ${n0(xo.f)} Hz`); else if (xo.modo === 'solo' && xo.mid) out.push(`passa banda ${n0(xo.f1)}–${n0(xo.f)} Hz`); else out.push('collegato diretto');
+  } else if (r === 'mid') {
+    if (P.camMid) out.push(`camera chiusa ${n2(P.camMid.vReal)} L`);
+    if (xo.modo === '3vie') out.push(`da ${n0(xo.f1)} a ${n0(xo.f)} Hz`); else out.push('si attiva con il tweeter');
+  } else if (r === 'tweeter') { out.push('senza cassa'); if (xo.modo === '2vie' || xo.modo === '3vie') out.push(`da ${n0(xo.f)} Hz`); }
+  if (ord && (xo.modo === '2vie' || xo.modo === '3vie' || (xo.modo === 'solo' && (xo.lp || xo.mid || xo.hp)))) out.push(ord);
+  return out.join(' · ');
+}
+function renderComp() {
+  if (S.sezione !== 'comp') { $('compLista').innerHTML = ''; return; }
+  $('compLista').innerHTML = S.comp.map((c, i) => `<div class="compCard" role="button" tabindex="0" data-i="${i}" aria-selected="${i === S.compSel}">
+    <div><div class="ruolo">${RUOLI[c.ruolo]}${i === S.compSel ? ' · in modifica' : ''}</div><div class="nm">${esc(c.d.nome || 'Senza nome')}</div><div class="det">${esc(riassuntoComp(c))}</div></div>
+    ${S.comp.length > 1 ? `<button type="button" class="x" data-tolgo="${i}" aria-label="Togli">✕</button>` : ''}</div>`).join('') + (DER.avviso ? `<p style="color:#ffb38a;font-size:14px;margin:0">${esc(DER.avviso)}</p>` : '');
+}
+$('compLista').addEventListener('click', e => {
+  const x = e.target.closest('[data-tolgo]');
+  if (x) { e.stopPropagation(); const i = +x.dataset.tolgo; S.comp[S.compSel].d = S.drv; S.comp.splice(i, 1); S.compSel = Math.max(0, Math.min(S.compSel > i ? S.compSel - 1 : S.compSel, S.comp.length - 1)); S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); return; }
+  const c = e.target.closest('.compCard'); if (c) selezionaComp(+c.dataset.i);
+});
+$('compAdd').addEventListener('change', e => {
+  const r = e.target.value; if (!r) return;
+  S.comp[S.compSel].d = S.drv; S.comp.push({ ruolo: r, d: vuoto(r) });
+  if (r === 'tweeter' && num(S.xoFc) < 1500) S.xoFc = 3000;
+  selezionaComp(S.comp.length - 1);
+  toast(`${RUOLI[r]} aggiunto: sceglilo dall'archivio o scrivi nome e dati`);
+});
+$('sezione').addEventListener('click', e => {
+  const v = e.target.dataset.v; if (!v || v === S.sezione) return;
+  if (v === 'comp') {
+    S.subDrv = S.drv;
+    if (!S.comp.length) S.comp = [{ ruolo: S.drv.ruolo === 'full' ? 'full' : 'woofer', d: Object.assign({}, S.drv, { ruolo: S.drv.ruolo === 'full' ? 'full' : 'woofer' }) }];
+    S.compSel = Math.min(S.compSel || 0, S.comp.length - 1); S.drv = S.comp[S.compSel].d;
+  } else {
+    S.comp[S.compSel].d = S.drv; S.drv = S.subDrv || Object.assign({}, DEF.drv);
+  }
+  S.sezione = v; S.vbMan = S.fbMan = '';
+  riempiForm(); ricalcola();
+});
+// un tweeter da solo non ha cassa: si mostra solo il suo filtro e il foro
+function modoSoloTweeter(on) {
+  ['risposta', 'misure', 'taglio', 'imbottitura', 'acquisti', 'montaggio', 'spazio', 'form', 'finituraBox', 'kfig'].forEach(id => { const el = $(id); if (el) el.hidden = on; });
+  const nav = document.querySelector('nav.scroll'); if (nav) nav.hidden = on;
+  let m = $('v3dTw');
+  if (on && !m) { m = document.createElement('div'); m.id = 'v3dTw'; $('v3d').append(m); }
+  if (m) { m.hidden = !on; m.textContent = 'Il tweeter da solo non ha bisogno di una cassa: aggiungi un woofer o un midrange con "+" per vedere il 3D.'; }
+}
+function soloTweeter() {
+  modoSoloTweeter(true);
+  const d = driver(DER.main);
+  P = null;
+  const xo = Calc.crossover({ d: Object.assign({}, d, { z: num(S.twZ) || d.z || 6 }), inp: {} }, { modo: 'solo', ruolo: 'tweeter', ordine: S.xoOrd, fc: num(S.xoFc) || 3000, twZ: num(S.twZ) || 6 });
+  const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
+  const hp = xo.hp.map(c => Object.assign({}, c, { lab: lab(c) }));
+  $('xoDati').innerHTML = `<p class="big" style="font-size:24px">${esc(S.twNome || 'Tweeter')}: passa alto ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
+   <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il tweeter non può ricevere i bassi: in serie va sempre almeno questo filtro passa alto, calcolato per ${n1(xo.Z)} Ω. Così puoi affiancarlo a un woofer o a casse che hai già. Foro sul pannello: Ø ${n0(num(S.twCut))} mm (bordo esterno Ø ${n0(num(S.twDout))} mm).</div>
+   <h3>Tweeter</h3>${schema(hp, 'Tweeter', null, null)}
+   <div class="scroll"><table class="stack"><thead><tr><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
+   ${hp.map(c => `<tr><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina in aria' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${c.lab}</td></tr>`).join('')}
+   </tbody></table></div>
+   <p>${xo.ord.inv ? 'Con questo filtro, se lo affianchi a un woofer con filtro dello stesso tipo, collega il tweeter a polarità invertita.' : 'Collega il tweeter con polarità normale.'}</p>`;
+  $('avvisi').innerHTML = '';
+  renderComp();
+}
+
 // ---------- Calcolo ----------
-function driver() {
-  const d = {}; CAMPI_D.forEach(k => { d[k] = k === 'nome' || k === 'ruolo' ? S.drv[k] : num(S.drv[k]); });
+function driver(src) {
+  src = src || S.drv;
+  const d = {}; CAMPI_D.forEach(k => { d[k] = k === 'nome' || k === 'ruolo' ? src[k] : num(src[k]); });
   if (!d.dout) d.dout = Math.sqrt(d.sd / Math.PI) * 2 * 10 * 1.25;
   if (!d.cut) d.cut = d.dout * 0.9;
   if (!d.prof) d.prof = d.dout * 0.45;
@@ -321,12 +481,12 @@ function driver() {
 }
 function input() {
   return {
-    driver: driver(), tipo: S.tipo, suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
+    driver: driver(DER.main), tipo: DER.tipo || S.tipo, suono: S.suono, prop: S.prop, orient: S.orient || 'verticale', posDrv: S.posDrv || 'centro', t: num(S.t), doppio: !!S.doppio, rinforzo: !!S.rinforzo,
     porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
     manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
     ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
     materiale: S.materiale, ottimizza: S.ottimizza !== false, attacchi: S.attacchi,
-    xo: { modo: S.xoModo, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75, fc1: num(S.xoFc1) || 400,
+    xo: { modo: S.xoModo, ruolo: DER.ruolo, uso: S.subUso, filtro: S.subFiltro, fcSub: num(S.subFc) || 80, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75, fc1: num(S.xoFc1) || 400,
       mid: S.xoModo === '3vie' ? { nome: S.midNome, z: num(S.midZ) || 8, spl: num(S.midSpl), dout: num(S.midDout) || 130, cut: num(S.midCut) || 100, prof: num(S.midProf) || 65, re: num(S.midRe), qts: num(S.midQts), vas: num(S.midVas), sd: num(S.midSd) } : null }
   };
 }
@@ -339,10 +499,15 @@ function ricalcola() {
   document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tipo));
   const refl = S.tipo === 'reflex';
   $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = !refl;
-  const vie = S.xoModo === '2vie' || S.xoModo === '3vie';
-  $('xo2').hidden = !vie; $('xo3').hidden = S.xoModo !== '3vie'; $('lxoFc').textContent = S.xoModo === '3vie' ? 'Taglio mid → tweeter Hz' : 'Frequenza di taglio Hz';
+  DER = deriva();
+  aggiornaSezioni();
+  const vie = S.xoModo === '2vie' || S.xoModo === '3vie', solo = S.xoModo === 'solo' && DER.ruolo !== 'full' && DER.ruolo !== 'coax';
+  $('xo2').hidden = !vie && !solo; $('xo3').hidden = S.xoModo !== '3vie' && !(solo && DER.ruolo === 'mid');
+  $('lxoFc').textContent = S.xoModo === '3vie' ? 'Taglio mid → tweeter Hz' : solo ? (DER.ruolo === 'woofer' ? 'Taglio passa basso Hz' : DER.ruolo === 'mid' ? 'Taglio alto del mid Hz' : 'Taglio passa alto Hz') : 'Frequenza di taglio Hz';
+  if (DER.soloTw) { soloTweeter(); return; }
+  modoSoloTweeter(false);
   const inp = input();
-  if (!valido(inp.driver)) { $('avvisi').innerHTML = '<div class="warn" style="color:#1a1a1a">Mancano dei parametri: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>'; return; }
+  if (!valido(inp.driver)) { $('avvisi').innerHTML = `<div class="warn" style="color:#1a1a1a">Mancano dei parametri${DER.main && DER.main !== S.drv && DER.main.nome ? ' di ' + esc(DER.main.nome) : ''}: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>`; renderComp(); return; }
   P = Calc.progetta(inp);
   P.imb = Calc.imbottitura(P);
   P.xo = Calc.crossover(P, inp.xo);
@@ -350,6 +515,7 @@ function ricalcola() {
   P.nest = Calc.nesting(P.pannelli, SW, SH, num(S.kerf) || 4);
   P.peso = P.pannelli.reduce((s, p) => s + p.qta * p.a * p.b * p.sp, 0) / 1e9 * 750;
   disegnaTutto();
+  renderComp();
   clearTimeout(timer); timer = setTimeout(() => { try { V3.costruisci(P); } catch (e) { console.error(e); } }, 30);
 }
 
@@ -624,13 +790,46 @@ function schema(lista, carico, lpad, zobel) {
 }
 function crossover() {
   const xo = P.xo, el = $('xoDati');
+  const labC = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
+  const tabella = righe => `<div class="scroll"><table class="stack"><thead><tr><th>Ramo</th><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>${righe}</tbody></table></div>`;
+  const rigaC = (c, ramo) => `<tr><td>${ramo}</td><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${labC(c)}</td></tr>`;
   if (xo.modo === 'sub') {
-    el.innerHTML = `<p class="big" style="font-size:24px">Nessun crossover passivo: filtra con l'amplificatore.</p>
-     <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>
-     ${xo.sub ? `<tr><th>Filtro subsonico</th><td class="n">${xo.sub} Hz, 24 dB/ottava</td></tr>` : ''}
-     <tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
-     <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Dentro la cassa non va nessun filtro: il crossover è nell'amplificatore. Scegli un amplificatore per subwoofer (o un modulo a piastra da montare sul retro) che abbia passa basso regolabile fino a ${xo.lp} Hz e filtro subsonico, e che regga ${n0(P.d.z)} Ω. Va bene anche un DSP o un crossover elettronico attivo tra preamplificatore e finale. Se hai solo un amplificatore normale, una bobina in serie da ${n1((P.d.re ? P.d.re * 1.25 : P.d.z) / (2 * Math.PI * 120) * 1000)} mH (filo 1,5 mm, passa basso 6 dB/ottava a 120 Hz) taglia almeno le voci, ma il risultato è peggiore.</div>
-     <p>${xo.sub ? `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria del condotto e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase dell'amplificatore ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
+    const subs = xo.sub ? `<tr><th>Filtro subsonico</th><td class="n">${xo.sub} Hz, 24 dB/ottava</td></tr>` : '';
+    const prot = `<p>${xo.sub ? `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria del condotto e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
+    if (xo.uso === 'auto') {
+      el.innerHTML = `<p class="big" style="font-size:24px">Sub per auto: filtra con l'amplificatore.</p>
+       <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>${subs}<tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
+       <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Nessun filtro dentro la cassa: usa un amplificatore monofonico per auto (classe D) con passa basso regolato a ${xo.lp} Hz${xo.sub ? ` e subsonico a ${xo.sub} Hz` : ''}, stabile a ${n0(P.d.z)} Ω. Con una bobina doppia collega le due bobine in serie o in parallelo per arrivare all'impedenza che l'amplificatore regge meglio. Alimentazione dalla batteria con fusibile vicino al polo positivo.</div>
+       <p>In auto l'abitacolo piccolo rinforza da solo i bassi più profondi: se senti rimbombo abbassa il guadagno o alza un po' il passa basso.</p>${prot}`;
+      return;
+    }
+    if (xo.filtro === 'passivo' && xo.lpPass) {
+      const lp = xo.lpPass.map(c => Object.assign({}, c, { lab: labC(c) }));
+      el.innerHTML = `<p class="big" style="font-size:24px">Sub per casa: passa basso passivo a ${n0(xo.lp)} Hz</p>
+       <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un filtro passivo ${esc(xo.ord.nome)} a ${n0(xo.lp)} Hz dentro la cassa, tra i morsetti e il sub, calcolato per ${n1(xo.Z)} Ω. Così il sub funziona con un amplificatore normale: le voci restano alle casse principali. Alle frequenze del sub la bobina è grande: prendila con nucleo in ferrite o lamierini e filo grosso (almeno 1,5 mm), perché la sua resistenza deve stare sotto 0,5 Ω. Il condensatore può essere elettrolitico bipolare.</div>
+       <h3>Subwoofer</h3>${schema(lp, 'Sub', null, xo.zobel)}
+       ${tabella(lp.map(c => rigaC(c, 'Sub')).join('') + (xo.zobel ? `<tr><td>Sub</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''))}
+       <p>Un amplificatore attivo resta la soluzione migliore: puoi regolare taglio, volume e fase. Il filtro passivo è comodo se hai solo un amplificatore stereo libero.</p>${prot}`;
+      return;
+    }
+    el.innerHTML = `<p class="big" style="font-size:24px">Sub per casa: filtra con l'amplificatore.</p>
+     <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>${subs}<tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
+     <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Dentro la cassa non va nessun filtro: usa un modulo amplificatore a piastra da montare sul retro, o un amplificatore per subwoofer, con passa basso regolabile fino a ${xo.lp} Hz e filtro subsonico, stabile a ${n0(P.d.z)} Ω. Collegalo all'uscita SUB/LFE del sintoamplificatore. Se hai solo un amplificatore normale, scegli "Filtro passivo nella cassa".</div>${prot}`;
+    return;
+  }
+  if (xo.modo === 'solo') {
+    const d = P.d, nome = esc(d.nome || RUOLI[xo.ruolo]);
+    if (!xo.lp && !xo.mid && !xo.hp) {
+      el.innerHTML = `<p class="big" style="font-size:24px">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> ${xo.ruolo === 'coax' ? 'nessuno in più: il coassiale ha già il suo filtro per il tweeter, quindi i morsetti vanno direttamente al + e al − dell\'altoparlante.' : 'nessuno. Il full range copre da solo tutta la gamma: i morsetti vanno direttamente al + e al − dell\'altoparlante.'}</p>`;
+      return;
+    }
+    const lista = (xo.lp || xo.mid || xo.hp).map(c => Object.assign({}, c, { lab: labC(c) }));
+    const titolo = xo.lp ? `passa basso ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz` : `passa banda ${esc(xo.ord.nome)} da ${n0(xo.f1)} a ${n0(xo.f)} Hz`;
+    const ramo = RUOLI[xo.ruolo];
+    el.innerHTML = `<p class="big" style="font-size:24px">${nome}: ${titolo}</p>
+     <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il filtro di questo ${ramo.toLowerCase()} da solo, calcolato per ${n1(xo.Z)} Ω, per affiancarlo agli altri altoparlanti del tuo impianto. Quando aggiungi gli altri con "+", il crossover diventa a 2 o 3 vie e si ricalcola tutto insieme.</div>
+     <h3>${ramo}</h3>${schema(lista, ramo, null, null)}
+     ${tabella(lista.map(c => rigaC(c, ramo)).join(''))}`;
     return;
   }
   if (xo.modo === 'full') {
@@ -730,7 +929,14 @@ function acquisti() {
     if (xo.lpad) add(`Resistenze 10 W: ${xo.lpad.R1} Ω e ${xo.lpad.R2} Ω`, '1 + 1', 'Elettronica / online', 3);
     add('Basetta in MDF o vetronite, fascette, stagno', '1', 'Elettronica', 6);
   }
-  if (S.xoModo === 'sub') add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
+  if (S.xoModo === 'solo' && (p.xo.lp || p.xo.mid)) {
+    (p.xo.lp || p.xo.mid).forEach(c => add(c.tipo === 'L' ? `Bobina in aria ${n2(c.com)} mH, filo 1 mm` : `Condensatore poliestere ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 9 : 3));
+  }
+  if (S.xoModo === 'sub' && p.xo.lpPass) {
+    p.xo.lpPass.forEach(c => add(c.tipo === 'L' ? `Bobina con nucleo ${n2(c.com)} mH, filo 1,5 mm o più (resistenza sotto 0,5 Ω)` : `Condensatore elettrolitico bipolare ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 25 : 8));
+    add('Basetta in MDF, fascette, stagno', '1', 'Elettronica', 6);
+  }
+  if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
   $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' + (S.xoModo === 'sub' ? ', escluso l\'amplificatore' : '') : 'esclusi altoparlanti' + (S.xoModo === 'sub' ? ' e amplificatore' : '')}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
@@ -1114,10 +1320,11 @@ const V3 = (() => { try {
       }
     }
     // crossover passivo su basetta, dentro sul retro (o sul divisorio della camera morta)
-    if (p.xo && (p.xo.modo === '2vie' || p.xo.modo === '3vie')) {
+    const compXo = p.xo ? [...(Array.isArray(p.xo.lp) ? p.xo.lp : []), ...(p.xo.mid || []), ...(p.xo.hp || []), ...(p.xo.lpPass || [])] : [];
+    if (compXo.length) {
       const spB = p.imb ? p.imb.sp : 0, bw = Math.max(40, Math.min(180, I.W - 2 * spB - 30)), bh = Math.max(40, Math.min(110, I.H * 0.35)), g = new T.Group();
       g.add(new T.Mesh(new T.BoxGeometry(m(bw), m(bh), 0.005), matBase));
-      const comp = [...p.xo.lp, ...(p.xo.mid || []), ...p.xo.hp];
+      const comp = compXo;
       comp.forEach((c, i) => {
         const x = -bw / 2 + (i + 0.5) * bw / comp.length;
         if (c.tipo === 'L') { const rr = m(Math.min(22, bw / comp.length / 2.4)), tor = new T.Mesh(new T.TorusGeometry(rr, 0.006, 10, 28), matRame); tor.position.set(m(x), 0, 0.009); if (i % 2) { tor.rotation.y = Math.PI / 2; tor.position.z = rr + 0.009; } g.add(tor); }
@@ -1256,6 +1463,11 @@ try {
 
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
+  sezione: 'Solo sub: un subwoofer da solo, per l\'auto o per la casa, con il suo filtro. Altoparlanti e vie: tweeter, midrange, woofer, full range o coassiale, da soli o insieme fino a un 3 vie, con crossover e casse calcolati per ognuno.',
+  subUso: 'Auto: il filtro è nell\'amplificatore per auto. Casa: puoi usare un amplificatore attivo o un filtro passivo dentro la cassa.',
+  subFiltro: 'Amplificatore attivo: un modulo a piastra o un amplificatore per sub fa da filtro, è la soluzione migliore. Filtro passivo: bobina e condensatore dentro la cassa, per usare un amplificatore normale.',
+  subFc: 'Sopra questa frequenza il sub smette di suonare e lasciano fare alle casse principali. Di solito tra 60 e 120 Hz.',
+  compAdd: 'Aggiunge un altoparlante alla lista. Con tweeter e woofer (o mid) fai un 2 vie, con tweeter, mid e woofer un 3 vie. Ogni scheda si modifica toccandola.',
   fAmbito: "Filtra l'archivio per uso: casa e Hi-Fi, home theater, auto, professionale, chitarra e basso. Serve solo a trovare prima lo speaker giusto.",
   fTipo: 'Filtra per tipo: subwoofer, woofer, midrange, tweeter, full range, coassiale. Se scegli un tweeter o un mid, viene aggiunto alla cassa e la cassa passa a 2 o 3 vie.',
   fMarca: 'Mostra solo gli altoparlanti di una marca.',

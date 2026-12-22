@@ -569,9 +569,31 @@
   function crossover(p, xo) {
     const d = p.d;
     if (xo.modo === 'sub') {
-      const lp = 80;
+      const lp = xo.fcSub || 80;
       const sub = p.inp.tipo === 'reflex' ? Math.round(p.al.fb * 0.8) : null;
-      return { modo: 'sub', lp, sub };
+      const out = { modo: 'sub', lp, sub, uso: xo.uso || 'auto', filtro: xo.filtro || 'attivo' };
+      // in casa con un amplificatore normale: passa basso passivo 2° ordine Linkwitz-Riley dentro la cassa
+      if (out.uso === 'casa' && out.filtro === 'passivo') {
+        const Z = d.re ? d.re * 1.25 : d.z;
+        out.ord = xoFormule.lr2;
+        out.lpPass = xoFormule.lr2.lp(Z, lp).map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
+        if (d.re && d.le) out.zobel = { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) };
+        out.Z = Z;
+      }
+      return out;
+    }
+    // un altoparlante da solo: il suo filtro per affiancarlo agli altri dell'impianto
+    if (xo.modo === 'solo') {
+      const r = xo.ruolo, ord = xoFormule[xo.ordine] || xoFormule.lr2, Z = d.re ? d.re * 1.25 : d.z;
+      const com = l => l.map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
+      if (r === 'full' || r === 'coax') return { modo: 'solo', ruolo: r };
+      if (r === 'woofer') return { modo: 'solo', ruolo: r, ord, f: xo.fc, lp: com(ord.lp(Z, xo.fc)), Z };
+      if (r === 'mid') {
+        const hp = com(ord.hp(Z, xo.fc1)), lp = com(ord.lp(Z, xo.fc));
+        lp.forEach(c => { c.c = c.c.replace(/\d+$/, n => String(+n + hp.length)); });
+        return { modo: 'solo', ruolo: r, ord, f1: xo.fc1, f: xo.fc, mid: [...hp, ...lp], Z };
+      }
+      return { modo: 'solo', ruolo: 'tweeter', ord, f: xo.fc, hp: com(ord.hp(xo.twZ || Z, xo.fc)), Z: xo.twZ || Z };
     }
     if (xo.modo !== '2vie' && xo.modo !== '3vie') return { modo: xo.modo };
     if (xo.modo === '3vie' && xo.mid) {

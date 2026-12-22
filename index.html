@@ -103,6 +103,14 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
 .ibtn::after{content:'';position:absolute;inset:-11px}
 .ibtn[aria-expanded=true]{background:#ff8a5c;color:#1a0d06}
 .info{grid-column:1/-1;background:#14120f;border-left:3px solid #ff8a5c;padding:8px 10px;border-radius:6px;color:#e8e2d8;font-size:14px;line-height:1.45;margin:4px 0 8px}
+#v3dTw{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#f1ede6;background:#141210;font-size:17px;z-index:2}
+.compLista{display:flex;flex-direction:column;gap:8px}
+.compCard{display:flex;gap:10px;align-items:flex-start;background:#14120f;border:1.5px solid #3d3832;border-radius:10px;padding:10px 12px;cursor:pointer}
+.compCard[aria-selected=true]{border-color:#ff8a5c}
+.compCard .ruolo{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#ff8a5c}
+.compCard .nm{font-weight:700;color:#f1ede6}
+.compCard .det{font-size:13px;color:#bdb5a8;margin-top:2px}
+.compCard .x{margin-left:auto;min-height:36px;padding:4px 10px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -129,6 +137,20 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
       <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
      </div>
     </div>
+    <div class="spazio" id="sezioneBox">
+     <b style="color:#fff;font-size:17px">Che cosa vuoi costruire?</b>
+     <div class="seg" id="sezione" style="margin-top:8px"><button type="button" data-v="sub">Solo sub</button><button type="button" data-v="comp">Altoparlanti e vie</button></div>
+     <p id="sezNota" style="color:#bdb5a8;font-size:14px;margin:8px 0 0"></p>
+     <div id="subBox" class="g3" style="margin-top:8px">
+      <label><span>Uso</span><select id="subUso" data-k="subUso"><option value="auto">Auto (car audio)</option><option value="casa">Casa (hi-fi, home theater)</option></select></label>
+      <label id="subFiltroL"><span>Filtro</span><select id="subFiltro" data-k="subFiltro"><option value="attivo">Amplificatore attivo</option><option value="passivo">Filtro passivo nella cassa</option></select></label>
+      <label><span>Taglio passa basso Hz</span><input type="number" inputmode="numeric" id="subFc" data-k="subFc"></label>
+     </div>
+     <div id="compBox" style="margin-top:10px">
+      <div id="compLista" class="compLista"></div>
+      <label style="margin-top:8px"><span>Aggiungi un altoparlante</span><select id="compAdd"><option value="">+ Aggiungi…</option></select></label>
+     </div>
+    </div>
     <form class="ctrl" id="formDrv" autocomplete="off">
     <fieldset>
      <legend>Altoparlante</legend>
@@ -152,8 +174,8 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
      <div id="drvLinks" class="links"></div>
      <p id="cercaEsito" class="mut" style="color:#bdb5a8;font-size:14px;margin:0 0 8px"></p>
      <div class="g2">
-      <label><span>Nome</span><input type="text" id="d_nome" data-d="nome"></label>
-      <label><span>Ruolo</span><select id="d_ruolo" data-d="ruolo"><option value="sub">Subwoofer</option><option value="woofer">Woofer</option><option value="full">Full range</option></select></label>
+      <label><span id="lnome">Nome</span><input type="text" id="d_nome" data-d="nome"></label>
+      <label><span>Ruolo</span><select id="d_ruolo" data-d="ruolo"><option value="sub">Subwoofer</option><option value="woofer">Woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
      </div>
      <label style="margin-top:8px"><span>Prezzo dell'altoparlante € (entra nella lista della spesa)</span><input type="number" step="any" id="d_prezzo" data-d="prezzo" placeholder="scrivi il prezzo trovato"></label>
      <div class="g3" style="margin-top:8px">
@@ -319,28 +341,29 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
  <div class="two">
   <div id="xoDati"></div>
   <div class="card">
-   <label>Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option><option value="3vie">3 vie passivo, woofer + mid + tweeter</option></select></label>
+   <p id="xoRiassunto" style="margin:0 0 6px;font-weight:600"></p>
+   <label id="xoModoL">Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option><option value="3vie">3 vie passivo, woofer + mid + tweeter</option></select></label>
    <div id="xo2" class="g2" style="margin-top:10px">
     <label><span id="lxoFc">Frequenza di taglio Hz</span><input type="number" id="xoFc" data-k="xoFc"></label>
     <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
     <div id="xo3" class="g2" style="grid-column:1/-1">
      <label>Taglio woofer → mid Hz<input type="number" id="xoFc1" data-k="xoFc1"></label>
-     <label style="grid-column:1/-1">Midrange dall'archivio<select id="midLib"></select></label>
-     <label>Mid Z Ω<input type="number" step="any" id="midZ" data-k="midZ"></label>
-     <label>Mid SPL dB<input type="number" step="any" id="midSpl" data-k="midSpl"></label>
-     <label>Mid Ø esterno<input type="number" id="midDout" data-k="midDout"></label>
-     <label>Mid Ø foro<input type="number" id="midCut" data-k="midCut"></label>
-     <label>Mid profondità<input type="number" id="midProf" data-k="midProf"></label>
-     <label>Mid Re Ω<input type="number" step="any" id="midRe" data-k="midRe"></label>
-     <label>Mid Qts<input type="number" step="any" id="midQts" data-k="midQts"></label>
-     <label>Mid Vas L<input type="number" step="any" id="midVas" data-k="midVas"></label>
-     <label>Mid Sd cm²<input type="number" step="any" id="midSd" data-k="midSd"></label>
+     <label class="midCampo" style="grid-column:1/-1">Midrange dall'archivio<select id="midLib"></select></label>
+     <label class="midCampo">Mid Z Ω<input type="number" step="any" id="midZ" data-k="midZ"></label>
+     <label class="midCampo">Mid SPL dB<input type="number" step="any" id="midSpl" data-k="midSpl"></label>
+     <label class="midCampo">Mid Ø esterno<input type="number" id="midDout" data-k="midDout"></label>
+     <label class="midCampo">Mid Ø foro<input type="number" id="midCut" data-k="midCut"></label>
+     <label class="midCampo">Mid profondità<input type="number" id="midProf" data-k="midProf"></label>
+     <label class="midCampo">Mid Re Ω<input type="number" step="any" id="midRe" data-k="midRe"></label>
+     <label class="midCampo">Mid Qts<input type="number" step="any" id="midQts" data-k="midQts"></label>
+     <label class="midCampo">Mid Vas L<input type="number" step="any" id="midVas" data-k="midVas"></label>
+     <label class="midCampo">Mid Sd cm²<input type="number" step="any" id="midSd" data-k="midSd"></label>
     </div>
-    <label style="grid-column:1/-1">Tweeter dall'archivio<select id="twLib"></select></label>
-    <label>Tweeter Z Ω<input type="number" step="any" id="twZ" data-k="twZ"></label>
-    <label>Tweeter SPL dB<input type="number" step="any" id="twSpl" data-k="twSpl"></label>
-    <label>Tweeter Ø esterno<input type="number" id="twDout" data-k="twDout"></label>
-    <label>Tweeter Ø foro<input type="number" id="twCut" data-k="twCut"></label>
+    <label class="twCampo" style="grid-column:1/-1">Tweeter dall'archivio<select id="twLib"></select></label>
+    <label class="twCampo">Tweeter Z Ω<input type="number" step="any" id="twZ" data-k="twZ"></label>
+    <label class="twCampo">Tweeter SPL dB<input type="number" step="any" id="twSpl" data-k="twSpl"></label>
+    <label class="twCampo">Tweeter Ø esterno<input type="number" id="twDout" data-k="twDout"></label>
+    <label class="twCampo">Tweeter Ø foro<input type="number" id="twCut" data-k="twCut"></label>
    </div>
   </div>
  </div>
