@@ -17,7 +17,7 @@ const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
-  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, vista3: 'cassa', fullHp: 'no', fullFc: '', bsc: false, bscDb: '4', zobelFull: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, vista3: 'cassa', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
   finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
@@ -41,6 +41,8 @@ const PRESET_COL = ['#1d1b19', '#f2efe8', '#8f1d1d', '#1f3a5f', '#2f4a32', '#6b4
 let S = JSON.parse(JSON.stringify(DEF));
 const LS = 'progettista-casse-v1';
 try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) { const nuovoStato = !('sezione' in s); S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); if (nuovoStato) migraSezioni(); } } catch (e) {}
+// dal 25 dic 2026 i full range hanno sempre un crossover di partenza (passa alto + baffle step + Zobel)
+if (S.xoFullV !== 1) Object.assign(S, { fullHp: 'lr2', bsc: true, bscDb: S.bscDb || '4', zobelFull: true, xoFullV: 1 });
 // Stati salvati prima delle sezioni: il sub resta nella sezione sub, il resto diventa una lista di componenti
 function migraSezioni() {
   if (S.xoModo === 'sub') { S.sezione = 'sub'; return; }
@@ -405,7 +407,7 @@ function riassuntoComp(c) {
   if (d === DER.main) {
     out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo', passabanda: 'passa banda' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
     if (xo.modo === '3vie') out.push(`fino a ${n0(xo.f1)} Hz`); else if (xo.modo === '2vie') out.push(`fino a ${n0(xo.f)} Hz`);
-    else if (xo.modo === 'solo' && xo.lp) out.push(`passa basso ${n0(xo.f)} Hz`); else if (xo.modo === 'solo' && xo.mid) out.push(`passa banda ${n0(xo.f1)}–${n0(xo.f)} Hz`); else out.push('collegato diretto');
+    else if (xo.modo === 'solo' && xo.lp) out.push(`passa basso ${n0(xo.f)} Hz`); else if (xo.modo === 'solo' && xo.mid) out.push(`passa banda ${n0(xo.f1)}–${n0(xo.f)} Hz`); else if (xo.full && !xo.diretto) out.push([xo.hp ? `passa alto ${n0(xo.fcHp)} Hz` : '', xo.bsc ? `baffle step −${n0(xo.bsc.db)} dB` : '', xo.zobel ? 'Zobel' : ''].filter(Boolean).join(' + ')); else out.push('collegato diretto');
   } else if (r === 'mid') {
     if (P.camMid) out.push(`camera chiusa ${n2(P.camMid.vReal)} L`);
     if (xo.modo === '3vie') out.push(`da ${n0(xo.f1)} a ${n0(xo.f)} Hz`); else out.push('si attiva con il tweeter');
@@ -934,7 +936,7 @@ function crossover() {
     if (xo.full) {
       const base = xo.ruolo === 'coax' ? 'il coassiale ha già il suo filtro per il tweeter' : 'il full range copre da solo tutta la gamma';
       if (xo.diretto) {
-        el.innerHTML = `<p class="big">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> nessuno è obbligatorio, perché ${base}: i morsetti vanno direttamente al + e al − dell'altoparlante.</p>
+        el.innerHTML = `<p class="big">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> hai tolto tutti i filtri: va bene, perché ${base}, e i morsetti vanno direttamente al + e al − dell'altoparlante.</p>
          <p>Puoi però aggiungere qui a destra un <b>passa alto</b> (per affiancarlo a un sub: il cono si muove meno e distorce meno), la <b>compensazione del baffle step</b> (bassi e medi più pieni lontano dalle pareti) e la <b>Zobel</b>. Lo schema e i componenti compaiono qui e nella vista "Solo crossover".</p>`;
         return;
       }
@@ -943,7 +945,7 @@ function crossover() {
       if (xo.bsc) pz.push(`la compensazione del baffle step: sopra circa ${n0(xo.bsc.f3)} Hz (frontale largo ${n0(P.ext.W)} mm) il suono si concentra in avanti e i bassi sembrano deboli; la rete abbassa medi e acuti di ${n1(xo.bsc.db)} dB, così l'equilibrio torna giusto (la sensibilità scende della stessa quantità)`);
       if (xo.zobel) pz.push(`la Zobel, che rende piatta l'impedenza alle alte frequenze così il filtro lavora sul valore giusto`);
       el.innerHTML = `<p class="big">${nome}: filtro facoltativo</p>
-       <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Di per sé ${base}, ma qui hai scelto ${pz.join('; ')}. Calcolato per ${n1(xo.Z)} Ω.${xo.hp ? ' Il taglio somma il suo effetto a quello della cassa: tienilo uguale al passa basso del sub.' : ''}</div>
+       <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Di per sé ${base}, ma il crossover di partenza (che puoi cambiare o togliere qui sotto) mette ${pz.join('; ')}. Calcolato per ${n1(xo.Z)} Ω.${xo.hp ? ' Il taglio somma il suo effetto a quello della cassa: tienilo uguale al passa basso del sub.' : ''}</div>
        ${bloccoXo()}`;
       return;
     }
@@ -1439,7 +1441,8 @@ const V3 = (() => { try {
       }
     }
     // crossover passivo su basetta, dentro sul retro (o sul divisorio della camera morta)
-    const compXo = p.xo ? [...(Array.isArray(p.xo.lp) ? p.xo.lp : []), ...(p.xo.mid || []), ...(p.xo.hp || []), ...(p.xo.lpPass || [])] : [];
+    // gli stessi pezzi della vista "Solo crossover" (con le resistenze di Zobel, L-pad e baffle step)
+    const compXo = DIST ? DIST.righe : p.xo ? [...(Array.isArray(p.xo.lp) ? p.xo.lp : []), ...(p.xo.mid || []), ...(p.xo.hp || []), ...(p.xo.lpPass || [])] : [];
     if (compXo.length) {
       const spB = p.imb ? p.imb.sp : 0, bw = Math.max(40, Math.min(180, I.W - 2 * spB - 30)), bh = Math.max(40, Math.min(110, I.H * 0.35)), g = new T.Group();
       g.add(new T.Mesh(new T.BoxGeometry(m(bw), m(bh), 0.005), matBase));
@@ -1447,6 +1450,7 @@ const V3 = (() => { try {
       comp.forEach((c, i) => {
         const x = -bw / 2 + (i + 0.5) * bw / comp.length;
         if (c.tipo === 'L') { const rr = m(Math.min(22, bw / comp.length / 2.4)), tor = new T.Mesh(new T.TorusGeometry(rr, 0.006, 10, 28), matRame); tor.position.set(m(x), 0, 0.009); if (i % 2) { tor.rotation.y = Math.PI / 2; tor.position.z = rr + 0.009; } g.add(tor); }
+        else if (c.tipo === 'R') { const rb = new T.Mesh(new T.BoxGeometry(0.012, m(Math.min(48, bh * 0.6)), 0.012), new T.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.8 })); rb.position.set(m(x), 0, 0.009); g.add(rb); }
         else { const cy = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, m(Math.min(45, bh * 0.6)), 16), matCond); cy.position.set(m(x), 0, 0.011); g.add(cy); }
       });
       const spI = p.imb ? p.imb.sp : 0;
@@ -1834,7 +1838,7 @@ const INFO = {
   flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.',
   vista3: 'Cassa e altoparlanti: il 3D di tutto il progetto. Solo crossover: la basetta del filtro con i pezzi veri, le sigle (L1 bobine, C1 condensatori, R1 resistenze), lo schema elettrico e la lista dei componenti con codici e prezzi.',
   adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
-  fullHp: 'Facoltativo. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
+  fullHp: 'Di partenza è acceso un 2° ordine Linkwitz-Riley; puoi cambiarlo o scegliere Nessuno. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
   fullFc: 'Lascia vuoto per il valore automatico (1,3 volte la Fs, almeno 80 Hz). Con un sub usa lo stesso taglio del suo passa basso.',
   bsc: 'Su un frontale stretto i bassi si spargono in tutte le direzioni e gli acuti vanno solo avanti: la cassa suona magra. Una bobina in parallelo a una resistenza, in serie all\'altoparlante, abbassa medi e acuti e rimette in equilibrio il suono.',
   bscDb: 'Più vicino a un muro meno serve: 2-3 dB su una mensola, 4 dB su un mobile, 6 dB in mezzo alla stanza. La sensibilità scende della stessa quantità.',
