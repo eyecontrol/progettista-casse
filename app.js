@@ -12,12 +12,12 @@ const DRIVER_BASE = [
   { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
   { nome: 'Focal 46 KX 4', ruolo: 'sub', fs: 29.4, qts: 0.345, qes: 0.37, vas: 206.31, sd: 1320, xmax: 10, dout: 475, cut: 428, prof: 223.5, nViti: 8, dViti: 7, cViti: 454, z: 4, re: '', le: '', spl: '', vd: '' }
 ];
-const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista', 'diam'];
+const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti', 'z', 're', 'le', 'spl', 'watt', 'vd', 'prezzo', 'scheda', 'pagina', 'acquista', 'diam'];
 
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
-  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, vista3: 'cassa', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
   finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
@@ -468,6 +468,7 @@ function soloTweeter() {
    <p>${xo.ord.inv ? 'Con questo filtro, se lo affianchi a un woofer con filtro dello stesso tipo, collega il tweeter a polarità invertita.' : 'Collega il tweeter con polarità normale.'}</p>`;
   $('avvisi').innerHTML = '';
   renderComp();
+  amplificatore();
 }
 
 // ---------- Calcolo ----------
@@ -638,6 +639,7 @@ function disegnaTutto() {
     feltro: 'Pannelli rigidi in fibra di legno, naturali. Occupano più volume: la cassa cresce un po\' per compensare.'
   }[S.materiale] + ' Cambiando materiale il programma ricalcola spessore e misure: il suono resta lo stesso.';
   crossover();
+  amplificatore();
   acquisti();
   montaggio();
 }
@@ -986,6 +988,132 @@ function crossover() {
    </ul>`;
 }
 
+// ---------- Amplificatore: scelta, potenza giusta, volume massimo, cavi, DSP ----------
+let AMPV = null; // stato calcolato per la vista e per gli acquisti
+const SPL_VOL = { casa: { basso: 85, medio: 92, forte: 100, max: 106 }, auto: { basso: 100, medio: 110, forte: 118, max: 126 }, sub: { basso: 95, medio: 102, forte: 110, max: 116 }, subAuto: { basso: 110, medio: 118, forte: 126, max: 134 } };
+const NOME_TIPO_AMP = { integrato: 'Integrato', finale: 'Finale', sub: 'Per sub', auto: 'Auto', pre: 'Pre', dsp: 'DSP' };
+const idAmp = a => a.m + '|' + a.n;
+function sensibilita(d) {
+  if (num(d.spl)) return num(d.spl);
+  if (d.fs && d.vas && d.qes) return 112.1 + 10 * Math.log10(9.78e-7 * d.fs ** 3 * (d.vas / 1000) / d.qes); // dai parametri T/S
+  return 87;
+}
+function amplificatore() {
+  const el = $('ampDati'); if (!el || !window.Amp) return;
+  if (!P) { el.innerHTML = '<p>Il tweeter da solo non ha una cassa: scegli l\'amplificatore quando aggiungi il woofer.</p>'; AMPV = null; V3.amp && V3.amp(null); return; }
+  const d = P.d, sub = S.sezione === 'sub' || DER.ruolo === 'sub';
+  const uso = S.ampUso || (S.sezione === 'sub' ? (S.subUso === 'auto' ? 'auto' : 'casa') : 'casa');
+  const vie = S.xoModo === '2vie' || S.xoModo === '3vie';
+  const z = num(d.z) || 8, pe = num(S.drv.watt) || num(d.watt) || 0;
+  let sens = sensibilita(d); if (P.xo && P.xo.bsc) sens -= P.xo.bsc.db;
+  const tab = sub ? (uso === 'auto' ? SPL_VOL.subAuto : SPL_VOL.sub) : SPL_VOL[uso];
+  const spl = tab[S.ampSpl] || tab.forte, dist = uso === 'auto' ? 1 : Math.max(1, num(S.ampDist) || 3);
+  const nec = Amp.potenzaNecessaria({ sens, dist, spl, uso, sub, stanza: num(S.ampStanza) || 20 });
+  const iv = Amp.intervallo(nec.w, pe);
+  const conf = (S.ampConf === 'biamp' || S.ampConf === 'attivo') && !vie ? 'integrato' : (S.ampConf === 'integrato' && uso === 'auto' ? 'integrato' : S.ampConf || 'integrato');
+  // apparecchi adatti al progetto
+  const adatto = a => {
+    if (uso === 'auto') return a.tipo === 'auto' && (sub ? a.ch === 1 : a.ch >= 2);
+    if (sub) return a.tipo === 'sub' || (a.tipo === 'finale' && a.ch === 1) || !!a.psub;
+    if (conf === 'prefin' || conf === 'biamp' || conf === 'attivo') return a.tipo === 'finale' && a.ch >= 2;
+    return a.tipo === 'integrato';
+  };
+  const pSu = a => (sub && a.psub && a.tipo !== 'sub') ? { w: a.psub, stima: false } : Amp.potenzaSu(a, z);
+  const tutte = Amp.AMP.map(a => { const p = pSu(a), g = ['pre', 'dsp'].includes(a.tipo) ? { k: 'acc', t: a.tipo === 'pre' ? 'preamplificatore' : 'processore', v: 1 } : Amp.giudizio(p && p.w, iv, pe); return { a, p, g, ad: adatto(a) }; });
+  const marche = [...new Set(Amp.AMP.map(a => a.m))].sort();
+  const selM = $('ampMarca'); if (selM.options.length !== marche.length + 1) { selM.innerHTML = '<option value="">Tutte</option>' + marche.map(m => `<option>${esc(m)}</option>`).join(''); }
+  selM.value = S.ampMarca || '';
+  const t = S.ampTipo || 'adatti';
+  let lista = tutte.filter(x => t === 'adatti' ? x.ad : t === 'tutti' ? true : x.a.tipo === t);
+  if (S.ampMarca) lista = lista.filter(x => x.a.m === S.ampMarca);
+  if (num(S.ampPmin)) lista = lista.filter(x => x.p && x.p.w >= num(S.ampPmin));
+  if (num(S.ampEmax)) lista = lista.filter(x => x.a.eur <= num(S.ampEmax));
+  const vicin = x => x.p ? Math.abs(Math.log(x.p.w / iv.ideale)) : 9;
+  const ord = { caro: (u, v) => v.a.eur - u.a.eur, economico: (u, v) => u.a.eur - v.a.eur, potente: (u, v) => (v.p ? v.p.w : 0) - (u.p ? u.p.w : 0),
+    migliore: (u, v) => v.g.v - u.g.v || vicin(u) - vicin(v) || u.a.eur - v.a.eur }[S.ampOrd || 'migliore'];
+  lista.sort(ord);
+  // le tre proposte tra quelli adatti al progetto
+  const ok = tutte.filter(x => x.ad && x.g.k === 'ok');
+  const migliore = ok.slice().sort((u, v) => (Amp.LIVELLO[v.a.m] || 1) - (Amp.LIVELLO[u.a.m] || 1) || vicin(u) - vicin(v) || u.a.eur - v.a.eur)[0];
+  const qp = ok.filter(x => (Amp.LIVELLO[x.a.m] || 1) >= 2).sort((u, v) => u.a.eur * (1 + vicin(u)) - v.a.eur * (1 + vicin(v)))[0];
+  const econ = ok.slice().sort((u, v) => u.a.eur - v.a.eur)[0];
+  let sel = tutte.find(x => idAmp(x.a) === S.ampSel && x.p);
+  if (!sel || !sel.ad) sel = migliore || qp || econ || lista.find(x => x.p) || null;
+  const pre = conf === 'prefin' && uso === 'casa' ? (tutte.find(x => idAmp(x.a) === S.preSel) || tutte.filter(x => x.a.tipo === 'pre').sort((u, v) => (Amp.LIVELLO[v.a.m] || 1) - (Amp.LIVELLO[u.a.m] || 1) || u.a.eur - v.a.eur)[0]) : null;
+  const dsp = conf === 'attivo' ? tutte.find(x => x.a.n === '2x4 HD') : null;
+  // bi-amplificazione / attivo: potenza per le vie alte
+  const vieAlte = [];
+  if (vie && (conf === 'biamp' || conf === 'attivo')) {
+    const st = num(S.twSpl) || 90; vieAlte.push({ via: 'Tweeter', w: Math.max(5, nec.w * 10 ** ((sens - st) / 10) * 0.25), z: num(S.twZ) || 6 });
+    if (S.xoModo === '3vie') vieAlte.push({ via: 'Midrange', w: Math.max(10, nec.w * 10 ** ((sens - (num(S.midSpl) || 88)) / 10) * 0.5), z: num(S.midZ) || 8 });
+    vieAlte.forEach(v => { v.amp = tutte.filter(x => x.a.tipo === 'finale' && x.a.ch >= 2).map(x => Object.assign({}, x, { p: Amp.potenzaSu(x.a, v.z) })).filter(x => x.p && x.p.w >= v.w).sort((u, w) => u.a.eur - w.a.eur)[0]; });
+  }
+  const pAmp = sel && sel.p ? sel.p.w : null;
+  const vm = Amp.volumeMassimo({ d: Object.assign({}, d, { spl: sens }), curva: P.al.curva.pts, tipo: P.inp.tipo, fb: P.al.fb || 0, pAmp, pe, dist });
+  const lung = num(S.cavoL) || (uso === 'auto' ? 5 : 3), cv = Amp.cavo(lung, z);
+  const wTot = uso === 'auto' && sel && sel.p ? sel.p.w * (sub ? 1 : Math.min(4, sel.a.ch)) : 0;
+  const alim = uso === 'auto' && wTot ? Amp.alimentazioneAuto(wTot) : null;
+  AMPV = { sel, pre, dsp, vieAlte, cv, lung, alim, uso, sub, conf };
+  // ---- testo ----
+  const nome = x => `${esc(x.a.m)} ${esc(x.a.n)}`, link = x => `<a href="${x.a.url}" target="_blank" rel="noopener">${nome(x)}</a>`;
+  const wTxt = x => x.p ? `${n0(x.p.w)} W${x.p.stima ? '*' : ''}` : '—';
+  const carta = (x, tit) => x ? `<div class="card${sel && x === sel ? ' sel' : ''}" data-amp="${esc(idAmp(x.a))}"><b>${tit}</b><br>${link(x)}<br>${wTxt(x)} su ${n0(z)} Ω · ${eur2(x.a.eur)}${x.a.note ? `<br><span class="mut">${esc(x.a.note)}</span>` : ''}</div>` : '';
+  const giu = g => `<span class="giu-${g.k}">${g.t}</span>`;
+  const righe = lista.map(x => `<tr data-amp="${esc(idAmp(x.a))}"${sel && x === sel ? ' class="sel"' : ''}><td>${link(x)}${x.a.note ? `<br><span class="mut">${esc(x.a.note)}</span>` : ''}</td><td>${NOME_TIPO_AMP[x.a.tipo]}</td><td class="n">${x.a.ch}</td><td class="n">${wTxt(x)}</td><td class="n">${eur2(x.a.eur)}</td><td>${giu(x.g)}</td></tr>`).join('');
+  const lim = f => { const r = vm.reduce((a, b) => Math.abs(b.f - f) < Math.abs(a.f - f) ? b : a); return r; };
+  const r50 = lim(sub ? 40 : 100), r1k = lim(sub ? 80 : 1000);
+  el.innerHTML = `<p class="big">${sel ? `Consigliato: ${nome(sel)}` : 'Nessun amplificatore della lista va bene'}</p>
+   <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Potenza giusta.</b> Per arrivare a circa ${n0(spl)} dB ${uso === 'auto' ? 'in auto' : `a ${n1(dist)} m in una stanza di ${n0(num(S.ampStanza) || 20)} m²`} con ${sub ? 'questo sub' : 'queste casse'} (sensibilità ${n1(sens)} dB${num(d.spl) ? '' : ', stimata dai parametri'}${P.xo && P.xo.bsc ? ', già tolti i dB della compensazione baffle' : ''}) servono circa <b>${n0(nec.w)} W</b> per canale, margine per i picchi compreso.
+    ${pe ? `L'altoparlante regge ${n0(pe)} W RMS: l'ideale è un amplificatore tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b> su ${n0(z)} Ω. Un po' più potente dell'altoparlante va bene: un amplificatore che non arriva in distorsione è più sicuro di uno piccolo spinto al massimo.` : `Non conosco la potenza che regge l'altoparlante: scrivila in "Potenza W RMS" tra i dati dell'altoparlante per un consiglio più preciso. Intanto cerco tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b>.`}</div>
+   <div class="ampScelta">${carta(migliore, 'Il migliore')}${qp && qp !== migliore ? carta(qp, 'Qualità/prezzo') : ''}${econ && econ !== migliore && econ !== qp ? carta(econ, 'Il più economico adatto') : ''}</div>
+   ${conf === 'prefin' && pre ? `<p><b>Pre + finale.</b> Il preamplificatore (${link(pre)}, ${eur2(pre.a.eur)}) sceglie la sorgente e regola il volume; il finale dà solo la potenza. Collegali con un cavo RCA (o XLR se entrambi lo hanno). Totale ${eur2(pre.a.eur + (sel ? sel.a.eur : 0))}.</p>` : ''}
+   ${vie && conf === 'biamp' ? `<p><b>Un finale per via (bi-amplificazione).</b> Il crossover passivo resta, ma va diviso in due: woofer e tweeter hanno ciascuno i suoi morsetti sul retro (due coppie, togli i ponticelli) e il loro finale. Woofer: ${sel ? link(sel) : '—'}. ${vieAlte.map(v => `${v.via}: servono circa ${n0(v.w)} W su ${n0(v.z)} Ω${v.amp ? `, per esempio ${link(v.amp)} (${eur2(v.amp.a.eur)})` : ''}.`).join(' ')} I finali devono avere lo stesso guadagno, o un controllo di livello.</p>` : ''}
+   ${vie && conf === 'attivo' ? `<p><b>Crossover attivo con DSP.</b> Niente crossover passivo: il ${dsp ? link(dsp) : 'DSP'} ${dsp ? `(${eur2(dsp.a.eur)})` : ''} divide il segnale prima dei finali, poi ogni via ha il suo finale collegato direttamente all'altoparlante. Impostazioni di partenza nel DSP:</p>
+    <table class="stack"><thead><tr><th>Uscita</th><th>Filtro</th><th class="n">Taglio</th><th class="n">Livello</th></tr></thead><tbody>
+     <tr><td>Woofer</td><td>Passa basso Linkwitz-Riley 24 dB/ott</td><td class="n">${n0(S.xoModo === '3vie' ? num(S.xoFc1) : num(S.xoFc))} Hz</td><td class="n">0 dB</td></tr>
+     ${S.xoModo === '3vie' ? `<tr><td>Midrange</td><td>Passa banda LR 24 dB/ott</td><td class="n">${n0(num(S.xoFc1))}–${n0(num(S.xoFc))} Hz</td><td class="n">${n1(Math.min(0, sens - (num(S.midSpl) || 88)))} dB</td></tr>` : ''}
+     <tr><td>Tweeter</td><td>Passa alto Linkwitz-Riley 24 dB/ott</td><td class="n">${n0(num(S.xoFc))} Hz</td><td class="n">${n1(Math.min(0, sens - (num(S.twSpl) || 90)))} dB</td></tr></tbody></table>
+    <p>${vieAlte.map(v => `${v.via}: circa ${n0(v.w)} W${v.amp ? `, per esempio ${link(v.amp)} (${eur2(v.amp.a.eur)})` : ''}.`).join(' ')} Con il DSP puoi anche correggere la stanza e allineare i tempi (ritardo sul tweeter di qualche decimo di millisecondo): si rifinisce con un microfono di misura.</p>` : ''}
+   <h3>Volume massimo</h3>
+   <svg id="ampGraf" class="chart" style="width:100%;height:auto"></svg>
+   <p>${pAmp ? `Con ${nome(sel)}: circa <b>${n0(r50.max)} dB</b> a ${n0(r50.f)} Hz (limita ${r50.chi === 'cono' ? 'la corsa del cono, Xmax' : r50.chi === 'bobina' ? 'la potenza che regge la bobina' : 'l\'amplificatore'}) e <b>${n0(r1k.max)} dB</b> a ${n0(r1k.f)} Hz (limita ${r1k.chi === 'cono' ? 'il cono' : r1k.chi === 'bobina' ? 'la bobina' : 'l\'amplificatore'}).` : ''} ${uso === 'auto' ? 'Valori a 1 m, senza il rinforzo dell\'abitacolo.' : `Valori a ${n1(dist)} m in campo libero: la stanza aggiunge qualche dB.`} Dove comanda il cono, più potenza non serve: alzando il volume si rischia solo di rovinarlo.${P.inp.tipo !== 'chiusa' && P.inp.tipo !== 'passabanda' ? ' Sotto l\'accordo il cono non è più frenato: per questo serve il filtro subsonico.' : ''}</p>
+   <h3>Cavi</h3>
+   <p>Per ${n1(lung)} m di cavo su ${n0(z)} Ω serve almeno ${n2(cv.serve)} mm²: <a href="${cv.c.url}" target="_blank" rel="noopener">${esc(cv.c.n)}</a> (${eur2(cv.c.eur)} al metro, ${n0(Math.ceil(lung) * 2)} m per due casse). Si perde ${n2(cv.perdita)} dB. Se vuoi un cavo più curato: <a href="${cv.alt.url}" target="_blank" rel="noopener">${esc(cv.alt.n)}</a> (${eur2(cv.alt.eur)} al metro).</p>
+   ${alim ? `<h3>Alimentazione in auto</h3><p>L'amplificatore (${n0(wTot)} W RMS in tutto) assorbe fino a circa ${alim.I} A dalla batteria: cavo di alimentazione da <b>${alim.mm2} mm²</b> (fino a 5 m), fusibile da <b>${alim.fus} A</b> entro 30 cm dal polo positivo, massa corta sulla carrozzeria pulita dalla vernice. Kit adatto: <a href="${alim.kit.url}" target="_blank" rel="noopener">${esc(alim.kit.n)}</a> (${eur2(alim.kit.eur)})${alim.kit.fus ? '' : ', con il suo portafusibile: monta un fusibile da ' + alim.fus + ' A'}.</p>` : ''}
+   <h3>Tutti gli apparecchi (${lista.length})</h3>
+   <div class="scroll"><table class="stack amp"><thead><tr><th>Modello</th><th>Tipo</th><th class="n">Canali</th><th class="n">Su ${n0(z)} Ω</th><th class="n">Prezzo</th><th>Giudizio</th></tr></thead><tbody>${righe || '<tr><td colspan="6">Nessun apparecchio con questi filtri.</td></tr>'}</tbody></table></div>
+   <p class="mut">Prezzi IVA compresa di soundimports.eu e autogarsas.lt (dicembre 2026), spedizione esclusa: controllali prima di ordinare. Potenze RMS dichiarate dal costruttore; * = a ${n0(z)} Ω stimata perché il negozio dà solo quella a 4 Ω. Tocca una riga per sceglierla e vederla nel 3D.</p>`;
+  $('ampStanzaL').hidden = $('ampDistL').hidden = uso === 'auto';
+  $('ampConfL').hidden = uso === 'auto' || sub;
+  grafAmp(vm);
+  V3.amp && V3.amp(AMPV);
+}
+function grafAmp(vm) {
+  const svg = $('ampGraf'); if (!svg || !vm) return;
+  const W = Math.max(320, svg.clientWidth || 600), H = 260, m = { l: 40, r: 12, t: 12, b: 30 };
+  const f0 = 15, f1 = 1000, fx = f => m.l + Math.log(f / f0) / Math.log(f1 / f0) * (W - m.l - m.r);
+  const vals = vm.flatMap(r => [r.max, r.amp]).filter(v => v != null);
+  const top = Math.ceil((Math.max(...vals) + 6) / 10) * 10, bot = top - 60;
+  const fy = v => m.t + (top - Math.max(bot, Math.min(top, v))) / (top - bot) * (H - m.t - m.b);
+  const path = k => { let s = ''; vm.forEach(r => { if (r[k] == null) return; s += (s ? 'L' : 'M') + fx(r.f).toFixed(1) + ',' + fy(r[k]).toFixed(1); }); return s; };
+  let s = '';
+  for (let v = bot; v <= top; v += 10) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(v)}" y2="${fy(v)}" stroke="var(--line)"/><text x="${m.l - 5}" y="${fy(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}</text>`;
+  [20, 30, 50, 100, 200, 500, 1000].forEach(f => { s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="var(--line)"/><text x="${fx(f)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--mut)">${f}</text>`; });
+  const lin = (k, col, dash, w, lab) => { const p = path(k); return p ? `<path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>` : ''; };
+  s += lin('xl', '#7f8c8d', '5 4', 2) + lin('term', '#c0392b', '5 4', 2) + lin('amp', '#2471a3', '5 4', 2) + lin('max', 'var(--acc)', '', 3.5);
+  const leg = [['var(--acc)', 'volume massimo'], ['#2471a3', 'amplificatore'], ['#c0392b', 'bobina'], ['#7f8c8d', 'corsa del cono']];
+  leg.forEach(([c, t], i) => { const x = m.l + 8 + i * Math.min(130, (W - m.l) / 4); s += `<rect x="${x}" y="${m.t + 4}" width="14" height="4" fill="${c}"/><text x="${x + 18}" y="${m.t + 10}" font-size="11" fill="var(--ink)">${t}</text>`; });
+  s += `<text x="${m.l + 4}" y="${H - m.b - 6}" font-size="11" fill="var(--mut)">dB</text><text x="${W - m.r - 2}" y="${H - m.b - 6}" font-size="11" text-anchor="end" fill="var(--mut)">Hz</text>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest('[data-amp]'); if (!r || e.target.closest('a')) return;
+  const a = Amp.AMP.find(x => idAmp(x) === r.dataset.amp); if (!a) return;
+  if (a.tipo === 'pre') S.preSel = idAmp(a); else if (a.tipo !== 'dsp') S.ampSel = idAmp(a);
+  salva(); amplificatore(); acquisti();
+  if (S.vista3 === 'amp') $('v3d').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
 // ---------- Acquisti ----------
 const PREZZO_M2 = { 12: 10, 16: 12, 18: 13, 19: 14, 22: 17, 25: 20, 30: 26 };
 function acquisti() {
@@ -1011,7 +1139,7 @@ function acquisti() {
   else if (AT === 'banana') add('Coppia morsetti a banana passanti 4 mm placcati oro, rosso e nero, con dadi e capicorda', '1 coppia', 'Negozio audio / elettronica / online', 10);
   else add('Vaschetta per terminali con 2 morsetti a banana 4 mm rosso e nero', '1', 'Negozio audio / elettronica / online', 9);
   if (AT !== 'speakon') add('Spine a banana 4 mm per il cavo dell\'amplificatore (2 rosse, 2 nere)', '4', 'Elettronica / online', 6);
-  add(`Cavo per altoparlanti ${p.d.dout > 300 ? '2 × 2,5' : '2 × 1,5'} mm²`, '1,5 m', 'Elettronica / brico', 4);
+  add(`Cavo interno, dai morsetti all'altoparlante, ${p.d.dout > 300 ? '2 × 2,5' : '2 × 1,5'} mm²`, '1,5 m', 'Elettronica / brico', 4);
   add('Capicorda faston 6,3 mm isolati', '1 confezione', 'Elettronica / ferramenta', 4);
   const imb = p.imb, mm = Calc.MATERIALI[imb.mat];
   add(`${imb.nome}, pannelli da ${imb.sp} mm`, `${n2(imb.m2 * 1.1)} m²`, 'Negozio audio / brico / online', imb.m2 * 1.1 * mm.eurM2 * Math.pow(imb.sp / 25, 0.7));
@@ -1038,9 +1166,15 @@ function acquisti() {
     });
     add('Basetta in multistrato 6 mm, morsettiera a vite, cavo 1,5 mm² rosso e nero, fascette, stagno', '1', 'Elettronica / brico', 8);
   }
-  if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
+  if (AMPV && AMPV.sel) {
+    const A1 = x => add(`${x.a.m} ${x.a.n}${x.a.tipo === 'pre' ? ' (preamplificatore)' : x.a.tipo === 'dsp' ? ' (DSP)' : ''}`, '1', x.a.shop, x.a.eur, x.a.url);
+    A1(AMPV.sel); if (AMPV.pre) A1(AMPV.pre); if (AMPV.dsp) A1(AMPV.dsp);
+    AMPV.vieAlte.forEach(v => v.amp && A1(v.amp));
+    add(`${AMPV.cv.c.n} per le casse`, `${Math.ceil(AMPV.lung) * (AMPV.sub ? 1 : 2)} m`, 'soundimports.eu', AMPV.cv.c.eur * Math.ceil(AMPV.lung) * (AMPV.sub ? 1 : 2), AMPV.cv.c.url);
+    if (AMPV.alim) add(AMPV.alim.kit.n + (AMPV.alim.kit.fus === AMPV.alim.fus ? '' : ` (monta un fusibile da ${AMPV.alim.fus} A)`), '1', 'autogarsas.lt', AMPV.alim.kit.eur, AMPV.alim.kit.url);
+  } else if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
-  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' + (S.xoModo === 'sub' ? ', escluso l\'amplificatore' : '') : 'esclusi altoparlanti' + (S.xoModo === 'sub' ? ' e amplificatore' : '')}`;
+  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' : 'esclusi gli altoparlanti'}${AMPV && AMPV.sel ? ', con l\'amplificatore scelto' : ''}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
     it.map(x => `<tr><td>${x.url ? `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.art)}</a>` : esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
@@ -1153,7 +1287,7 @@ addEventListener('claude:export', e => {
 // ---------- 3D ----------
 const V3 = (() => { try {
   const box = $('v3d');
-  if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {}, crossover() {}, modo() {}, sel() {} }; }
+  if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {}, crossover() {}, amp() {}, modo() {}, sel() {} }; }
   $('v3dmsg').remove();
   const T = THREE, scene = new T.Scene();
   const cam = new T.PerspectiveCamera(35, 1, 0.01, 50);
@@ -1519,6 +1653,7 @@ const V3 = (() => { try {
     });
   }
   function vistaIniziale() {
+    if (S.vista3 === 'amp') { const dA = diagAmp || 0.4; cam.position.set(dA * 0.9, dA * 0.6, dA * 1.5); ctl.target.set(0, 0, 0); ctl.update(); return; }
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
     cam.position.set(diag * 1.55, diag * 0.75, diag * 1.9); ctl.target.set(0, 0, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
@@ -1526,7 +1661,7 @@ const V3 = (() => { try {
   function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
-  $('esploso').addEventListener('input', e => { if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
+  $('esploso').addEventListener('input', e => { if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
   $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); render(); });
   $('vistaModo').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; S.vista = v; salva();
     document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
@@ -1719,22 +1854,116 @@ const V3 = (() => { try {
     selXo(ref && ref !== selRef ? ref : null); render();
   });
   function modo() {
-    const xo = S.vista3 === 'xo';
-    if (grp) grp.visible = !xo; grpXo.visible = xo;
+    const xo = S.vista3 === 'xo', am = S.vista3 === 'amp';
+    if (grp) grp.visible = !xo && !am; grpXo.visible = xo; grpAmp.visible = am;
     $('xoVuoto').hidden = !xo || !xoVuoto;
-    ren.clippingPlanes = !xo && S.vista === 'sezione' ? [taglio] : [];
-    $('esploso').value = xo ? (S.esplXo || 0) : S.esploso;
+    if (am && !grpAmp.children.length) { $('xoVuoto').hidden = false; $('xoVuoto').textContent = 'Nessun amplificatore scelto: guarda la lista qui sotto.'; } else $('xoVuoto').textContent = 'Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.';
+    ren.clippingPlanes = !xo && !am && S.vista === 'sezione' ? [taglio] : [];
+    $('esploso').value = xo ? (S.esplXo || 0) : am ? (S.esplAmp || 0) : S.esploso;
     render();
   }
+  // ---- Vista "Amplificatore": gli apparecchi scelti, con il coperchio che si alza con l'esploso ----
+  const grpAmp = new T.Group(); scene.add(grpAmp); grpAmp.visible = false;
+  const matAll = new T.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.45, metalness: 0.6 });
+  const matAllC = new T.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.35, metalness: 0.8 });
+  const matPcb = new T.MeshStandardMaterial({ color: 0x1f6e3a, roughness: 0.6 });
+  const matVetro = new T.MeshStandardMaterial({ color: 0xffd9a0, roughness: 0.1, transparent: true, opacity: 0.45, emissive: 0x803000, emissiveIntensity: 0.6 });
+  const matLed = new T.MeshStandardMaterial({ color: 0x3fa9f5, emissive: 0x3fa9f5, emissiveIntensity: 1.2 });
+  let coperchi = [], diagAmp = 0.4, ampPrimo = true;
+  function scritta(t, h) {
+    // targhetta larga quanto il testo (h = altezza in metri)
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); g.font = 'bold 48px system-ui, sans-serif';
+    const w = Math.ceil(g.measureText(t).width) + 48; cv.width = w; cv.height = 80;
+    g.fillStyle = 'rgba(20,18,15,0.88)'; g.beginPath(); g.roundRect ? g.roundRect(2, 2, w - 4, 76, 18) : g.rect(2, 2, w - 4, 76); g.fill();
+    g.fillStyle = '#ffd27a'; g.font = 'bold 48px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(t, 24, 42);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, transparent: true }));
+    sp.scale.set(h * w / 80, h, 1); sp.renderOrder = 10; return sp;
+  }
+  // un apparecchio: misure indicative per tipo
+  function apparecchio(a, ruolo) {
+    const g = new T.Group(), big = a.eur > 500 || /Hypex|SoundImpress|VMV|SHD|AMP-8/.test(a.m + a.n), valv = /valvol/.test(a.n);
+    let W, H, D;
+    if (a.tipo === 'auto') { W = a.ch === 1 ? 240 : 300; H = 55; D = 190; }
+    else if (a.piastra) { W = 250; H = 250; D = 120; }
+    else if (a.tipo === 'pre') { W = big ? 300 : 125; H = 45; D = 130; }
+    else if (a.tipo === 'dsp') { W = 165; H = 40; D = 120; }
+    else if (valv) { W = 320; H = 90; D = 260; }
+    else if (big) { W = 330; H = 85; D = 300; }
+    else { W = a.eur > 180 ? 200 : 150; H = 50; D = 160; }
+    const mat = big || a.tipo === 'auto' ? matAll : matAllC;
+    if (a.piastra) {
+      // piastra da incassare nel retro della cassa: pannello con manopole e alette di raffreddamento dietro
+      const pl = new T.Mesh(new T.BoxGeometry(mm(W), mm(H), mm(4)), matAll); pl.position.z = mm(2); g.add(pl);
+      for (let i = 0; i < 9; i++) { const al = new T.Mesh(new T.BoxGeometry(mm(3), mm(H * 0.55), mm(D * 0.7)), matAllC); al.position.set(mm(-W * 0.35 + i * W * 0.088), mm(H * 0.15), -mm(D * 0.35)); g.add(al); }
+      const box = new T.Mesh(new T.BoxGeometry(mm(W * 0.8), mm(H * 0.3), mm(D * 0.6)), matAll); box.position.set(0, -mm(H * 0.28), -mm(D * 0.3)); g.add(box);
+      { const e = scritta(`${a.m} ${a.n}`.replace(/ \(.*\)/, ''), 0.02); e.position.set(0, mm(H / 2 + 25), mm(10)); g.add(e); }
+      ['VOLUME', 'Hz', 'FASE'].forEach((t, i) => { const k = new T.Mesh(new T.CylinderGeometry(mm(11), mm(11), mm(12), 24), matAllC); k.rotation.x = Math.PI / 2; k.position.set(mm(-70 + i * 70), mm(70), mm(10)); g.add(k); const e = scritta(t, 0.014); e.position.set(mm(-70 + i * 70), mm(45), mm(16)); g.add(e); });
+      const led = new T.Mesh(new T.SphereGeometry(mm(3), 12, 8), matLed); led.position.set(mm(90), mm(105), mm(6)); g.add(led);
+      [-30, 30].forEach(x => { const r = new T.Mesh(new T.CylinderGeometry(mm(5), mm(5), mm(10), 16), x < 0 ? matRosso : matNeroM); r.rotation.x = Math.PI / 2; r.position.set(mm(x), -mm(60), mm(8)); g.add(r); });
+      const iec = new T.Mesh(new T.BoxGeometry(mm(30), mm(22), mm(8)), matNeroM); iec.position.set(mm(70), -mm(80), mm(6)); g.add(iec);
+      return { g, W, H, D, cop: null };
+    }
+    // telaio, frontale e coperchio
+    const base = new T.Mesh(new T.BoxGeometry(mm(W), mm(4), mm(D)), mat); base.position.y = mm(2); g.add(base);
+    [-1, 1].forEach(s => { const f = new T.Mesh(new T.BoxGeometry(mm(3), mm(H), mm(D)), mat); f.position.set(s * mm(W / 2 - 1.5), mm(H / 2), 0); g.add(f); });
+    const fr = new T.Mesh(new T.BoxGeometry(mm(W + 4), mm(H), mm(6)), mat); fr.position.set(0, mm(H / 2), mm(D / 2 + 3)); g.add(fr);
+    const re = new T.Mesh(new T.BoxGeometry(mm(W), mm(H), mm(3)), mat); re.position.set(0, mm(H / 2), -mm(D / 2 - 1.5)); g.add(re);
+    // interno: scheda, alimentazione, condensatori, dissipatore
+    const pcb = new T.Mesh(new T.BoxGeometry(mm(W * 0.85), mm(1.6), mm(D * 0.75)), matPcb); pcb.position.set(0, mm(10), 0); g.add(pcb);
+    if (big || valv) { const tor = new T.Mesh(new T.TorusGeometry(mm(Math.min(45, H * 0.4)), mm(Math.min(16, H * 0.15)), 14, 28), matRame); tor.rotation.x = Math.PI / 2; tor.position.set(-mm(W * 0.25), mm(14 + Math.min(16, H * 0.15)), -mm(D * 0.1)); g.add(tor); }
+    for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.CylinderGeometry(mm(8), mm(8), mm(Math.min(30, H - 18)), 16), matElet); c.position.set(mm(W * (big ? 0.05 : -0.2) + i * 18), mm(11 + Math.min(30, H - 18) / 2), mm(D * 0.15)); g.add(c); }
+    if (a.tipo !== 'pre' && a.tipo !== 'dsp') { const hs = new T.Mesh(new T.BoxGeometry(mm(W * 0.5), mm(Math.min(28, H - 16)), mm(8)), matAllC); hs.position.set(mm(W * 0.15), mm(11 + Math.min(28, H - 16) / 2), -mm(D * 0.25)); g.add(hs); }
+    const cop = new T.Group();
+    const top = new T.Mesh(new T.BoxGeometry(mm(W), mm(3), mm(D)), mat); cop.add(top);
+    if (a.tipo === 'auto') for (let i = 0; i < 12; i++) { const al = new T.Mesh(new T.BoxGeometry(mm(W * 0.9), mm(10), mm(3)), mat); al.position.set(0, mm(6), mm(-D / 2 + 12 + i * (D - 24) / 11)); cop.add(al); }
+    if (valv) [-1, 1].forEach(s => [0, 1].forEach(k => { const v = new T.Mesh(new T.CylinderGeometry(mm(11), mm(11), mm(48), 20), matVetro); v.position.set(s * mm(W * 0.2) + mm(k * 30), mm(26), mm(-20)); cop.add(v); }));
+    cop.position.y = mm(H + 1.5); g.add(cop);
+    // comandi e attacchi
+    if (a.tipo !== 'auto') {
+      const k = new T.Mesh(new T.CylinderGeometry(mm(Math.min(20, H * 0.33)), mm(Math.min(20, H * 0.33)), mm(14), 32), matAllC); k.rotation.x = Math.PI / 2; k.position.set(mm(W * 0.28), mm(H / 2), mm(D / 2 + 12)); g.add(k);
+      const led = new T.Mesh(new T.SphereGeometry(mm(2.5), 12, 8), matLed); led.position.set(-mm(W * 0.38), mm(H / 2), mm(D / 2 + 6.5)); g.add(led);
+      if (a.tipo !== 'pre' && a.tipo !== 'dsp') [-1, 1].forEach(s => [0, 1].forEach(k2 => { const b = new T.Mesh(new T.CylinderGeometry(mm(5), mm(5), mm(14), 14), k2 ? matNeroM : matRosso); b.rotation.x = Math.PI / 2; b.position.set(s * mm(W * 0.32) + mm(k2 * 16 * s), mm(H * 0.55), -mm(D / 2 + 6)); g.add(b); }));
+      [-1, 1].forEach(s => { const r = new T.Mesh(new T.CylinderGeometry(mm(4), mm(4), mm(10), 14), matOro); r.rotation.x = Math.PI / 2; r.position.set(s * mm(14), mm(H * 0.5), -mm(D / 2 + 5)); g.add(r); });
+    } else {
+      [-1, 1].forEach(s => { for (let i = 0; i < (s < 0 ? 3 : a.ch * 2); i++) { const b = new T.Mesh(new T.BoxGeometry(mm(8), mm(10), mm(8)), i % 2 ? matNeroM : matRosso); b.position.set(s * mm(W / 2 + 4), mm(H * 0.5), mm(-D / 2 + 25 + i * 18)); g.add(b); } });
+    }
+    const e = scritta((ruolo ? ruolo + ' · ' : '') + `${a.m} ${a.n}`.replace(/ \(.*\)/, ''), 0.02); e.position.set(0, mm(H + 32), mm(D / 2 + 20)); g.add(e);
+    return { g, W, H, D, cop };
+  }
+  function costruisciAmp(V) {
+    while (grpAmp.children.length) grpAmp.remove(grpAmp.children[0]);
+    coperchi = [];
+    if (!V || !V.sel) { modo(); return; }
+    const pila = [];
+    if (V.dsp) pila.push([V.dsp.a, 'DSP']);
+    if (V.pre) pila.push([V.pre.a, 'PRE']);
+    pila.push([V.sel.a, V.vieAlte.length ? 'WOOFER' : V.pre ? 'FINALE' : '']);
+    V.vieAlte.forEach(v => v.amp && pila.push([v.amp.a, v.via.toUpperCase()]));
+    // uno sopra l'altro come su un mobile, la piastra del sub in piedi; in auto uno accanto all'altro
+    let y = 0, maxW = 0, maxD = 0;
+    pila.forEach(([a, r]) => {
+      const o = apparecchio(a, r);
+      if (a.piastra) { o.g.position.set(0, mm(o.H / 2), 0); y = o.H; }
+      else { o.g.position.y = mm(y); y += o.H + 70; }
+      grpAmp.add(o.g); maxW = Math.max(maxW, o.W); maxD = Math.max(maxD, o.D);
+      if (o.cop) coperchi.push({ cop: o.cop, base: o.cop.position.y });
+    });
+    grpAmp.position.y = -mm(y) / 2;
+    diagAmp = Math.hypot(maxW, y, maxD) / 1000;
+    aggiornaAmp();
+    if (ampPrimo && S.vista3 === 'amp') { vistaIniziale(); ampPrimo = false; }
+    modo();
+  }
+  function aggiornaAmp() { const k = (+S.esplAmp || 0) * 0.09; coperchi.forEach(c => { c.cop.position.y = c.base + k; }); }
   window.__parti = () => parti;
   window.__partiXo = () => partiXo;
   return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
-    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
+    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, amp: V => { try { costruisciAmp(V); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; if (S.vista3 === 'amp') ampPrimo = true; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
   } catch (e) {
     const m = document.getElementById('v3dmsg') || document.createElement('div');
     m.id = 'v3dmsg'; m.textContent = 'Il 3D non è disponibile su questo dispositivo: tutti i calcoli e i disegni funzionano lo stesso.';
     if (!m.parentNode) $('v3d').appendChild(m);
-    return { costruisci() {}, finitura() {}, crossover() {}, modo() {}, sel() {} };
+    return { costruisci() {}, finitura() {}, crossover() {}, amp() {}, modo() {}, sel() {} };
   }
 })();
 
@@ -1836,6 +2065,15 @@ const INFO = {
   esploso: 'Allontana i pezzi per vedere come si monta la cassa.',
   vistaModo: 'Pieno: la cassa com\'è. Semitrasparente: vedi l\'interno attraverso i pannelli. Sezione: la cassa tagliata a metà.',
   flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.',
+  ampUso: 'Casa o auto cambia gli apparecchi proposti (in auto servono amplificatori a 12 V) e il calcolo del volume: l\'abitacolo piccolo rinforza molto i bassi.',
+  ampSpl: 'Il volume a cui vuoi arrivare dal punto d\'ascolto. Tranquillo: musica di sottofondo. Forte: festa in casa. Molto forte: quasi da concerto. Da qui nasce la potenza che serve.',
+  ampStanza: 'Più grande è la stanza, più potenza serve per lo stesso volume.',
+  ampDist: 'Quanto stai lontano dalle casse: ogni volta che la distanza raddoppia il volume scende di 6 dB.',
+  cavoL: 'Lunghezza di un cavo, dall\'amplificatore a una cassa. Serve per scegliere la sezione giusta: un cavo troppo sottile fa perdere potenza e controllo dei bassi.',
+  ampConf: 'Un integrato: un solo apparecchio con volume e ingressi. Pre + finale: il pre sceglie la sorgente e il volume, il finale dà la potenza (più qualità e flessibilità). Un finale per via: woofer e tweeter con amplificatori separati. DSP + finali: crossover elettronico, niente crossover passivo, tagli e livelli regolabili.',
+  ampTipo: 'Adatti al progetto mostra solo gli apparecchi giusti per questo altoparlante e per come vuoi amplificarlo. Gli altri tipi mostrano tutta la categoria, con il giudizio sulla potenza.',
+  ampOrd: 'Il più adatto prima mette in alto quelli con la potenza più vicina all\'ideale; puoi ordinare anche per prezzo o potenza.',
+  d_watt: 'La potenza continua (RMS) che l\'altoparlante regge, dalla sua scheda. Serve per consigliare l\'amplificatore giusto.',
   vista3: 'Cassa e altoparlanti: il 3D di tutto il progetto. Solo crossover: la basetta del filtro con i pezzi veri, le sigle (L1 bobine, C1 condensatori, R1 resistenze), lo schema elettrico e la lista dei componenti con codici e prezzi.',
   adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
   fullHp: 'Di partenza è acceso un 2° ordine Linkwitz-Riley; puoi cambiarlo o scegliere Nessuno. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
@@ -1864,18 +2102,22 @@ aggiungiInfo();
 
 // ---------- Cosa vedere: cassa o solo crossover ----------
 function vista3() {
-  const xo = S.vista3 === 'xo';
-  document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (xo ? 'xo' : 'cassa')));
-  $('vbarCassa').hidden = xo; $('xoVista').hidden = !xo;
-  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista)').forEach(el => { el.classList.toggle('nascostoXo', xo); });
-  const two = document.querySelector('#crossover .two') || $('xoPosto').querySelector('.two');
-  if (xo && two.parentElement !== $('xoPosto')) $('xoPosto').append(two);
-  if (!xo && two.parentElement === $('xoPosto')) $('crossover').querySelector('.wrap').append(two);
-  $('crossover').hidden = xo;
+  const v = ['xo', 'amp'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp';
+  document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am;
+  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista):not(#ampVista)').forEach(el => { el.classList.toggle('nascostoXo', v !== 'cassa'); });
+  const sposta = (sez, posto, dentro) => {
+    const two = document.querySelector('#' + sez + ' .two') || $(posto).querySelector('.two');
+    if (dentro && two.parentElement !== $(posto)) $(posto).append(two);
+    if (!dentro && two.parentElement === $(posto)) $(sez).querySelector('.wrap').append(two);
+    $(sez).hidden = dentro;
+  };
+  sposta('crossover', 'xoPosto', xo); sposta('amplificatore', 'ampPosto', am);
   if (!xo) { $('xoSel').hidden = true; V3.sel(null); }
   V3.modo();
+  if (am && P) amplificatore();
 }
-$('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); if (S.vista3 === 'xo') window.scrollTo({ top: $('v3d').getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' }); });
+$('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); if (S.vista3 !== 'cassa') window.scrollTo({ top: $('v3d').getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' }); });
 document.addEventListener('click', e => { const r = e.target.closest('tr[data-ref], li[data-ref]'); if (!r || e.target.closest('a')) return; V3.sel(r.dataset.ref); if (S.vista3 === 'xo') $('v3d').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 vista3();
 }

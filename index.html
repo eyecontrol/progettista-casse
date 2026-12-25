@@ -146,6 +146,10 @@ table.bom td{vertical-align:top}
 .xoVista h3,.xoVista h4,.xoVista p,.xoVista .big,.xoVista li,.xoVista td,.xoVista th,.xoVista label{color:var(--ink)}.xoVista .mut{color:var(--mut)}.xoVista{background:var(--bg)}
 .xoVista .two>*{min-width:0}.xoVista{overflow-wrap:anywhere}
 #xoVista{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+#vista3 button{padding-left:6px;padding-right:6px}
+.ampScelta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.ampScelta .card{margin:0;cursor:pointer}.ampScelta .card.sel{outline:3px solid var(--acc)}
+table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.giu-ok{color:#1d8a3a;font-weight:700}.giu-no,.giu-debole{color:#c0392b;font-weight:700}.giu-quasi,.giu-forte{color:#b9770e;font-weight:700}
+#ampVista{min-width:0;max-width:100%;width:100%;box-sizing:border-box}@media(min-width:1000px){.viewer>#ampVista{grid-column:2}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -157,7 +161,7 @@ table.bom td{vertical-align:top}
   <div class="hero">
    <div class="viewer">
      <div class="vista3d">
-    <div class="vgrp"><b class="vl" id="vista3L">Cosa vedere</b><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa">Cassa e altoparlanti</button><button type="button" data-v="xo">Solo crossover</button></div></div>
+    <div class="vgrp"><b class="vl" id="vista3L">Cosa vedere</b><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa">Cassa</button><button type="button" data-v="xo">Crossover</button><button type="button" data-v="amp">Amplificatore</button></div></div>
     <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div></div>
     <div id="xoSel" hidden></div>
     <div class="vbar">
@@ -176,6 +180,7 @@ table.bom td{vertical-align:top}
      </div></div>
     </div>
      </div>
+    <div id="ampVista" class="xoVista" hidden><h3 class="passo">L'amplificatore</h3><p class="mut">Tocca un amplificatore nella lista per vederlo nel 3D; con "Esploso" togli il coperchio e vedi dentro. L'aspetto è indicativo, le misure e i dati sono quelli dei negozi.</p><div id="ampPosto"></div></div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Cassa e altoparlanti".</p><div id="xoPosto"></div></div>
     <div class="spazio" id="sezioneBox">
      <h3 class="passo"><i>1</i>Che cosa vuoi costruire?</h3>
@@ -241,6 +246,7 @@ table.bom td{vertical-align:top}
        <label><span>Re Ω</span><input type="number" step="any" id="d_re" data-d="re"></label>
        <label><span>Le mH</span><input type="number" step="any" id="d_le" data-d="le"></label>
        <label><span>SPL dB/1W</span><input type="number" step="any" id="d_spl" data-d="spl"></label>
+       <label><span>Potenza W RMS</span><input type="number" step="any" id="d_watt" data-d="watt"></label>
        <label><span>Vol. driver L</span><input type="number" step="any" id="d_vd" data-d="vd" placeholder="auto"></label>
       </div>
       <label style="margin-top:8px"><span>Incolla qui la scheda tecnica, i valori vengono letti da soli</span><textarea id="incolla" placeholder="Fs 29.4 Hz  Qts 0.345  Vas 206 L ..."></textarea></label>
@@ -335,7 +341,7 @@ table.bom td{vertical-align:top}
 </header>
 
 <nav class="scroll" aria-label="Sezioni">
- <a href="#risposta">Risposta</a><a href="#misure">Misure</a><a href="#taglio">Taglio e DXF</a><a href="#imbottitura">Imbottitura</a><a href="#crossover">Crossover</a><a href="#acquisti">Acquisti</a><a href="#montaggio">Montaggio</a>
+ <a href="#risposta">Risposta</a><a href="#misure">Misure</a><a href="#taglio">Taglio e DXF</a><a href="#imbottitura">Imbottitura</a><a href="#crossover">Crossover</a><a href="#amplificatore">Amplificatore</a><a href="#acquisti">Acquisti</a><a href="#montaggio">Montaggio</a>
 </nav>
 
 <section class="band" id="risposta"><div class="wrap">
@@ -423,6 +429,32 @@ table.bom td{vertical-align:top}
  </div>
 </div></section>
 
+<section class="band" id="amplificatore"><div class="wrap">
+ <h2>Amplificatore</h2>
+ <div class="two">
+  <div id="ampDati"></div>
+  <div class="card" id="ampCtrl">
+   <h3 style="margin-top:0">Quanto forte vuoi suonare</h3>
+   <div class="g2">
+    <label><span>Dove</span><select id="ampUso" data-k="ampUso"><option value="">Come il progetto</option><option value="casa">Casa</option><option value="auto">Auto</option></select></label>
+    <label><span>Volume voluto</span><select id="ampSpl" data-k="ampSpl"><option value="basso">Tranquillo</option><option value="medio">Medio</option><option value="forte">Forte</option><option value="max">Molto forte</option></select></label>
+    <label id="ampStanzaL"><span>Stanza m²</span><input type="number" inputmode="numeric" id="ampStanza" data-k="ampStanza"></label>
+    <label id="ampDistL"><span>Distanza d'ascolto m</span><input type="number" step="any" inputmode="decimal" id="ampDist" data-k="ampDist"></label>
+    <label><span>Cavo casse, m</span><input type="number" step="any" inputmode="decimal" id="cavoL" data-k="cavoL"></label>
+    <label id="ampConfL"><span>Come amplificare</span><select id="ampConf" data-k="ampConf"><option value="integrato">Un integrato</option><option value="prefin">Pre + finale</option><option value="biamp">Un finale per via</option><option value="attivo">DSP + finali, attivo</option></select></label>
+   </div>
+   <h3>Cerca nella lista</h3>
+   <div class="g2">
+    <label><span>Tipo</span><select id="ampTipo" data-k="ampTipo"><option value="adatti">Adatti al progetto</option><option value="integrato">Integrati</option><option value="finale">Finali</option><option value="sub">Per subwoofer</option><option value="auto">Per auto</option><option value="pre">Preamplificatori</option><option value="dsp">DSP</option><option value="tutti">Tutti</option></select></label>
+    <label><span>Marca</span><select id="ampMarca" data-k="ampMarca"></select></label>
+    <label><span>Potenza minima W</span><input type="number" inputmode="numeric" id="ampPmin" data-k="ampPmin"></label>
+    <label><span>Prezzo massimo €</span><input type="number" inputmode="numeric" id="ampEmax" data-k="ampEmax"></label>
+    <label style="grid-column:1/-1"><span>Ordina</span><select id="ampOrd" data-k="ampOrd"><option value="migliore">Il più adatto prima</option><option value="caro">Dal più caro</option><option value="economico">Dal più economico</option><option value="potente">Dal più potente</option></select></label>
+   </div>
+  </div>
+ </div>
+</div></section>
+
 <section class="band" id="acquisti"><div class="wrap">
  <h2 id="acqTitolo">Lista della spesa</h2>
  <div class="row" style="margin-bottom:12px"><button type="button" id="copiaAcq">Copia lista</button></div>
@@ -447,6 +479,7 @@ table.bom td{vertical-align:top}
 <script src="drivers.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="amp.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
