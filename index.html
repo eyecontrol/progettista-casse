@@ -130,6 +130,22 @@ legend.passo{padding:0}
 select{text-overflow:ellipsis}
 @media(max-width:520px){.g3.fin{grid-template-columns:repeat(2,minmax(0,1fr))}.g3.fin .col{grid-column:1/-1;order:3}.kfig{grid-template-columns:repeat(2,minmax(0,1fr))}.kfig b{font-size:22px}.hero{gap:16px}.seg button{padding:8px 10px}}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}#v3d{height:clamp(300px,80vw,460px)}}
+
+/* vista solo crossover */
+.vmodo button{background:#14120f;border:1px solid #3d3832;color:#f1ede6}.vmodo button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+#vista3L{color:#bdb5a8}
+#xoVuoto{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;color:#f1ede6;background:rgba(20,18,15,.85);border-radius:12px;padding:14px;font-size:15px}
+#xoSel{background:#26231f;color:#f1ede6;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}#xoSel a{color:#f0a35e}#xoSel span{color:#bdb5a8}
+.sigla{display:inline-block;min-width:2.4em;padding:0 6px;border-radius:6px;background:#26231f;color:#ffd27a;text-align:center;font-weight:700}
+.xoAcc{outline:2px solid var(--acc);outline-offset:-2px;background:rgba(240,163,94,.12)}
+.xoVista{background:var(--bg,#f6f3ee);color:var(--ink);border-radius:12px;padding:14px 16px;min-width:0}
+.xoVista .two{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+table.bom td{vertical-align:top}
+.nascostoXo{display:none!important}
+@media(min-width:1000px){.viewer>#xoVista{grid-column:2}}
+.xoVista h3,.xoVista h4,.xoVista p,.xoVista .big,.xoVista li,.xoVista td,.xoVista th,.xoVista label{color:var(--ink)}.xoVista .mut{color:var(--mut)}.xoVista{background:var(--bg)}
+.xoVista .two>*{min-width:0}.xoVista{overflow-wrap:anywhere}
+#xoVista{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -141,13 +157,15 @@ select{text-overflow:ellipsis}
   <div class="hero">
    <div class="viewer">
      <div class="vista3d">
-    <div id="v3d"><div id="v3dmsg">Carico il 3D…</div></div>
+    <div class="vgrp"><b class="vl" id="vista3L">Cosa vedere</b><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa">Cassa e altoparlanti</button><button type="button" data-v="xo">Solo crossover</button></div></div>
+    <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div></div>
+    <div id="xoSel" hidden></div>
     <div class="vbar">
      <label for="esploso" style="color:#bdb5a8">Esploso</label>
      <input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35">
      <button type="button" id="vista">Vista iniziale</button>
     </div>
-    <div class="vbar2">
+    <div class="vbar2" id="vbarCassa">
      <div class="vgrp"><b class="vl">Vista</b><div class="seg" id="vistaModo"><button type="button" data-v="pieno">Pieno</button><button type="button" data-v="trasp">Semitrasparente</button><button type="button" data-v="sezione">Sezione</button></div></div>
      <div class="vgrp"><b class="vl">Mostra nel 3D</b><div class="flags" id="flags">
       <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label>
@@ -158,6 +176,7 @@ select{text-overflow:ellipsis}
      </div></div>
     </div>
      </div>
+    <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Cassa e altoparlanti".</p><div id="xoPosto"></div></div>
     <div class="spazio" id="sezioneBox">
      <h3 class="passo"><i>1</i>Che cosa vuoi costruire?</h3>
      <div class="seg" id="sezione" style="margin-top:8px"><button type="button" data-v="sub">Solo sub</button><button type="button" data-v="comp">Altoparlanti e vie</button></div>
@@ -246,6 +265,7 @@ select{text-overflow:ellipsis}
       <label><span id="lH">Altezza</span><input type="number" inputmode="numeric" id="hFisso" data-k="hFisso"></label>
       <label><span id="lD">Profondità</span><input type="number" inputmode="numeric" id="dFisso" data-k="dFisso"></label>
      </div>
+     <label class="chk" id="adattaSpL"><input type="checkbox" id="adattaSp" data-k="adattaSp"> Tieni il suono adattando legno e imbottitura</label>
      <label class="chk" id="ottimizzaL"><input type="checkbox" id="ottimizza" data-k="ottimizza"> Riporta al suono ottimale con una camera morta interna</label>
      <p id="misNota" style="color:#f1ede6;font-size:15px;margin:8px 0 6px"></p>
      <div class="row">
@@ -370,6 +390,13 @@ select{text-overflow:ellipsis}
   <div class="card">
    <p id="xoRiassunto" style="margin:0 0 6px;font-weight:600"></p>
    <label id="xoModoL">Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option><option value="3vie">3 vie passivo, woofer + mid + tweeter</option></select></label>
+   <div id="xoFull" class="g2" style="margin-top:10px">
+    <label id="fullHpL">Passa alto<select id="fullHp" data-k="fullHp"><option value="no">Nessuno</option><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option></select></label>
+    <label id="fullFcL">Taglio passa alto Hz<input type="number" inputmode="numeric" id="fullFc" data-k="fullFc" placeholder="auto"></label>
+    <label class="chk" id="bscL" style="grid-column:1/-1"><input type="checkbox" id="bsc" data-k="bsc"> Compensazione baffle step</label>
+    <label id="bscDbL">Quanto compensare<select id="bscDb" data-k="bscDb"><option value="2">2 dB, vicino al muro</option><option value="3">3 dB</option><option value="4">4 dB, consigliato</option><option value="5">5 dB</option><option value="6">6 dB, lontano dai muri</option></select></label>
+    <label class="chk" id="zobelFullL" style="grid-column:1/-1"><input type="checkbox" id="zobelFull" data-k="zobelFull"> Rete Zobel</label>
+   </div>
    <div id="xo2" class="g2" style="margin-top:10px">
     <label><span id="lxoFc">Frequenza di taglio Hz</span><input type="number" id="xoFc" data-k="xoFc"></label>
     <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>

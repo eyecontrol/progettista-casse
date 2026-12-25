@@ -218,8 +218,56 @@
   }
 
   // ---------- Progetto completo ----------
+  // Misure esatte: prima di cambiare il suono si prova a recuperare il volume ottimale
+  // con lo spessore del legno (entro un limite di peso) e con l'imbottitura.
+  const SPESS_MDF = [12, 15, 16, 18, 19, 22, 25, 30];
   function progetta(inp) {
     if (inp.tipo === 'passabanda') return progettaPB(inp);
+    const fisse = inp.wFisso > 0 && inp.hFisso > 0 && inp.dFisso > 0;
+    const p0 = progetta0(inp);
+    if (!fisse || inp.adattaSp === false) return p0;
+    const vObj = p0.vObiettivo, t0 = inp.t;
+    const grezzo = q => q.camera ? q.vNet + q.camera.v : q.vNet; // volume utile senza camera morta
+    const vol = q => grezzo(q) * (q.kImb || 1);
+    let p = p0, motivo = null;
+    if (vol(p0) < vObj * 0.97) {
+      // cassa piccola: riempimento più denso (solo cassa chiusa, fino a +15 % di volume "acustico"), poi legno più sottile
+      const chiusa = inp.tipo === 'chiusa' && (MATERIALI[inp.materiale] || MATERIALI.poliestere).gL > 0;
+      const kPer = q => chiusa ? Math.min(1.15, vObj / Math.max(0.1, q.vNet)) : 1;
+      const k0 = kPer(p0);
+      let q = k0 > 1.005 ? progetta0(Object.assign({}, inp, { kImb: k0 })) : p0;
+      const tMin = vObj < 25 ? 12 : vObj < 80 ? 15 : 18;
+      if (vol(q) < vObj * 0.97) for (const t of SPESS_MDF.filter(x => x < t0 && x >= tMin).reverse()) {
+        let r = progetta0(Object.assign({}, inp, { t }));
+        if (r.vNet < q.vNet / (q.kImb || 1) * 1.01) continue; // il legno più sottile non dà volume: non serve
+        const k = kPer(r); if (k > 1.005) r = progetta0(Object.assign({}, inp, { t, kImb: k }));
+        q = r; if (vol(q) >= vObj * 0.97) break;
+      }
+      if (q !== p0 && vol(q) > vol(p0) * 1.01) { p = q; motivo = 'piccola'; }
+    } else if (grezzo(p0) > vObj * 1.03) {
+      // cassa grande: legno più spesso (più rigido) finché il peso non sale oltre il 50 %, poi la camera morta fa il resto
+      const tMax = Math.min(Math.floor(t0 * 1.5), vObj < 25 ? 22 : vObj < 80 ? 25 : 30);
+      const raw0 = inp.ottimizza ? progetta0(Object.assign({}, inp, { ottimizza: false })).vNet : p0.vNet;
+      let q = null;
+      for (const t of SPESS_MDF.filter(x => x > t0 && x <= tMax)) {
+        q = progetta0(Object.assign({}, inp, { t, ottimizza: false }));
+        if (q.vNet <= vObj * 1.03) break;
+      }
+      if (q && q.vNet < raw0 * 0.99) {
+        p = q.vNet <= vObj * 1.03 || !inp.ottimizza ? q : progetta0(Object.assign({}, inp, { t: q.t }));
+        motivo = 'grande';
+      }
+    }
+    if (motivo) {
+      p.adattato = { t0, t: p.t, kImb: p.kImb || 1, motivo };
+      const pz = [];
+      if (p.t !== t0) pz.push(`pannelli da ${p.t} mm invece di ${t0} mm`);
+      if ((p.kImb || 1) > 1.005) pz.push(`riempimento più denso, che fa "sentire" all'altoparlante ${Math.round((p.kImb - 1) * 100)} % di volume in più`);
+      if (pz.length) p.avvisi.unshift(`Per tenere il suono ottimale con le tue misure esatte ho usato ${pz.join(' e ')}.` + (motivo === 'grande' && p.camera ? ' Il volume che avanza ancora va nella camera morta.' : ''));
+    }
+    return p;
+  }
+  function progetta0(inp) {
     const d = inp.driver;
     const t = inp.t, tb = inp.doppio ? 2 * t : t;
     const AL = man => allineamento(d, inp.tipo, inp.suono, Object.assign({}, man, { rad: inp.radiatore }));
@@ -398,10 +446,12 @@
       } else if (tutteFisse || stretto) {
         vNet = it === 0 ? vN : (vNet + vN) / 2;
         const fbM = inp.manuale && inp.manuale.fb;
-        al = AL({ vb: vNet, fb: fbM || (reflex ? fbOttimale(d, vNet, inp.suono) : null) });
+        const vA = vNet * (inp.kImb || 1);
+        al = AL({ vb: vA, fb: fbM || (reflex ? fbOttimale(d, vA, inp.suono) : null) });
         if (reflex) port.spMin = areaCondotto(d, al.fb, port.vmax);
       }
       riv = rivestimento(dims, inp.materiale, inp.tipo, inp.suono);
+      if (inp.kImb > 1) riv.gL = Math.min(24, riv.gL * (1 + (inp.kImb - 1) * 4));
       vImb = riv.vSolido + (inp.tipo === 'chiusa' && riv.gL ? vNet * 0.7 * riv.gL / 1380 : 0);
       gross = vNet + vDrv + vPort + vBrace + vImb;
     }
@@ -499,6 +549,7 @@
           if (fori.tubi) fori.tubi.forEach(tu => { zMax = Math.min(zMax, tu.x - tu.d / 2 - 10); });
           if (fori.pr) fori.pr.forEach(q => { zMax = Math.min(zMax, q.x - q.d / 2 - 15); });
           if (cm) zMax = Math.min(zMax, fori.mid.x - cm.Wo / 2 - 10);
+          zMax -= t; // il divisorio ha il suo spessore: deve restare tutto fuori dai fori
           const zNec = (extra - tolto) * 1e6 / (Ha * Da);
           const zs = extra - tolto > vNet * 0.03 ? Math.min(zNec, zMax) : 0;
           const zsOk = zs > t + 5 ? zs : 0;
@@ -582,7 +633,7 @@
 
     return {
       inp, d, al, ebp: e, term, vNet, vDrv, vPort, vBrace, gross, vReale, int: dims, ext, t, tb,
-      port, brace, hBaffle, yBaffle0, slotH, fori, pannelli: P, avvisi, tutteFisse, forzati, stretto, riv, vImb, vObiettivo, f3Obiettivo, camera, mid, camMid: cm
+      port, brace, hBaffle, yBaffle0, slotH, fori, pannelli: P, avvisi, tutteFisse, forzati, stretto, riv, vImb, vObiettivo, f3Obiettivo, camera, mid, camMid: cm, kImb: inp.kImb || 1
     };
   }
 
@@ -841,7 +892,7 @@
       if (out.uso === 'casa' && out.filtro === 'passivo') {
         const Z = d.re ? d.re * 1.25 : d.z;
         out.ord = xoFormule.lr2;
-        out.lpPass = xoFormule.lr2.lp(Z, lp).map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
+        out.lpPass = xoFormule.lr2.lp(Z, lp).map((c, i) => Object.assign(c, { com: commerciale(c.v, c.tipo), serie: i % 2 === 0 }));
         if (d.re && d.le) out.zobel = { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) };
         out.Z = Z;
       }
@@ -850,8 +901,22 @@
     // un altoparlante da solo: il suo filtro per affiancarlo agli altri dell'impianto
     if (xo.modo === 'solo') {
       const r = xo.ruolo, ord = xoFormule[xo.ordine] || xoFormule.lr2, Z = d.re ? d.re * 1.25 : d.z;
-      const com = l => l.map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
-      if (r === 'full' || r === 'coax') return { modo: 'solo', ruolo: r };
+      const com = l => l.map((c, i) => Object.assign(c, { com: commerciale(c.v, c.tipo), serie: i % 2 === 0 }));
+      if (r === 'full' || r === 'coax') {
+        // di norma collegamento diretto; a scelta passa alto (per affiancarlo a un sub e alleggerire il cono),
+        // compensazione del gradino di baffle e Zobel
+        const out = { modo: 'solo', ruolo: r, full: true, Z };
+        const re = d.re || d.z * 0.8;
+        if (xo.fullHp && xo.fullHp !== 'no') {
+          const o = xoFormule[xo.fullHp] || xoFormule.lr2;
+          out.fcHp = Math.round(xo.fullFc > 0 ? xo.fullFc : Math.max(80, Math.round(1.3 * (d.fs || 80) / 10) * 10));
+          out.ordHp = o; out.hp = com(o.hp(Z, out.fcHp));
+        }
+        if (xo.bsc && p.ext) out.bsc = bsc(re, p.ext.W, Math.min(6, Math.max(1, +xo.bscDb || 4)));
+        if (xo.zobelFull && d.re && d.le) out.zobel = { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) };
+        out.diretto = !out.hp && !out.bsc && !out.zobel;
+        return out;
+      }
       if (r === 'woofer') return { modo: 'solo', ruolo: r, ord, f: xo.fc, lp: com(ord.lp(Z, xo.fc)), Z };
       if (r === 'mid') {
         const hp = com(ord.hp(Z, xo.fc1)), lp = com(ord.lp(Z, xo.fc));
@@ -877,8 +942,8 @@
     }
     const f = xo.fc, ord = xoFormule[xo.ordine] || xoFormule.lr2;
     const Zw = d.re ? d.re * 1.25 : d.z;
-    const lp = ord.lp(Zw, f).map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
-    const hp = ord.hp(xo.twZ, f).map(c => Object.assign(c, { com: commerciale(c.v, c.tipo) }));
+    const lp = ord.lp(Zw, f).map((c, i) => Object.assign(c, { com: commerciale(c.v, c.tipo), serie: i % 2 === 0 }));
+    const hp = ord.hp(xo.twZ, f).map((c, i) => Object.assign(c, { com: commerciale(c.v, c.tipo), serie: i % 2 === 0 }));
     let zobel = null;
     if (d.re && d.le) zobel = { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) };
     const att = Math.max(0, xo.twSpl - (d.spl || xo.twSpl));
@@ -969,7 +1034,122 @@
     if (pan.finestra) rett(pan.finestra, pan.finestra, pan.a - 2 * pan.finestra, pan.b - 2 * pan.finestra);
   }
 
-  const api = { rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
+  // ---------- Componenti reali per il crossover ----------
+  // Codici e prezzi (euro, IVA esclusa, dic 2026) letti sulle pagine di soundimports.eu.
+  // url solo dove l'indirizzo della pagina prodotto è stato verificato.
+  const SI = 'https://www.soundimports.eu/en/';
+  const BOB = [
+    ['000-1557',.01,.07,20,4.09],['000-1234',.1,.14,18,4.92],['000-1090',.12,.27,21,4.50],['000-1051',.15,.17,18,5.33],['000-1815',.15,.22,20,4.50],
+    ['000-1289',.18,.2,18,6.16],['000-1276',.2,.2,18,5.74],['000-1507',.2,.12,15,9.88],['000-1109',.2,.29,20,4.92],['000-1278',.22,.2,18,6.16],
+    ['000-1528',.25,.33,20,5.33],['000-1446',.27,.23,18,6.57],['000-1313',.3,.25,18,6.98],['000-1832',.3,.35,20,5.33],['000-1071',.33,.15,15,10.29],
+    ['000-1679',.33,.25,18,6.98],['000-1746',.33,.29,18,6.98],['000-1310',.33,.17,15,11.12],['000-1417',.35,.17,15,13.18],['000-1204',.35,.38,20,5.33],
+    ['000-1104',.39,.29,18,6.98],['000-1839',.39,.42,20,5.74],['000-1189',.42,.18,15,12.77],['000-1281',.47,.32,18,7.81],['000-1518',.47,.21,15,14.42],
+    ['000-0887',.47,.25,17,9.46],['000-1401',.5,.33,18,9.46],['000-1678',.56,.36,18,7.81],['000-1848',.56,.51,20,5.33],['000-1967',.6,.36,18,7.81],
+    ['000-1850',.6,.52,20,6.16],['000-1997',.68,.43,18,9.05],['000-1854',.68,.25,15,15.25],['000-1305',.68,.32,17,11.94],['000-0013',.68,.19,14,20.21],
+    ['000-1144',.7,.4,18,8.22],['000-1285',.8,.43,18,9.05],['000-1973',.82,.44,18,9.46],['000-1897',.82,.27,15,16.90],['000-1953',.9,.46,18,9.05],
+    ['000-1239',1,.49,18,10.29],['000-1972',1,.5,18,9.88],['000-1096',1,.29,15,18.55],['000-1898',1,.3,15,18.97],['000-1094',1,.38,17,14.83],
+    ['000-1056',1,.71,20,7.40],['000-1078',1.1,.58,18,10.29],['000-1280',1.2,.56,18,9.88],['000-1467',1.2,.57,18,11.12],['000-1901',1.2,.6,18,10.70],
+    ['000-1336',1.2,.32,15,20.21],['000-1899',1.2,.34,15,19.38],['000-0021',1.3,.28,14,26.82],['000-1283',1.5,.63,18,11.12],['000-1469',1.5,.38,15,22.69],
+    ['000-0023',1.5,.3,14,28.88],['000-1306',1.6,1.15,21,7.40],['000-1942',1.8,.71,18,13.18],['000-1484',1.8,.42,15,23.51],['000-1063',2,.81,18,13.60],
+    ['000-1941',2.2,.8,18,14.42],['000-1495',2.2,.54,15,29.30],['000-1246',2.2,.47,15,27.23],['000-1940',2.5,.87,18,15.25],['000-1939',2.7,.9,18,16.07],
+    ['000-1802',2.7,.59,15,32.19],['000-0947',3,.57,15,30.95],['000-1070',3.3,1.03,18,16.07],['000-0034',3.3,.48,14,42.52],['000-0167',3.6,1.1,18,16.90],
+    ['000-1930',3.9,1.25,18,18.55],['000-1241',3.9,.65,15,35.91],['000-1240',4.7,1.33,18,20.21],['000-1187',4.7,.7,15,38.80],['000-1892',5,1.36,18,19.38],
+    ['000-1958',6,1.45,18,22.69],['000-1962',10,2.08,18,27.64],['000-0856',12,3.23,20,21.03]
+  ].map(([cod, v, dcr, awg, eur]) => ({ k: 'L', cod: 'Jantzen ' + cod, v, dcr, awg, eur, url: SI + 'jantzen-audio-' + cod + '.html', desc: `bobina in aria ${awg} AWG, ${String(dcr).replace('.', ',')} Ω` }));
+  const CON = [
+    ['001-0204',.15,.82],['001-02372',2,1.23],['001-0242',3.3,1.64],['001-0246',3.9,2.02],['001-0247',4.1,2.02],['001-0250',4.7,2.44],['001-0252',5.1,2.44],
+    ['001-0254',5.6,2.85],['001-0258',6.8,3.26],['001-0262',8.2,3.68],['001-0263',9.1,3.68],['001-0264',10,5.74],['001-0266',12,6.16],['001-0268',15,6.98],
+    ['001-0270',18,7.81],['001-0271',20,8.64],['001-0272',22,9.05],['001-0273',25,9.46],['001-0274',27,9.46],['001-0278',33,11.53],['001-0280',39,14.83],
+    ['001-0282',47,16.07],['001-0286',68,19.79],['001-0290',100,27.64],['001-0294',150,41.69],['001-0296',220,56.57]
+  ].map(([cod, v, eur]) => ({ k: 'C', cod: 'Jantzen ' + cod, v, eur, film: true, url: SI + 'jantzen-audio-' + cod + '.html', desc: 'condensatore in film polipropilene MKP 400 V, 5%' }))
+  .concat([[1.5,1.23],[2.2,2.02],[3.3,1.64],[4.7,2.19],[5.6,2.44],[6.8,2.69],[8.2,2.85],[10,4.09],[12,4.50],[15,5.17],[20,5.99],[27,7.40],[33,9.88],[47,12.93],[60,20.21]]
+    .map(([v, eur]) => ({ k: 'C', cod: 'Dayton DMPC-' + v, v, eur, film: true, url: null, desc: 'condensatore in film polipropilene 250 V, 5%' })));
+  const ELE = [['001-6135',10,1.23],['001-6156',39,2.02],['001-6165',68,2.44],['001-6171',100,3.26],['001-6177',150,4.09],['001-6180',220,4.92]]
+    .map(([cod, v, eur]) => ({ k: 'C', cod: 'Jantzen ' + cod, v, eur, url: SI + 'jantzen-audio-' + cod + '.html', desc: 'condensatore elettrolitico bipolare 100 V, 5%' }))
+    .concat([[10,1.64],[15,1.64],[22,2.06],[33,2.06],[47,2.88],[56,2.88],[68,3.51],[82,4.09],[100,4.09]]
+      .map(([v, eur]) => ({ k: 'C', cod: 'Mundorf ECAP100-' + v, v, eur, url: null, desc: 'condensatore elettrolitico bipolare 100 V, 5%' })));
+  const RES = [['Jantzen 002-0142',.75,5.33,'jantzen-audio-002-0142'],['Mundorf MR10-1,00',1,2.88,'mundorf-mr10-100'],['Jantzen 002-0427',2.2,1.23,'jantzen-audio-002-0427'],
+    ['Dayton DNR-2.4',2.4,1.99,null],['Mundorf MR10-2,70',2.7,2.88,'mundorf-mr10-270'],['Mundorf MR10-3,30',3.3,2.88,'mundorf-mr10-330'],['Mundorf MR10-3,90',3.9,2.88,'mundorf-mr10-390'],
+    ['Dayton DNR-4.0',4,1.99,'dayton-audio-dnr-40'],['Jantzen 002-0451',4.7,1.23,'jantzen-audio-002-0451'],['Mundorf MR10-5,60',5.6,2.88,'mundorf-mr10-560'],
+    ['Mundorf MR10-6,80',6.8,2.88,'mundorf-mr10-680'],['Mundorf MR10-8,20',8.2,2.88,'mundorf-mr10-820'],['Jantzen 002-0475',10,1.23,'jantzen-audio-002-0475'],
+    ['Jantzen 002-0229',15,5.33,'jantzen-audio-002-0229'],['Dayton DNR-16',16,1.99,'dayton-audio-dnr-16']]
+    .map(([cod, v, eur, u]) => ({ k: 'R', cod, v, eur, url: u ? SI + u + '.html' : cod === 'Dayton DNR-2.4' ? 'https://www.soundimports.eu/de/dnr-24.html' : null, desc: 'resistenza 10 W a filo' }));
+  const IVA = 1.22;
+
+  // sceglie il pezzo reale (o due/tre pezzi combinati) più vicino al valore calcolato.
+  // Bobine in serie al woofer/sub: conta anche la resistenza del filo. Le bobine e le resistenze si sommano in serie,
+  // i condensatori in parallelo.
+  function scegliPezzo(tipo, v, opz = {}) {
+    if (!(v > 0)) return null;
+    let cat = tipo === 'L' ? BOB : tipo === 'R' ? RES : (v > 60 && opz.elettrolitico !== false ? ELE.concat(CON) : CON);
+    if (tipo === 'C' && opz.elettrolitico) cat = ELE.concat(CON);
+    const pesoDcr = tipo === 'L' && opz.serieBassi ? 6 / (opz.re || 6) : 0;
+    const voto = parti => {
+      const s = parti.reduce((a, x) => a + x.v, 0), err = Math.abs(s - v) / v;
+      const dcr = parti.reduce((a, x) => a + (x.dcr || 0), 0);
+      return { parti, v: +s.toFixed(3), err, dcr, eur: parti.reduce((a, x) => a + x.eur, 0), voto: err * 100 * 2.5 + dcr * pesoDcr * 10 + parti.reduce((a, x) => a + x.eur, 0) * 0.12 + (parti.length - 1) * 4 };
+    };
+    let best = null;
+    const prova = parti => { const r = voto(parti); if (r.err <= 0.08 && (!best || r.voto < best.voto)) best = r; return r; };
+    cat.forEach(a => prova([a]));
+    if (!best || best.err > 0.05) {
+      for (let i = 0; i < cat.length; i++) for (let j = i; j < cat.length; j++) if (cat[i].v + cat[j].v < v * 1.09) prova([cat[i], cat[j]]);
+    }
+    if (!best && v > Math.max(...cat.map(x => x.v))) {
+      // valori grandi: tre pezzi, scelti in modo goloso dal più grande che ci sta
+      let rest = v; const parti = [];
+      for (let n = 0; n < 3 && rest > v * 0.03; n++) { const c = cat.filter(x => x.v <= rest * 1.04).sort((a, b) => b.v - a.v || a.eur - b.eur)[0]; if (!c) break; parti.push(c); rest -= c.v; }
+      if (parti.length) best = voto(parti);
+    }
+    return best;
+  }
+
+  // Distinta del crossover: assegna le sigle (L1, C1, R1…) su tutta la scheda, sceglie i pezzi reali
+  // e restituisce i rami nell'ordine dello schema elettrico.
+  function distinta(xo, d) {
+    if (!xo) return null;
+    const re = (d && d.re) || ((d && d.z) || 8) * 0.8;
+    const rami = [];
+    const ramo = (nome, carico, lista, extra = {}) => { if (lista && lista.length) rami.push(Object.assign({ nome, carico, el: lista.map(c => Object.assign({}, c)) }, extra)); };
+    const R = (v, serie) => ({ tipo: 'R', v, serie });
+    const zob = z => z ? [{ tipo: 'Z', serie: false, sub: [{ tipo: 'R', v: z.R }, { tipo: 'C', v: z.C }] }] : [];
+    const pad = l => l ? [R(l.R1, true), R(l.R2, false)] : [];
+    const bsc = b => b ? [{ tipo: 'P', serie: true, sub: [{ tipo: 'L', v: b.L }, { tipo: 'R', v: b.R }], bsc: true }] : [];
+    if (xo.modo === 'sub' && xo.lpPass) ramo('Subwoofer', 'Sub', [...xo.lpPass, ...zob(xo.zobel)], { bassi: true, elettro: true });
+    else if (xo.modo === 'solo' && xo.full) ramo(xo.ruolo === 'coax' ? 'Coassiale' : 'Full range', xo.ruolo === 'coax' ? 'Coax' : 'Full', [...bsc(xo.bsc), ...(xo.hp || []), ...zob(xo.zobel)], { bassi: true });
+    else if (xo.modo === 'solo') ramo(xo.ruolo === 'tweeter' ? 'Tweeter' : xo.ruolo === 'mid' ? 'Midrange' : 'Woofer', xo.ruolo === 'tweeter' ? 'Tweeter' : xo.ruolo === 'mid' ? 'Mid' : 'Woofer', xo.lp || xo.mid || xo.hp, { bassi: xo.ruolo === 'woofer' });
+    else if (xo.modo === '2vie' || xo.modo === '3vie') {
+      ramo('Woofer', 'Woofer', [...xo.lp, ...zob(xo.zobel)], { bassi: true });
+      if (xo.mid) ramo('Midrange', 'Mid', [...xo.mid, ...pad(xo.lpadMid)]);
+      ramo('Tweeter', 'Tweeter', [...xo.hp, ...pad(xo.lpad)]);
+    }
+    if (!rami.length) return null;
+    const n = { L: 0, C: 0, R: 0 }, righe = [];
+    const pezzo = (c, r, ruolo) => {
+      const sc = scegliPezzo(c.tipo, c.v, { serieBassi: r.bassi && c.serie !== false && ruolo !== 'shunt', re, elettrolitico: r.elettro && c.tipo === 'C' ? true : undefined });
+      c.ref = c.tipo + (++n[c.tipo]);
+      c.sc = sc; c.com = sc ? sc.v : c.v; c.ramo = r.nome; c.ruolo = ruolo;
+      righe.push(c);
+    };
+    rami.forEach(r => r.el.forEach((c, i) => {
+      if (c.serie == null) c.serie = i % 2 === 0;
+      if (c.sub) { c.sub.forEach(s => pezzo(s, r, c.tipo === 'Z' ? 'zobel' : 'bsc')); c.ref = c.sub.map(s => s.ref).join(c.tipo === 'P' ? '∥' : '+'); }
+      else pezzo(c, r, c.serie ? 'serie' : 'shunt');
+    }));
+    // bobine in serie ai bassi: quanto volume si perde per la resistenza del filo
+    righe.forEach(c => { if (c.tipo === 'L' && c.ruolo === 'serie' && c.sc && c.sc.dcr) c.perdita = +(20 * Math.log10((re + c.sc.dcr) / re)).toFixed(1); });
+    const tot = righe.reduce((a, c) => a + (c.sc ? c.sc.eur : 0), 0) * IVA;
+    return { rami, righe, tot: +tot.toFixed(2), iva: IVA };
+  }
+  // compensazione del gradino di baffle: L in parallelo a R, in serie all'altoparlante.
+  // Sopra f3 = 115 / larghezza (m) il frontale "rimanda" in avanti metà dell'energia: si attenua di db.
+  function bsc(re, larghezzaMm, db) {
+    const f3 = 115 / (larghezzaMm / 1000), R = re * (10 ** (db / 20) - 1);
+    const L = R * Math.sqrt(re / (re + R)) / (2 * Math.PI * f3) * 1000; // mH, centro della rampa a f3
+    return { f3: Math.round(f3), db, R: +R.toFixed(2), L: +L.toFixed(2) };
+  }
+
+  const api = { distinta, scegliPezzo, bsc, CATALOGO: { BOB, CON, ELE, RES }, rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
     velocita, fbOttimale, progetta, cameraMid, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
   if (typeof module !== 'undefined') module.exports = api; else g.Calc = api;
 })(this);

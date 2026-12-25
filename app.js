@@ -6,6 +6,7 @@ const n0 = v => Math.round(v).toLocaleString('it-IT');
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('it-IT');
 const n2 = v => (Math.round(v * 100) / 100).toLocaleString('it-IT');
 const eur = v => '€ ' + Math.round(v).toLocaleString('it-IT');
+const eur2 = v => '€ ' + v.toFixed(2).replace('.', ',');
 
 const DRIVER_BASE = [
   { nome: 'Scan-Speak 10F/8424G00', ruolo: 'full', fs: 90, qts: 0.37, qes: 0.41, vas: 2.1, sd: 36, xmax: 2.6, dout: '', cut: '', prof: '', nViti: '', dViti: '', cViti: '', z: 8, re: 5.8, le: 0.25, spl: 87.6, vd: 0.05 },
@@ -16,7 +17,7 @@ const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
-  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, ottimizza: true, attacchi: 'vaschetta',
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, vista3: 'cassa', fullHp: 'no', fullFc: '', bsc: false, bscDb: '4', zobelFull: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
   finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
@@ -71,7 +72,7 @@ function riempiForm() {
   $('esploso').value = S.esploso;
   document.querySelectorAll('[data-vis]').forEach(el => { el.checked = S.vis[el.dataset.vis] !== false; });
   document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.vista));
-  $('ottimizzaL').hidden = S.modoMis !== 'esatte';
+  $('ottimizzaL').hidden = S.modoMis !== 'esatte'; $('adattaSpL').hidden = S.modoMis !== 'esatte';
   $('frBox').hidden = !S.frDiv;
   aggiornaLibreria();
 }
@@ -455,14 +456,13 @@ function soloTweeter() {
   const d = driver(DER.main);
   P = null;
   const xo = Calc.crossover({ d: Object.assign({}, d, { z: num(S.twZ) || d.z || 6 }), inp: {} }, { modo: 'solo', ruolo: 'tweeter', ordine: S.xoOrd, fc: num(S.xoFc) || 3000, twZ: num(S.twZ) || 6 });
+  DIST = Calc.distinta(xo, Object.assign({}, d, { z: num(S.twZ) || d.z || 6 }));
+  V3.crossover(DIST);
   const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
   const hp = xo.hp.map(c => Object.assign({}, c, { lab: lab(c) }));
   $('xoDati').innerHTML = `<p class="big">${esc(S.twNome || 'Tweeter')}: passa alto ${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il tweeter non può ricevere i bassi: in serie va sempre almeno questo filtro passa alto, calcolato per ${n1(xo.Z)} Ω. Così puoi affiancarlo a un woofer o a casse che hai già. Foro sul pannello: Ø ${n0(num(S.twCut))} mm (bordo esterno Ø ${n0(num(S.twDout))} mm).</div>
-   <h3>Tweeter</h3>${schema(hp, 'Tweeter', null, null)}
-   <div class="scroll"><table class="stack"><thead><tr><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
-   ${hp.map(c => `<tr><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina in aria' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${c.lab}</td></tr>`).join('')}
-   </tbody></table></div>
+   ${bloccoXo()}
    <p>${xo.ord.inv ? 'Con questo filtro, se lo affianchi a un woofer con filtro dello stesso tipo, collega il tweeter a polarità invertita.' : 'Collega il tweeter con polarità normale.'}</p>`;
   $('avvisi').innerHTML = '';
   renderComp();
@@ -486,8 +486,8 @@ function input() {
     porta: { tipo: S.portaTipo, n: num(S.nTubi) || 1, vmax: num(S.vmax) || 17 },
     manuale: { vb: num(S.vbMan) || null, fb: num(S.fbMan) || null },
     ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
-    materiale: S.materiale, ottimizza: S.ottimizza !== false, attacchi: S.attacchi,
-    xo: { modo: S.xoModo, ruolo: DER.ruolo, uso: S.subUso, filtro: S.subFiltro, fcSub: num(S.subFc) || 80, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75, fc1: num(S.xoFc1) || 400,
+    materiale: S.materiale, ottimizza: S.ottimizza !== false, adattaSp: S.adattaSp !== false, attacchi: S.attacchi,
+    xo: { modo: S.xoModo, ruolo: DER.ruolo, uso: S.subUso, filtro: S.subFiltro, fcSub: num(S.subFc) || 80, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75, fc1: num(S.xoFc1) || 400, fullHp: S.fullHp, fullFc: num(S.fullFc), bsc: !!S.bsc, bscDb: num(S.bscDb) || 4, zobelFull: !!S.zobelFull,
       mid: S.xoModo === '3vie' ? { nome: S.midNome, z: num(S.midZ) || 8, spl: num(S.midSpl), dout: num(S.midDout) || 130, cut: num(S.midCut) || 100, prof: num(S.midProf) || 65, re: num(S.midRe), qts: num(S.midQts), vas: num(S.midVas), sd: num(S.midSd) } : null }
   };
 }
@@ -505,6 +505,8 @@ function ricalcola() {
   DER = deriva();
   aggiornaSezioni();
   const vie = S.xoModo === '2vie' || S.xoModo === '3vie', solo = S.xoModo === 'solo' && DER.ruolo !== 'full' && DER.ruolo !== 'coax';
+  const fullR = S.xoModo === 'solo' && (DER.ruolo === 'full' || DER.ruolo === 'coax');
+  $('xoFull').hidden = !fullR; $('fullFcL').hidden = S.fullHp === 'no' || !S.fullHp; $('bscDbL').hidden = !S.bsc;
   $('xo2').hidden = !vie && !solo; $('xo3').hidden = S.xoModo !== '3vie' && !(solo && DER.ruolo === 'mid');
   $('lxoFc').textContent = S.xoModo === '3vie' ? 'Taglio mid → tweeter Hz' : solo ? (DER.ruolo === 'woofer' ? 'Taglio passa basso Hz' : DER.ruolo === 'mid' ? 'Taglio alto del mid Hz' : 'Taglio passa alto Hz') : 'Frequenza di taglio Hz';
   if (DER.soloTw) { soloTweeter(); return; }
@@ -514,6 +516,7 @@ function ricalcola() {
   P = Calc.progetta(inp);
   P.imb = Calc.imbottitura(P);
   P.xo = Calc.crossover(P, inp.xo);
+  DIST = Calc.distinta(P.xo, P.d);
   const [SW, SH] = S.lastra.split('x').map(Number);
   P.nest = Calc.nesting(P.pannelli, SW, SH, num(S.kerf) || 4);
   P.peso = P.pannelli.reduce((s, p) => s + p.qta * p.a * p.b * p.sp, 0) / 1e9 * 750;
@@ -816,6 +819,88 @@ function schema(lista, carico, lpad, zobel) {
   const W = x + 110;
   return `<div class="scroll"><svg viewBox="0 0 ${W} 160" style="width:100%;min-width:${Math.min(560, W)}px;max-width:${W * 1.3}px;height:auto">${s}</svg></div>`;
 }
+// ---------- Crossover reale: sigle, schema, distinta componenti ----------
+let DIST = null;
+const valXo = (tipo, v) => tipo === 'L' ? `${n2(v)} mH` : tipo === 'C' ? `${n2(v)} µF` : `${n2(v)} Ω`;
+const NOME_XO = { L: 'Bobina', C: 'Condensatore', R: 'Resistenza' };
+function ruoloXo(c) {
+  if (c.ruolo === 'zobel') return c.tipo === 'R' ? 'Zobel, verso il −: con il condensatore accanto rende piatta l\'impedenza dell\'altoparlante agli acuti, così il filtro taglia dove deve.' : 'Zobel, in serie alla sua resistenza verso il −: lavora solo alle alte frequenze, dove la bobina mobile alza l\'impedenza.';
+  if (c.ruolo === 'bsc') return c.tipo === 'R' ? 'Compensazione baffle: abbassa medi e acuti per riequilibrarli con i bassi.' : 'Compensazione baffle, in parallelo alla resistenza: ai bassi la scavalca e lascia passare tutto il segnale.';
+  if (c.tipo === 'R') return c.ruolo === 'serie' ? 'Attenuatore (L-pad), in serie: abbassa il volume di questa via per pareggiarla alle altre.' : 'Attenuatore (L-pad), verso il −: tiene giusta l\'impedenza che vede il filtro.';
+  if (c.ruolo === 'serie') return c.tipo === 'L' ? 'In serie: lascia passare i bassi e frena gli acuti.' : 'In serie: blocca i bassi e lascia passare gli acuti.';
+  return c.tipo === 'C' ? 'Verso il −: scarica gli acuti che arrivano fin qui.' : 'Verso il −: scarica i bassi che arrivano fin qui.';
+}
+function codiciXo(c) {
+  if (!c.sc) return `<span class="mut">nessun pezzo standard vicino: cerca ${valXo(c.tipo, c.v)} ${c.tipo === 'C' ? 'in film' : c.tipo === 'L' ? 'in aria' : '10 W'}</span>`;
+  const g = {}; c.sc.parti.forEach(x => { (g[x.cod] = g[x.cod] || { x, n: 0 }).n++; });
+  const leg = c.tipo === 'C' ? ' in parallelo' : ' in serie';
+  return Object.values(g).map(({ x, n }) => `${n > 1 ? n + ' × ' : ''}${x.url ? `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.cod)}</a>` : esc(x.cod)} <span class="mut">(${valXo(c.tipo, x.v)})</span>`).join(' + ') + (c.sc.parti.length > 1 ? `<br><span class="mut">${c.sc.parti.length} pezzi${leg}</span>` : '');
+}
+function htmlDistinta(D) {
+  if (!D) return '';
+  const IVA = D.iva, righe = D.righe;
+  const tr = righe.map(c => `<tr data-ref="${c.ref}"><td><b class="sigla">${c.ref}</b></td><td>${esc(c.ramo)}</td><td>${NOME_XO[c.tipo]} ${c.tipo === 'L' ? (c.sc && c.sc.parti[0].awg ? 'in aria ' + c.sc.parti[0].awg + ' AWG' : 'in aria') : c.tipo === 'C' ? (c.sc && /elettrolitico/.test(c.sc.parti[0].desc) ? 'elettrolitico bipolare' : 'in film') : '10 W'}</td>
+    <td class="n">${valXo(c.tipo, c.v)}</td><td class="n">${c.sc ? valXo(c.tipo, c.sc.v) : '—'}</td><td>${codiciXo(c)}</td><td class="n">${c.sc ? c.sc.parti.length : 1}</td><td class="n">${c.sc ? eur2(c.sc.eur * IVA) : '—'}</td></tr>`).join('');
+  const pezzi = righe.reduce((a, c) => a + (c.sc ? c.sc.parti.length : 1), 0);
+  const perd = righe.filter(c => c.perdita >= 0.5);
+  return `<h3>Lista componenti</h3>
+   <div class="scroll"><table class="stack bom"><thead><tr><th>Sigla</th><th>Via</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Reale</th><th>Codice</th><th class="n">Pezzi</th><th class="n">Prezzo</th></tr></thead><tbody>${tr}
+   <tr><td colspan="6"><b>Totale per una cassa</b> (${pezzi} pezzi)</td><td></td><td class="n"><b>${eur2(D.tot)}</b></td></tr>
+   <tr><td colspan="6"><b>Per la coppia stereo</b></td><td></td><td class="n"><b>${eur2(D.tot * 2)}</b></td></tr></tbody></table></div>
+   <p class="mut">Codici e prezzi di soundimports.eu (dicembre 2026, IVA 22 % compresa, spedizione esclusa): controllali prima di ordinare. I codici con il link portano alla pagina del prodotto. "Reale" è il valore del pezzo che compri: sta entro il 5 % del calcolato, come la tolleranza dei componenti.${perd.length ? ` <b>Attenzione:</b> ${perd.map(c => `${c.ref} ha una resistenza del filo che toglie ${n1(c.perdita)} dB`).join(', ')}: con valori così grandi conviene una bobina con nucleo in ferrite di pari valore, con resistenza sotto 0,3 Ω.` : ''}</p>
+   <h3>Cosa fa ogni componente</h3>
+   <ul class="plain xoDesc">${righe.map(c => `<li data-ref="${c.ref}"><b class="sigla">${c.ref}</b> ${NOME_XO[c.tipo].toLowerCase()} ${c.sc ? valXo(c.tipo, c.sc.v) : valXo(c.tipo, c.v)}, ${esc(c.ramo.toLowerCase())}. ${ruoloXo(c)}</li>`).join('')}</ul>
+   <h3>Come montarlo</h3>
+   <ul class="plain">
+    <li>Basetta in multistrato o MDF da 6 mm, circa ${n0(D.bw || 200)} × ${n0(D.bd || 150)} mm: incolla i pezzi con colla a caldo o silicone e bloccali con fascette. Scrivi sulla basetta le sigle (L1, C1, R1…) accanto a ogni pezzo, come nel 3D.</li>
+    <li>Le bobine stanno ad almeno 5 cm l'una dall'altra e con gli assi a 90° (una sdraiata e una in piedi), così non si "parlano".</li>
+    <li>Collega i reofori dei componenti tra loro e salda a stagno; per ingresso e uscite usa cavo da 1,5 mm² (rosso per il +, nero per il −) e una morsettiera a vite.</li>
+    <li>Le resistenze da 10 W scaldano: tienile sollevate di qualche millimetro e lontane dai condensatori.</li>
+    <li>Fissa la basetta dentro la cassa vicino ai morsetti, su un pannello senza imbottitura sopra.</li>
+   </ul>`;
+}
+function schemaRamo(r) {
+  const top = 34, bot = 140, step = 130, ink = 'var(--ink)';
+  let x = 20, s = '';
+  const box = (c, mx, my, vert) => {
+    const w = vert ? 18 : 44, h = vert ? 44 : 18;
+    return `<rect x="${mx - w / 2}" y="${my - h / 2}" width="${w}" height="${h}" rx="${c.tipo === 'L' ? 9 : 2}" fill="var(--pan)" stroke="var(--acc)" stroke-width="2"/>`;
+  };
+  const lab = c => `${c.ref} ${valXo(c.tipo, c.com || c.v)}`;
+  const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="2"/>`;
+  const txt = (tx, ty, t, a) => `<text x="${tx}" y="${ty}" font-size="12.5" font-weight="700" fill="${ink}"${a ? ' text-anchor="middle"' : ''}>${t}</text>`;
+  r.el.forEach(c => {
+    if (c.tipo === 'P') { // due pezzi in parallelo, in serie alla linea
+      const a = c.sub[0], b = c.sub[1], y1 = top - 14, y2 = top + 22;
+      s += line(x, top, x + 20, top) + line(x + 20, y1, x + 20, y2) + line(x + step - 20, y1, x + step - 20, y2) + line(x + step - 20, top, x + step, top);
+      s += line(x + 20, y1, x + step - 20, y1) + line(x + 20, y2, x + step - 20, y2) + box(a, x + step / 2, y1, false) + box(b, x + step / 2, y2, false);
+      s += txt(x + step / 2, y1 - 13, lab(a), 1) + txt(x + step / 2, y2 + 25, lab(b), 1);
+      x += step;
+    } else if (c.tipo === 'Z') { // resistenza + condensatore in serie verso il −
+      const a = c.sub[0], b = c.sub[1], cx = x + 10;
+      s += line(x, top, cx, top) + line(cx, top, cx, bot) + box(a, cx, top + 30, true) + box(b, cx, bot - 28, true);
+      s += txt(cx + 14, top + 34, lab(a)) + txt(cx + 14, bot - 24, lab(b));
+      x += step - 20;
+    } else if (c.serie) {
+      s += line(x, top, x + step, top) + box(c, x + step / 2, top, false) + txt(x + step / 2, top - 14, lab(c), 1);
+      x += step;
+    } else {
+      const cx = x + 10;
+      s += line(x, top, cx, top) + line(cx, top, cx, bot) + box(c, cx, (top + bot) / 2, true) + txt(cx + 14, (top + bot) / 2 + 4, lab(c));
+      x += step - 20;
+    }
+  });
+  s += line(x, top, x + 20, top);
+  s += `<rect x="${x + 20}" y="${top - 10}" width="80" height="${bot - top + 20}" rx="8" fill="var(--mdf)"/><text x="${x + 60}" y="${(top + bot) / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1612">${esc(r.carico)}</text>`;
+  s = `<text x="2" y="${top + 5}" font-size="14" fill="${ink}">+</text><text x="2" y="${bot + 5}" font-size="14" fill="${ink}">−</text>` + line(12, top, 20, top) + line(12, bot, x + 20, bot) + s;
+  const W = x + 110;
+  return `<div class="scroll"><svg viewBox="0 0 ${W} 175" style="width:100%;min-width:${Math.min(560, W)}px;max-width:${W * 1.3}px;height:auto">${s}</svg></div>`;
+}
+function bloccoXo() {
+  if (!DIST) return '';
+  return `<h3>Schema elettrico</h3><p class="mut">Ogni via parte dai morsetti d'ingresso (+ in alto, − in basso). Le sigle sono le stesse del 3D e della lista.</p>` +
+    DIST.rami.map(r => `<h4 style="margin:10px 0 2px">${esc(r.nome)}</h4>${schemaRamo(r)}`).join('') + htmlDistinta(DIST);
+}
 function crossover() {
   const xo = P.xo, el = $('xoDati');
   const labC = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
@@ -835,8 +920,7 @@ function crossover() {
       const lp = xo.lpPass.map(c => Object.assign({}, c, { lab: labC(c) }));
       el.innerHTML = `<p class="big">Sub per casa: passa basso passivo a ${n0(xo.lp)} Hz</p>
        <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un filtro passivo ${esc(xo.ord.nome)} a ${n0(xo.lp)} Hz dentro la cassa, tra i morsetti e il sub, calcolato per ${n1(xo.Z)} Ω. Così il sub funziona con un amplificatore normale: le voci restano alle casse principali. Alle frequenze del sub la bobina è grande: prendila con nucleo in ferrite o lamierini e filo grosso (almeno 1,5 mm), perché la sua resistenza deve stare sotto 0,5 Ω. Il condensatore può essere elettrolitico bipolare.</div>
-       <h3>Subwoofer</h3>${schema(lp, 'Sub', null, xo.zobel)}
-       ${tabella(lp.map(c => rigaC(c, 'Sub')).join('') + (xo.zobel ? `<tr><td>Sub</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''))}
+       ${bloccoXo()}
        <p>Un amplificatore attivo resta la soluzione migliore: puoi regolare taglio, volume e fase. Il filtro passivo è comodo se hai solo un amplificatore stereo libero.</p>${prot}`;
       return;
     }
@@ -847,8 +931,20 @@ function crossover() {
   }
   if (xo.modo === 'solo') {
     const d = P.d, nome = esc(d.nome || RUOLI[xo.ruolo]);
-    if (!xo.lp && !xo.mid && !xo.hp) {
-      el.innerHTML = `<p class="big">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> ${xo.ruolo === 'coax' ? 'nessuno in più: il coassiale ha già il suo filtro per il tweeter, quindi i morsetti vanno direttamente al + e al − dell\'altoparlante.' : 'nessuno. Il full range copre da solo tutta la gamma: i morsetti vanno direttamente al + e al − dell\'altoparlante.'}</p>`;
+    if (xo.full) {
+      const base = xo.ruolo === 'coax' ? 'il coassiale ha già il suo filtro per il tweeter' : 'il full range copre da solo tutta la gamma';
+      if (xo.diretto) {
+        el.innerHTML = `<p class="big">${nome}: collegamento diretto.</p><p><b>Quale crossover mettere:</b> nessuno è obbligatorio, perché ${base}: i morsetti vanno direttamente al + e al − dell'altoparlante.</p>
+         <p>Puoi però aggiungere qui a destra un <b>passa alto</b> (per affiancarlo a un sub: il cono si muove meno e distorce meno), la <b>compensazione del baffle step</b> (bassi e medi più pieni lontano dalle pareti) e la <b>Zobel</b>. Lo schema e i componenti compaiono qui e nella vista "Solo crossover".</p>`;
+        return;
+      }
+      const pz = [];
+      if (xo.hp) pz.push(`un passa alto ${esc(xo.ordHp.nome)} a ${n0(xo.fcHp)} Hz: sotto questo taglio i bassi li fa il sub, il cono si muove meno, distorce meno e regge più volume`);
+      if (xo.bsc) pz.push(`la compensazione del baffle step: sopra circa ${n0(xo.bsc.f3)} Hz (frontale largo ${n0(P.ext.W)} mm) il suono si concentra in avanti e i bassi sembrano deboli; la rete abbassa medi e acuti di ${n1(xo.bsc.db)} dB, così l'equilibrio torna giusto (la sensibilità scende della stessa quantità)`);
+      if (xo.zobel) pz.push(`la Zobel, che rende piatta l'impedenza alle alte frequenze così il filtro lavora sul valore giusto`);
+      el.innerHTML = `<p class="big">${nome}: filtro facoltativo</p>
+       <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Di per sé ${base}, ma qui hai scelto ${pz.join('; ')}. Calcolato per ${n1(xo.Z)} Ω.${xo.hp ? ' Il taglio somma il suo effetto a quello della cassa: tienilo uguale al passa basso del sub.' : ''}</div>
+       ${bloccoXo()}`;
       return;
     }
     const lista = (xo.lp || xo.mid || xo.hp).map(c => Object.assign({}, c, { lab: labC(c) }));
@@ -856,13 +952,7 @@ function crossover() {
     const ramo = RUOLI[xo.ruolo];
     el.innerHTML = `<p class="big">${nome}: ${titolo}</p>
      <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Il filtro di questo ${ramo.toLowerCase()} da solo, calcolato per ${n1(xo.Z)} Ω, per affiancarlo agli altri altoparlanti del tuo impianto. Quando aggiungi gli altri con "+", il crossover diventa a 2 o 3 vie e si ricalcola tutto insieme.</div>
-     <h3>${ramo}</h3>${schema(lista, ramo, null, null)}
-     ${tabella(lista.map(c => rigaC(c, ramo)).join(''))}`;
-    return;
-  }
-  if (xo.modo === 'full') {
-    const d = P.d, z = d.re && d.le ? { R: +(1.25 * d.re).toFixed(1), C: +(d.le / 1000 / (1.25 * d.re) ** 2 * 1e6).toFixed(1) } : null;
-    el.innerHTML = `<p class="big">Collegamento diretto, senza crossover.</p><p><b>Quale crossover mettere:</b> nessuno. Il full range copre da solo tutta la gamma: i morsetti rosso e nero vanno direttamente al + e al − dell'altoparlante.${z ? ` Se suona aspro in alto, una rete Zobel da ${z.R} Ω in serie a ${z.C} µF, in parallelo al driver, rende l'impedenza più piatta.` : ' Inserisci Re e Le per calcolare un\'eventuale rete Zobel.'}</p>`;
+     ${bloccoXo()}`;
     return;
   }
   const lab = c => c.tipo === 'L' ? `${n2(c.com)} mH` : `${n2(c.com)} µF`;
@@ -874,14 +964,7 @@ function crossover() {
   if (tre) {
     el.innerHTML = `<p class="big">3 vie, ${esc(xo.ord.nome)}: ${n0(xo.f1)} Hz e ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un crossover passivo a 3 vie: il woofer lavora fino a ${n0(xo.f1)} Hz, il mid da ${n0(xo.f1)} a ${n0(xo.f)} Hz, il tweeter sopra ${n0(xo.f)} Hz. Impedenze: woofer ${n0(P.d.z)} Ω, mid ${n0(num(S.midZ))} Ω, tweeter ${n0(num(S.twZ))} Ω. Costruiscilo con i componenti qui sotto, o comprane uno già fatto con gli stessi tagli e impedenze. Il mid lavora nella sua camera chiusa, così il woofer non lo disturba.</div>
-   <h3>Woofer</h3>${schema(lp, 'Woofer', null, xo.zobel)}
-   <h3>Midrange (passa banda)</h3>${schema(md, 'Mid', xo.lpadMid, null)}
-   <h3>Tweeter</h3>${schema(hp, 'Tweeter', xo.lpad, null)}
-   <div class="scroll"><table class="stack"><thead><tr><th>Ramo</th><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
-   ${lp.map(c => riga(c, 'Woofer')).join('')}${md.map(c => riga(c, 'Mid')).join('')}${hp.map(c => riga(c, 'Tweeter')).join('')}
-   ${xo.zobel ? `<tr><td>Woofer</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''}
-   ${padRiga(xo.lpadMid, 'Mid')}${padRiga(xo.lpad, 'Tweeter')}
-   </tbody></table></div>
+   ${bloccoXo()}
    <ul class="plain">
     <li>${xo.invertiMid ? 'Collega il <b>mid a polarità invertita</b> (+ del filtro sul − del mid); woofer e tweeter normali.' : 'Collega tutti e tre gli altoparlanti con polarità normale.'}</li>
     <li>Camera del mid: ${P.camMid ? `${n2(P.camMid.vReal)} L interni (${P.camMid.W} × ${P.camMid.H} × ${P.camMid.D} mm), chiusa e riempita di ovatta senza pressarla.` : '—'}</li>
@@ -892,13 +975,7 @@ function crossover() {
   }
   el.innerHTML = `<p class="big">${esc(xo.ord.nome)} a ${n0(xo.f)} Hz</p>
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Quale crossover mettere.</b> Un crossover passivo a 2 vie, ${esc(xo.ord.nome)}, taglio a ${n0(xo.f)} Hz, per woofer da ${n0(P.d.z)} Ω e tweeter da ${n0(num(S.twZ))} Ω. Puoi costruirlo con i componenti qui sotto (consigliato: è calcolato per i tuoi driver) oppure comprarne uno già fatto con lo stesso taglio e le stesse impedenze. Va su una basetta avvitata all'interno del retro, vicino ai morsetti.</div>
-   <h3>Woofer</h3>${schema(lp, 'Woofer', null, xo.zobel)}
-   <h3>Tweeter</h3>${schema(hp, 'Tweeter', xo.lpad, null)}
-   <div class="scroll"><table class="stack"><thead><tr><th>Ramo</th><th>Sigla</th><th>Componente</th><th class="n">Calcolato</th><th class="n">Da comprare</th></tr></thead><tbody>
-   ${lp.map(c => riga(c, 'Woofer')).join('')}${hp.map(c => riga(c, 'Tweeter')).join('')}
-   ${xo.zobel ? `<tr><td>Woofer</td><td><b>Zobel</b></td><td>Resistenza 10 W + condensatore in serie</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td><td class="n">${n1(xo.zobel.R)} Ω + ${n1(xo.zobel.C)} µF</td></tr>` : ''}
-   ${xo.lpad ? `<tr><td>Tweeter</td><td><b>R1 / R2</b></td><td>Attenuatore −${n1(xo.lpad.att)} dB, resistenze 10 W</td><td class="n">${n2(xo.lpad.R1)} / ${n2(xo.lpad.R2)} Ω</td><td class="n">${n2(xo.lpad.R1)} / ${n2(xo.lpad.R2)} Ω</td></tr>` : ''}
-   </tbody></table></div>
+   ${bloccoXo()}
    <ul class="plain">
     <li>${xo.invertiTweeter ? 'Con questo filtro collega il tweeter a <b>polarità invertita</b> (+ del filtro sul − del tweeter).' : 'Collega il tweeter con polarità normale.'}</li>
     <li>Le formule usano impedenze costanti: woofer ${n1(P.d.re ? P.d.re * 1.25 : P.d.z)} Ω, tweeter ${n1(num(S.twZ))} Ω. ${xo.zobel ? 'La Zobel serve proprio a tenere piatta quella del woofer.' : 'Inserisci Re e Le del woofer per calcolare la Zobel.'}</li>
@@ -912,7 +989,7 @@ const PREZZO_M2 = { 12: 10, 16: 12, 18: 13, 19: 14, 22: 17, 25: 20, 30: 26 };
 function acquisti() {
   const p = P, refl = !!p.port, it = [];
   const pezzi = p.pannelli.reduce((s, x) => s + x.qta, 0);
-  const add = (art, q, dove, prezzo) => it.push({ art, q, dove, prezzo });
+  const add = (art, q, dove, prezzo, url) => it.push({ art, q, dove, prezzo, url });
   add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
   add('Servizio di taglio con sezionatrice', `circa ${pezzi * 2} tagli`, 'Rivendita legname / brico', pezzi * 2 * 0.8);
   add(`Altoparlante ${p.d.nome || ''}`.trim(), '1', 'Già tuo o negozio audio', num(S.drv.prezzo));
@@ -951,25 +1028,19 @@ function acquisti() {
   if (S.frDiv) { fin(S.finEff, S.finLuc, S.finCol, mq - aFr, ' per la cassa'); fin(S.frEff, S.frLuc, S.frCol, aFr, ' per il frontale'); }
   else fin(S.finEff, S.finLuc, S.finCol, mq, '');
   if (S.finLuc === 'lucido' || S.finLuc === 'laccato') add('Carta abrasiva ad acqua 600-1500 e polish per lucidare', '1 kit', 'Colorificio / autoricambi', 15);
-  if (S.xoModo === '2vie' || S.xoModo === '3vie') {
-    const xo = p.xo;
-    [...xo.lp, ...(xo.mid || []), ...xo.hp].forEach(c => add(c.tipo === 'L' ? `Bobina in aria ${n2(c.com)} mH, filo 1 mm` : `Condensatore poliestere ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 9 : 3));
-    if (xo.zobel) add(`Zobel: resistenza ${xo.zobel.R} Ω 10 W + condensatore ${xo.zobel.C} µF`, '1 + 1', 'Elettronica / online', 5);
-    if (xo.lpad) add(`Resistenze 10 W: ${xo.lpad.R1} Ω e ${xo.lpad.R2} Ω`, '1 + 1', 'Elettronica / online', 3);
-    add('Basetta in MDF o vetronite, fascette, stagno', '1', 'Elettronica', 6);
-  }
-  if (S.xoModo === 'solo' && (p.xo.lp || p.xo.mid)) {
-    (p.xo.lp || p.xo.mid).forEach(c => add(c.tipo === 'L' ? `Bobina in aria ${n2(c.com)} mH, filo 1 mm` : `Condensatore poliestere ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 9 : 3));
-  }
-  if (S.xoModo === 'sub' && p.xo.lpPass) {
-    p.xo.lpPass.forEach(c => add(c.tipo === 'L' ? `Bobina con nucleo ${n2(c.com)} mH, filo 1,5 mm o più (resistenza sotto 0,5 Ω)` : `Condensatore elettrolitico bipolare ${n2(c.com)} µF 100 V`, '1', 'Elettronica / online', c.tipo === 'L' ? 25 : 8));
-    add('Basetta in MDF, fascette, stagno', '1', 'Elettronica', 6);
+  if (DIST) {
+    DIST.righe.forEach(c => {
+      if (!c.sc) { add(`${c.ref}: ${NOME_XO[c.tipo].toLowerCase()} ${valXo(c.tipo, c.v)} (valore da cercare)`, '1', 'Negozio di componenti audio', c.tipo === 'L' ? 10 : 4); return; }
+      const g = {}; c.sc.parti.forEach(x => { (g[x.cod] = g[x.cod] || { x, n: 0 }).n++; });
+      Object.values(g).forEach(({ x, n }) => add(`${c.ref}: ${x.cod}, ${x.desc} ${valXo(c.tipo, x.v)}`, String(n), 'soundimports.eu', x.eur * n * DIST.iva, x.url));
+    });
+    add('Basetta in multistrato 6 mm, morsettiera a vite, cavo 1,5 mm² rosso e nero, fascette, stagno', '1', 'Elettronica / brico', 8);
   }
   if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
   $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' + (S.xoModo === 'sub' ? ', escluso l\'amplificatore' : '') : 'esclusi altoparlanti' + (S.xoModo === 'sub' ? ' e amplificatore' : '')}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
-    it.map(x => `<tr><td>${esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
+    it.map(x => `<tr><td>${x.url ? `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.art)}</a>` : esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
   acquisti.lista = it;
   const maps = q => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
@@ -1080,7 +1151,7 @@ addEventListener('claude:export', e => {
 // ---------- 3D ----------
 const V3 = (() => { try {
   const box = $('v3d');
-  if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {} }; }
+  if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {}, crossover() {}, modo() {}, sel() {} }; }
   $('v3dmsg').remove();
   const T = THREE, scene = new T.Scene();
   const cam = new T.PerspectiveCamera(35, 1, 0.01, 50);
@@ -1443,26 +1514,223 @@ const V3 = (() => { try {
       o.visible = S.vis[u.cat] !== false;
     });
   }
-  function vistaIniziale() { cam.position.set(diag * 1.55, diag * 0.75, diag * 1.9); ctl.target.set(0, 0, diag * 0.05); ctl.update(); }
+  function vistaIniziale() {
+    if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
+    cam.position.set(diag * 1.55, diag * 0.75, diag * 1.9); ctl.target.set(0, 0, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
   function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
-  $('esploso').addEventListener('input', e => { S.esploso = e.target.value; salva(); aggiorna(); render(); });
+  $('esploso').addEventListener('input', e => { if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
   $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); render(); });
   $('vistaModo').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; S.vista = v; salva();
     document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
     if (v === 'sezione' && +S.esploso > 0.15) { S.esploso = 0; $('esploso').value = 0; aggiorna(); }
-    applicaVista(); render(); });
+    applicaVista(); modo(); render(); });
   $('vista').addEventListener('click', () => { vistaIniziale(); render(); });
+  // ---- Vista "Solo crossover": la scheda con i pezzi reali, le sigle e il suo esploso ----
+  const mm = v => v / 1000;
+  const grpXo = new T.Group(); scene.add(grpXo); grpXo.visible = false;
+  const matLegnoXo = new T.MeshStandardMaterial({ color: 0xa47c4c, roughness: 0.9 });
+  const matFilm = new T.MeshStandardMaterial({ color: 0xe9c43a, roughness: 0.45 });
+  const matElet = new T.MeshStandardMaterial({ color: 0x1f2a44, roughness: 0.4 });
+  const matCer = new T.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.8 });
+  const matFlangia = new T.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.6 });
+  const matFiloR = new T.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5 });
+  const matFiloN = new T.MeshStandardMaterial({ color: 0x202020, roughness: 0.5 });
+  const matStagno = new T.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.3, metalness: 0.8 });
+  const matMors = new T.MeshStandardMaterial({ color: 0x2f7d4f, roughness: 0.6 });
+  let partiXo = [], diagXo = 0.3, xoPrimo = true, xoVuoto = true;
+  const testoTex = (t, col, bg) => {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = 256; cv.height = 96;
+    g.fillStyle = bg || 'rgba(20,18,15,0.88)'; g.beginPath(); g.roundRect ? g.roundRect(4, 4, 248, 88, 22) : g.rect(4, 4, 248, 88); g.fill();
+    g.fillStyle = col || '#ffd27a'; g.font = 'bold 56px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 52);
+    const tx = new T.CanvasTexture(cv); tx.anisotropy = 4; return tx;
+  };
+  const etichetta = (t, larg) => {
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: testoTex(t), depthTest: false, transparent: true }));
+    const w = larg || 0.03; sp.scale.set(w, w * 96 / 256, 1); sp.renderOrder = 10; return sp;
+  };
+  // misure indicative dei pezzi reali (mm)
+  function misura(c, x) {
+    if (c.tipo === 'L') { const od = Math.min(115, (26 + 15 * Math.sqrt(x.v)) * (x.awg && x.awg <= 15 ? 1.3 : 1)); return { od, h: od * 0.42 }; }
+    if (c.tipo === 'C') { const el = /elettrolitico/.test(x.desc || ''); return el ? { d: Math.min(35, 12 + 1.4 * Math.sqrt(x.v)), l: Math.min(60, 26 + 1.6 * Math.sqrt(x.v)), el } : { d: Math.min(55, 9 + 4 * Math.sqrt(x.v)), l: Math.min(78, 30 + 2.6 * Math.sqrt(x.v)) }; }
+    return { l: 48, d: 12 };
+  }
+  // un pezzo: gruppo con origine sul piano della basetta, ingombro (fx lungo x, fz lungo z)
+  function pezzoXo(c, x, piedi) {
+    const g = new T.Group(), M = misura(c, x); let fx, fz, alto;
+    const reoforo = (x1, x2, y) => { const l = Math.abs(x2 - x1); const r = new T.Mesh(new T.CylinderGeometry(0.0006, 0.0006, mm(l), 6), matStagno); r.rotation.z = Math.PI / 2; r.position.set(mm((x1 + x2) / 2), mm(y), 0); g.add(r); };
+    if (c.tipo === 'L') {
+      const R = M.od / 2, h = M.h, ri = R * 0.42;
+      const avv = new T.Mesh(new T.CylinderGeometry(mm(R), mm(R), mm(h * 0.86), 40, 1, true), matRame);
+      const tappo = new T.Mesh(new T.RingGeometry(mm(ri), mm(R), 40), matRame); tappo.rotation.x = -Math.PI / 2; tappo.position.y = mm(h * 0.43);
+      const nucleo = new T.Mesh(new T.CylinderGeometry(mm(ri), mm(ri), mm(h), 24), matFlangia);
+      const fl1 = new T.Mesh(new T.CylinderGeometry(mm(R * 1.06), mm(R * 1.06), mm(h * 0.07), 40), matFlangia); fl1.position.y = mm(h * 0.465);
+      const fl2 = fl1.clone(); fl2.position.y = -mm(h * 0.465);
+      const c1 = new T.Group(); [avv, tappo, nucleo, fl1, fl2].forEach(o => c1.add(o));
+      if (piedi) { c1.rotation.z = Math.PI / 2; c1.position.y = mm(R * 1.06); fx = h; fz = 2 * R * 1.06; alto = 2 * R * 1.06; }
+      else { c1.position.y = mm(h / 2); fx = fz = 2 * R * 1.06; alto = h; }
+      g.add(c1);
+      reoforo(-fx / 2 - 6, fx / 2 + 6, 1);
+    } else if (c.tipo === 'C') {
+      const cil = new T.Mesh(new T.CylinderGeometry(mm(M.d / 2), mm(M.d / 2), mm(M.l), 28), M.el ? matElet : matFilm);
+      cil.rotation.z = Math.PI / 2; cil.position.y = mm(M.d / 2); g.add(cil);
+      if (M.el) { const fascia = new T.Mesh(new T.CylinderGeometry(mm(M.d / 2 + 0.2), mm(M.d / 2 + 0.2), mm(M.l * 0.12), 28), matCer); fascia.rotation.z = Math.PI / 2; fascia.position.set(mm(M.l * 0.3), mm(M.d / 2), 0); g.add(fascia); }
+      fx = M.l; fz = M.d; alto = M.d; reoforo(-M.l / 2 - 8, M.l / 2 + 8, 1);
+    } else {
+      const b = new T.Mesh(new T.BoxGeometry(mm(M.l), mm(M.d), mm(M.d)), matCer); b.position.y = mm(M.d / 2 + 2); g.add(b);
+      fx = M.l; fz = M.d; alto = M.d + 2; reoforo(-M.l / 2 - 8, M.l / 2 + 8, 1);
+    }
+    g.traverse(o => { if (o.isMesh) o.userData.ref = c.ref; });
+    return { g, fx: fx + 16, fz, alto };
+  }
+  function filo(pts, mat) { // tratti dritti a filo della basetta
+    for (let i = 1; i < pts.length; i++) {
+      const [x1, z1] = pts[i - 1], [x2, z2] = pts[i], l = Math.hypot(x2 - x1, z2 - z1); if (l < 0.5) continue;
+      const f = new T.Mesh(new T.CylinderGeometry(0.0013, 0.0013, mm(l), 8), mat);
+      f.position.set(mm((x1 + x2) / 2), mm(4.3), mm((z1 + z2) / 2)); f.rotation.z = Math.PI / 2; f.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+      grpXo.add(f);
+    }
+  }
+  function morsXo(x, z, testo) {
+    const g = new T.Group(), b = new T.Mesh(new T.BoxGeometry(mm(16), mm(14), mm(26)), matMors); b.position.y = mm(7); g.add(b);
+    [-6, 6].forEach(dz => { const v = new T.Mesh(new T.CylinderGeometry(mm(3), mm(3), mm(2), 12), matStagno); v.position.set(0, mm(14.5), mm(dz)); g.add(v); });
+    const e = etichetta(testo, Math.max(0.034, diagXo * 0.1)); e.position.set(0, mm(30), 0); g.add(e);
+    g.position.set(mm(x), 0, mm(z)); grpXo.add(g);
+    g.userData = { base: g.position.clone(), su: 0.25, etich: e };
+    partiXo.push(g);
+  }
+  function crossoverXo(D) {
+    while (grpXo.children.length) grpXo.remove(grpXo.children[0]);
+    partiXo = []; selXo(null);
+    xoVuoto = !D;
+    if (!D) { modo(); return; }
+    // ogni via è una riga: in alto la linea del + con i pezzi in serie, sotto i pezzi verso il −, in fondo la linea del −
+    let zRiga = 0, larg = 0; const righe = [];
+    D.rami.forEach(r => {
+      const col = []; let piedi = false;
+      r.el.forEach(c => {
+        const sub = c.sub || [c], pz = [];
+        sub.forEach(s => (s.sc ? s.sc.parti : [{ v: s.v, desc: '' }]).forEach((x, k, arr) => {
+          const p = pezzoXo(s, x, s.tipo === 'L' && !c.serie ? !piedi : s.tipo === 'L' ? piedi : false);
+          if (s.tipo === 'L') piedi = !piedi;
+          p.ref = arr.length > 1 ? s.ref + String.fromCharCode(97 + k) : s.ref; p.c = s; pz.push(p);
+        }));
+        col.push({ c, pz, serie: c.tipo === 'P' ? true : c.tipo === 'Z' ? false : c.serie });
+      });
+      // larghezze delle colonne: i pezzi della stessa colonna si mettono uno dietro l'altro (asse z)
+      let x = 40; const cols = col.map(k => {
+        const w = Math.max(...k.pz.map(p => k.serie ? p.fx : p.fz)) + 14;
+        const o = { k, x0: x, w }; x += w; return o; });
+      const hS = Math.max(20, ...col.filter(k => k.serie).map(k => k.pz.reduce((a, p) => a + p.fz + 8, 0)));
+      const hP = Math.max(0, ...col.filter(k => !k.serie).map(k => k.pz.reduce((a, p) => a + p.fx + 8, 0)));
+      const hR = 14 + hS + (hP ? hP + 8 : 0) + 14;
+      righe.push({ r, cols, z0: zRiga, hS, hP, hR, xEnd: x });
+      larg = Math.max(larg, x + 46); zRiga += hR + 8;
+    });
+    const bw = Math.max(160, larg), bd = Math.max(110, zRiga + 4);
+    D.bw = bw; D.bd = bd;
+    // basetta con le scritte
+    const cv = document.createElement('canvas'), sc = Math.min(4, 2048 / Math.max(bw, bd)); cv.width = Math.round(bw * sc); cv.height = Math.round(bd * sc);
+    const gg = cv.getContext('2d'); gg.fillStyle = '#a98250'; gg.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 60; i++) { gg.strokeStyle = 'rgba(80,52,25,0.18)'; gg.lineWidth = 1 + (i % 3); gg.beginPath(); const y = (i * 37 % 100) / 100 * cv.height; gg.moveTo(0, y); gg.bezierCurveTo(cv.width / 3, y + 6, cv.width * 2 / 3, y - 6, cv.width, y + 3); gg.stroke(); }
+    gg.fillStyle = '#2a1708'; gg.font = `bold ${Math.round(9 * sc)}px system-ui, sans-serif`; gg.textBaseline = 'top';
+    const base = new T.Mesh(new T.BoxGeometry(mm(bw), mm(6), mm(bd)), [matLegnoXo, matLegnoXo, null, matLegnoXo, matLegnoXo, matLegnoXo]);
+    const x0 = -bw / 2, z0 = -bd / 2;
+    righe.forEach(R => {
+      const zBus = z0 + R.z0 + 14 + R.hS / 2, zMeno = z0 + R.z0 + R.hR - 7;
+      gg.fillText(R.r.nome.toUpperCase(), 6 * sc, (R.z0 + 3) * sc);
+      // linea del +: dai morsetti d'ingresso ai pezzi in serie fino all'uscita
+      let xc = x0 + 30; const segP = [];
+      R.cols.forEach(({ k, x0: cx, w }) => {
+        const xm = x0 + cx + w / 2;
+        if (k.serie) {
+          let zz = zBus - (k.pz.reduce((a, p) => a + p.fz + 8, 0) - 8) / 2;
+          k.pz.forEach((p, i) => {
+            const zc = zz + p.fz / 2; zz += p.fz + 8;
+            p.g.position.set(mm(xm), mm(3), mm(zc)); grpXo.add(p.g);
+            p.g.userData = { base: p.g.position.clone(), su: 1 + (i % 2) * 0.35, ref: p.ref, c: p.c };
+            partiXo.push(p.g);
+            if (k.pz.length > 1) filo([[xm - p.fx / 2, zBus], [xm - p.fx / 2, zc]], matFiloR), filo([[xm + p.fx / 2, zBus], [xm + p.fx / 2, zc]], matFiloR);
+            gg.fillText(p.ref, (xm - x0 - p.fx / 2 + 2) * sc, (zc - z0 + p.fz / 2 + 2) * sc);
+          });
+          segP.push([xc, xm - k.pz[0].fx / 2]); xc = xm + k.pz[0].fx / 2;
+        } else {
+          // verso il −: pezzi ruotati lungo z, uno sotto l'altro, tra la linea del + e quella del −
+          let zz = zBus + R.hS / 2 + 6;
+          k.pz.forEach((p, i) => {
+            const zc = zz + p.fx / 2; zz += p.fx + 8;
+            p.g.rotation.y = Math.PI / 2; p.g.position.set(mm(xm), mm(3), mm(zc)); grpXo.add(p.g);
+            p.g.userData = { base: p.g.position.clone(), su: 1.2 + (i % 2) * 0.35, ref: p.ref, c: p.c };
+            partiXo.push(p.g);
+            gg.fillText(p.ref, (xm - x0 + p.fz / 2 + 3) * sc, (zc - z0 - 4) * sc);
+          });
+          filo([[xm, zBus], [xm, zBus + R.hS / 2 + 6]], matFiloR); filo([[xm, zz - 8], [xm, zMeno]], matFiloN);
+        }
+      });
+      const xOut = x0 + R.xEnd + 14;
+      segP.push([xc, xOut]); segP.forEach(([a, b]) => filo([[a, zBus], [b, zBus]], matFiloR));
+      filo([[x0 + 30, zMeno], [xOut, zMeno]], matFiloN);
+      filo([[x0 + 22, zBus], [x0 + 30, zBus]], matFiloR); filo([[x0 + 22, zMeno], [x0 + 30, zMeno]], matFiloN);
+      morsXo(x0 + 14, (zBus + zMeno) / 2, 'IN');
+      morsXo(xOut + 10, (zBus + zMeno) / 2, R.r.carico.toUpperCase().slice(0, 7));
+    });
+    if (righe.length > 1) { const zA = z0 + righe[0].z0 + 14 + righe[0].hS / 2, zB = z0 + righe[righe.length - 1].z0 + 14 + righe[righe.length - 1].hS / 2; filo([[x0 + 24, zA], [x0 + 24, zB]], matFiloR); }
+    const tx = new T.CanvasTexture(cv); tx.anisotropy = 4;
+    base.material[2] = new T.MeshStandardMaterial({ map: tx, roughness: 0.85 });
+    base.position.y = mm(0); grpXo.add(base);
+    // tutto alzato di metà spessore: i pezzi poggiano sulla faccia superiore
+    diagXo = Math.hypot(bw, bd) / 1000;
+    partiXo.forEach(o => { if (o.userData.ref) { const e = etichetta(o.userData.ref, Math.max(0.03, diagXo * 0.085)); const bb = new T.Box3().setFromObject(o); e.position.set(0, bb.max.y - o.position.y + Math.max(0.012, diagXo * 0.04), 0); o.add(e); o.userData.etich = e; } });
+    diagXo = Math.hypot(bw, bd) / 1000;
+    aggiornaXo();
+    if (xoPrimo && S.vista3 === 'xo') { vistaIniziale(); xoPrimo = false; }
+    modo(); render();
+  }
+  function aggiornaXo() {
+    const e = +S.esplXo || 0, k = diagXo * 0.3 * e;
+    partiXo.forEach(o => { const u = o.userData; o.position.copy(u.base); o.position.y += k * (u.su || 1); });
+  }
+  let selRef = null;
+  function selXo(ref) {
+    selRef = ref;
+    partiXo.forEach(o => { const e = o.userData.etich; if (e && o.userData.ref) { e.material.map = testoTex(o.userData.ref, ref && o.userData.ref.startsWith(ref) ? '#1a0d06' : '#ffd27a', ref && o.userData.ref.startsWith(ref) ? '#f0a35e' : null); e.material.needsUpdate = true; } });
+    const box = $('xoSel'); if (!box) return;
+    if (!ref || !DIST) { box.hidden = true; return; }
+    const c = DIST.righe.find(r => r.ref === ref); if (!c) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<b class="sigla">${c.ref}</b> ${NOME_XO[c.tipo]} ${c.sc ? valXo(c.tipo, c.sc.v) : valXo(c.tipo, c.v)} · ${esc(c.ramo)} · ${codiciXo(c)}${c.sc ? ' · ' + eur2(c.sc.eur * DIST.iva) : ''}<br><span>${ruoloXo(c)}</span>`;
+    document.querySelectorAll('[data-ref]').forEach(el => el.classList.toggle('xoAcc', el.dataset.ref === ref));
+  }
+  const ray = new T.Raycaster(), pt = new T.Vector2(); let giu = null;
+  ren.domElement.addEventListener('pointerdown', e => { giu = [e.clientX, e.clientY]; });
+  ren.domElement.addEventListener('pointerup', e => {
+    if (S.vista3 !== 'xo' || !giu || Math.hypot(e.clientX - giu[0], e.clientY - giu[1]) > 6) return;
+    const r = ren.domElement.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(pt, cam);
+    const hit = ray.intersectObjects(grpXo.children, true).find(h => h.object.userData.ref || (h.object.parent && h.object.parent.userData && h.object.parent.userData.ref));
+    let ref = null; if (hit) { let o = hit.object; while (o && !(o.userData && o.userData.ref)) o = o.parent; ref = o && o.userData.ref.replace(/[a-z]$/, ''); }
+    selXo(ref && ref !== selRef ? ref : null); render();
+  });
+  function modo() {
+    const xo = S.vista3 === 'xo';
+    if (grp) grp.visible = !xo; grpXo.visible = xo;
+    $('xoVuoto').hidden = !xo || !xoVuoto;
+    ren.clippingPlanes = !xo && S.vista === 'sezione' ? [taglio] : [];
+    $('esploso').value = xo ? (S.esplXo || 0) : S.esploso;
+    render();
+  }
   window.__parti = () => parti;
-  return { costruisci: p => { try { costruisci(p); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } } };
+  window.__partiXo = () => partiXo;
+  return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
+    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
   } catch (e) {
     const m = document.getElementById('v3dmsg') || document.createElement('div');
     m.id = 'v3dmsg'; m.textContent = 'Il 3D non è disponibile su questo dispositivo: tutti i calcoli e i disegni funzionano lo stesso.';
     if (!m.parentNode) $('v3d').appendChild(m);
-    return { costruisci() {}, finitura() {} };
+    return { costruisci() {}, finitura() {}, crossover() {}, modo() {}, sel() {} };
   }
 })();
 
@@ -1563,7 +1831,14 @@ const INFO = {
   xoFc1: 'La frequenza in cui il suono passa dal woofer al mid.',
   esploso: 'Allontana i pezzi per vedere come si monta la cassa.',
   vistaModo: 'Pieno: la cassa com\'è. Semitrasparente: vedi l\'interno attraverso i pannelli. Sezione: la cassa tagliata a metà.',
-  flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.'
+  flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.',
+  vista3: 'Cassa e altoparlanti: il 3D di tutto il progetto. Solo crossover: la basetta del filtro con i pezzi veri, le sigle (L1 bobine, C1 condensatori, R1 resistenze), lo schema elettrico e la lista dei componenti con codici e prezzi.',
+  adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
+  fullHp: 'Facoltativo. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
+  fullFc: 'Lascia vuoto per il valore automatico (1,3 volte la Fs, almeno 80 Hz). Con un sub usa lo stesso taglio del suo passa basso.',
+  bsc: 'Su un frontale stretto i bassi si spargono in tutte le direzioni e gli acuti vanno solo avanti: la cassa suona magra. Una bobina in parallelo a una resistenza, in serie all\'altoparlante, abbassa medi e acuti e rimette in equilibrio il suono.',
+  bscDb: 'Più vicino a un muro meno serve: 2-3 dB su una mensola, 4 dB su un mobile, 6 dB in mezzo alla stanza. La sensibilità scende della stessa quantità.',
+  zobelFull: 'Una resistenza e un condensatore verso il −, in parallelo all\'altoparlante: rendono piatta l\'impedenza alle alte frequenze. Servono Re e Le dell\'altoparlante.'
 };
 function aggiungiInfo() {
   Object.entries(INFO).forEach(([id, txt]) => {
@@ -1582,4 +1857,21 @@ function aggiungiInfo() {
   });
 }
 aggiungiInfo();
+
+// ---------- Cosa vedere: cassa o solo crossover ----------
+function vista3() {
+  const xo = S.vista3 === 'xo';
+  document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (xo ? 'xo' : 'cassa')));
+  $('vbarCassa').hidden = xo; $('xoVista').hidden = !xo;
+  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista)').forEach(el => { el.classList.toggle('nascostoXo', xo); });
+  const two = document.querySelector('#crossover .two') || $('xoPosto').querySelector('.two');
+  if (xo && two.parentElement !== $('xoPosto')) $('xoPosto').append(two);
+  if (!xo && two.parentElement === $('xoPosto')) $('crossover').querySelector('.wrap').append(two);
+  $('crossover').hidden = xo;
+  if (!xo) { $('xoSel').hidden = true; V3.sel(null); }
+  V3.modo();
+}
+$('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); if (S.vista3 === 'xo') window.scrollTo({ top: $('v3d').getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' }); });
+document.addEventListener('click', e => { const r = e.target.closest('tr[data-ref], li[data-ref]'); if (!r || e.target.closest('a')) return; V3.sel(r.dataset.ref); if (S.vista3 === 'xo') $('v3d').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+vista3();
 }
