@@ -111,6 +111,16 @@ footer{padding:24px max(4vw,16px);color:var(--mut);font-size:14px}
 .compCard .nm{font-weight:700;color:#f1ede6}
 .compCard .det{font-size:13px;color:#bdb5a8;margin-top:2px}
 .compCard .x{margin-left:auto;min-height:36px;padding:4px 10px}
+.compCard .bande{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.compCard label.mini{flex:1 1 60px;min-width:0;font-size:12px;margin:0;color:#bdb5a8}
+.compCard label.mini select,.compCard label.mini input{min-height:36px;padding:4px 8px;font-size:14px;width:100%}
+.nuovoRiga .nuovo{margin-left:0}.nuovo{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ff5a1f;color:#fff;font-size:11px;font-weight:700;line-height:1.4;vertical-align:middle;white-space:nowrap;letter-spacing:0;text-transform:none;cursor:pointer}
+.nuovo::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:1px}
+#vista3 button{position:relative}#vista3 .nuovo{position:absolute;top:-9px;right:-4px;margin:0;font-size:10px;z-index:2}
+.verdetto{border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:700;color:#fff}
+.verdetto.v-ok{background:#1d8a3a}.verdetto.v-quasi{background:#c47a0a}.verdetto.v-no{background:#c0392b}
+.badgeG{display:inline-block;padding:1px 8px;border-radius:999px;color:#fff;font-size:12px;font-weight:700}
+.badgeG.v-ok{background:#1d8a3a}.badgeG.v-quasi{background:#c47a0a}.badgeG.v-no{background:#c0392b}.badgeG.v-acc{background:#6b645b}
 .vista3d{display:flex;flex-direction:column;gap:12px}
 @media(min-width:1000px){.hero{max-width:none}.viewer{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);column-gap:28px;row-gap:12px;align-items:start}.vista3d{grid-column:1;grid-row:1/span 30;position:sticky;top:12px}.viewer>:not(.vista3d){grid-column:2;min-width:0}#v3d{height:min(64vh,660px)}}
 @media(min-width:1000px) and (max-height:700px){#v3d{height:54vh}}
@@ -194,6 +204,7 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
      <div id="compBox" style="margin-top:10px">
       <div id="compLista" class="compLista"></div>
       <label style="margin-top:8px"><span>Aggiungi un altoparlante</span><select id="compAdd"><option value="">+ Aggiungi…</option></select></label>
+      <label class="chk" id="camereL" style="margin-top:8px"><input type="checkbox" id="camere" data-k="camere"> Cassa divisa: ogni altoparlante nella sua camera</label>
      </div>
     </div>
     <form class="ctrl" id="formDrv" autocomplete="off">
