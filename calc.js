@@ -222,6 +222,44 @@
   // con lo spessore del legno (entro un limite di peso) e con l'imbottitura.
   const SPESS_MDF = [12, 15, 16, 18, 19, 22, 25, 30];
   function progetta(inp) {
+    const p = progetta1(inp);
+    if (p.bp || !inp.xo || !inp.xo.impila || !(inp.xo.modo === '2vie' || inp.xo.modo === '3vie')) return p;
+    p.moduli = moduli(p, inp.xo);
+    p.hTot = p.ext.H + p.moduli.reduce((a, md) => a + md.H, 0);
+    p.moduli.forEach(md => {
+      const tag = (nome, qta, a, b, extra) => p.pannelli.push(Object.assign({ nome: `Modulo ${md.nome}: ${nome}`, qta, a: Math.round(a), b: Math.round(b), sp: p.t, mod: md.k }, extra || {}));
+      tag('cielo e fondo', 2, md.W, md.D, { id: 'm' + md.k + 'cf' });
+      tag('fianchi', 2, md.Hi, md.D, { id: 'm' + md.k + 'fi' });
+      tag('frontale (con foro)', 1, md.Wi, md.Hi, { id: 'm' + md.k + 'fr', foroMod: md.foro });
+      tag('retro', 1, md.Wi, md.Hi, { id: 'm' + md.k + 're' });
+      const c = md.cam;
+      if (c) {
+        tag('camera interna, retro', 1, c.W, c.H, { id: 'm' + md.k + 'cr' });
+        tag('camera interna, fianchi', 2, c.D, c.H, { id: 'm' + md.k + 'cfi' });
+        tag('camera interna, cielo e fondo', 2, c.W + 2 * p.t, c.D + p.t, { id: 'm' + md.k + 'ccf' });
+      }
+    });
+    return p;
+  }
+  // Un modulo per il mid e uno per il tweeter, larghi e profondi come la cassa madre per impilarli.
+  // Volume: quello della camera chiusa ideale. Se il modulo è più grande, dentro c'è la camera chiusa
+  // incollata dietro al frontale (come nella cassa divisa) e il resto del modulo resta vuoto e sigillato.
+  function moduli(p, xo) {
+    const t = p.t, W = p.ext.W, D = p.ext.D, Wi = W - 2 * t, Di = D - 2 * t, out = [];
+    const crea = (k, nome, drv, alti) => {
+      const c = cameraMid(drv, t, alti), vb = c.vb;
+      let Hi = Math.max(drv.dout + 30, drv.cut + 40, alti ? 70 : 100), cam = null;
+      if (Wi * Hi * Di / 1e6 > vb * 1.2 && c.Do + 5 <= Di && c.Wo + 10 <= Wi) { cam = c; Hi = Math.max(Hi, c.Ho + 10); }
+      else Hi = Math.max(Hi, Math.ceil(vb * 1e6 / (Wi * Di)));
+      Hi = Math.round(Hi);
+      return { k, nome, W, D, Wi, Hi, Di, H: Hi + 2 * t, cam, vb: +vb.toFixed(2), vReal: +(cam ? cam.vReal : Wi * Hi * Di / 1e6).toFixed(2),
+        foro: { x: Wi / 2, y: Hi / 2, d: drv.cut, dout: drv.dout, prof: drv.prof } };
+    };
+    if (xo.modo === '3vie' && xo.mid) out.push(crea('mid', 'mid', { dout: xo.mid.dout, cut: xo.mid.cut, prof: xo.mid.prof, vas: xo.mid.vas, qts: xo.mid.qts, sd: xo.mid.sd }, false));
+    out.push(crea('tw', 'tweeter', { dout: xo.twDout, cut: xo.twCut, prof: xo.twProf || 35, vas: xo.twVas, qts: xo.twQts, sd: xo.twSd }, true));
+    return out;
+  }
+  function progetta1(inp) {
     if (inp.tipo === 'passabanda') return progettaPB(inp);
     const fisse = inp.wFisso > 0 && inp.hFisso > 0 && inp.dFisso > 0;
     const p0 = progetta0(inp);
@@ -299,8 +337,10 @@
     // verticale: il lato lungo del frontale è l'altezza; orizzontale: è la larghezza
     const orizz = inp.orient === 'orizzontale', posDrv = inp.posDrv || 'centro';
     const r = [orizz ? Math.min(r0[0], r0[1]) : Math.max(r0[0], r0[1]), orizz ? Math.max(r0[0], r0[1]) : Math.min(r0[0], r0[1]), r0[2]];
-    const tw = inp.xo && (inp.xo.modo === '2vie' || inp.xo.modo === '3vie') ? inp.xo : null;
-    const mid = inp.xo && inp.xo.modo === '3vie' && inp.xo.mid ? inp.xo.mid : null;
+    // casse impilabili: mid e tweeter vanno nei loro moduli, la cassa madre tiene solo il woofer
+    const imp = inp.xo && inp.xo.impila;
+    const tw = !imp && inp.xo && (inp.xo.modo === '2vie' || inp.xo.modo === '3vie') ? inp.xo : null;
+    const mid = !imp && inp.xo && inp.xo.modo === '3vie' && inp.xo.mid ? inp.xo.mid : null;
     const cm = mid ? cameraMid(mid, t) : null;
     // cassa divisa: anche il tweeter (o l'altoparlante che fa gli alti) ha la sua camera chiusa
     const ct = tw && inp.xo.camTw ? cameraMid({ dout: tw.twDout, cut: tw.twCut, prof: tw.twProf || 35, vas: tw.twVas, qts: tw.twQts, sd: tw.twSd }, t, true) : null;
@@ -1044,6 +1084,8 @@
 
   // Chiama cerchio/rettangolo per i fori di un pannello (coordinate del pannello, origine in basso a sinistra)
   function disegnaFori(p, pan, cerchio, rett) {
+    if (pan.foroMod) { cerchio(pan.foroMod.x, pan.foroMod.y, pan.foroMod.d); return; }
+    if (pan.mod) return;
     if (pan.fori && p.bp && pan.id !== 'dv') { p.fori.tubi.forEach(t => cerchio(t.x, t.y, t.d)); }
     else if (pan.fori) {
       const w = p.fori.woofer;

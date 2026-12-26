@@ -17,7 +17,7 @@ const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
-  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, camere: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, camere: false, impila: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
   finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
@@ -394,7 +394,8 @@ function aggiornaSezioni() {
   const comp = S.sezione === 'comp';
   document.querySelectorAll('#sezione button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sezione));
   $('subBox').hidden = comp; $('compBox').hidden = !comp;
-  $('camereL').hidden = !comp || !(S.xoModo === '2vie' || S.xoModo === '3vie');
+  $('camereL').hidden = $('impilaL').hidden = !comp || !(S.xoModo === '2vie' || S.xoModo === '3vie');
+  $('camere').disabled = !!S.impila; $('camereL').style.opacity = S.impila ? 0.5 : '';
   $('subFiltroL').hidden = S.subUso !== 'casa';
   $('sezNota').textContent = comp
     ? 'Parti da un altoparlante qualsiasi e aggiungine altri con "+": tweeter, midrange, woofer, full range o coassiale, fino a un 3 vie. Tocca una scheda per scegliere il modello dall\'archivio o scriverne i dati a mano.'
@@ -422,10 +423,13 @@ function riassuntoComp(c) {
     if (xo.full && !b) out.push(xo.diretto ? 'collegato diretto' : [xo.hp ? `passa alto ${n0(xo.fcHp)} Hz` : '', xo.bsc ? `baffle step −${n0(xo.bsc.db)} dB` : '', xo.zobel ? 'Zobel' : ''].filter(Boolean).join(' + '));
     else if (b) out.push(bTxt(b) + (xo.full && xo.bsc ? ` + baffle step −${n0(xo.bsc.db)} dB` : ''));
   } else if (v === 'medi') {
-    if (P.camMid) out.push(`camera chiusa ${n2(P.camMid.vReal)} L`);
+    const md = (P.moduli || []).find(x => x.k === 'mid');
+    if (md) out.push(`modulo separato ${md.W} × ${md.H} × ${md.D} mm, ${n2(md.vReal)} L`);
+    else if (P.camMid) out.push(`camera chiusa ${n2(P.camMid.vReal)} L`);
     out.push(b ? bTxt(b) : 'si attiva con chi fa gli alti');
   } else if (v === 'alti') {
-    out.push(P.camTw ? `camera chiusa ${n2(P.camTw.vReal)} L` : 'senza camera'); if (b) out.push(bTxt(b));
+    const mt = (P.moduli || []).find(x => x.k === 'tw');
+    out.push(mt ? `modulo separato ${mt.W} × ${mt.H} × ${mt.D} mm, ${n2(mt.vReal)} L` : P.camTw ? `camera chiusa ${n2(P.camTw.vReal)} L` : 'senza camera'); if (b) out.push(bTxt(b));
   }
   if (ord && (xo.modo === '2vie' || xo.modo === '3vie' || (xo.modo === 'solo' && (xo.lp || xo.mid || xo.hp)))) out.push(ord);
   return out.join(' · ');
@@ -550,7 +554,7 @@ function input() {
     ...(S.modoMis === 'esatte' ? { wFisso: num(S.wFisso), hFisso: num(S.hFisso), dFisso: num(S.dFisso) } : { maxW: num(S.wFisso), maxH: num(S.hFisso), maxD: num(S.dFisso) }), terminale: num(S.terminale) || 60,
     materiale: S.materiale, ottimizza: S.ottimizza !== false, adattaSp: S.adattaSp !== false, attacchi: S.attacchi,
     xo: { modo: S.xoModo, ruolo: DER.ruolo, uso: S.subUso, filtro: S.subFiltro, fcSub: num(S.subFc) || 80, fc: num(S.xoFc) || 2500, ordine: S.xoOrd, twZ: num(S.twZ) || 6, twSpl: num(S.twSpl) || 90, twDout: num(S.twDout) || 100, twCut: num(S.twCut) || 75, fc1: num(S.xoFc1) || 400, fullHp: S.fullHp, fullFc: num(S.fullFc), bsc: !!S.bsc, bscDb: num(S.bscDb) || 4, zobelFull: !!S.zobelFull,
-      ...(S.sezione === 'comp' ? bandeInput() : {}), camTw: S.sezione === 'comp' && !!S.camere, ...TWX,
+      ...(S.sezione === 'comp' ? bandeInput() : {}), camTw: S.sezione === 'comp' && !!S.camere && !S.impila, impila: S.sezione === 'comp' && !!S.impila, ...TWX,
       mid: S.xoModo === '3vie' ? { nome: S.midNome, z: num(S.midZ) || 8, spl: num(S.midSpl), dout: num(S.midDout) || 130, cut: num(S.midCut) || 100, prof: num(S.midProf) || 65, re: num(S.midRe), qts: num(S.midQts), vas: num(S.midVas), sd: num(S.midSd) } : null }
   };
 }
@@ -1038,7 +1042,7 @@ function crossover() {
    ${bloccoXo()}
    <ul class="plain">
     <li>${xo.invertiMid ? 'Collega il <b>mid a polarità invertita</b> (+ del filtro sul − del mid); woofer e tweeter normali.' : 'Collega tutti e tre gli altoparlanti con polarità normale.'}</li>
-    <li>Camera del mid: ${P.camMid ? `${n2(P.camMid.vReal)} L interni (${P.camMid.W} × ${P.camMid.H} × ${P.camMid.D} mm), chiusa e riempita di ovatta senza pressarla.` : '—'}</li>${P.camTw ? `<li>Camera del tweeter: ${n2(P.camTw.vReal)} L interni (${P.camTw.W} × ${P.camTw.H} × ${P.camTw.D} mm), chiusa, con la sua imbottitura: le vibrazioni del woofer non arrivano al tweeter.</li>` : ''}
+    <li>Camera del mid: ${P.camMid ? `${n2(P.camMid.vReal)} L interni (${P.camMid.W} × ${P.camMid.H} × ${P.camMid.D} mm), chiusa e riempita di ovatta senza pressarla.` : '—'}</li>${P.camTw ? `<li>Camera del tweeter: ${n2(P.camTw.vReal)} L interni (${P.camTw.W} × ${P.camTw.H} × ${P.camTw.D} mm), chiusa, con la sua imbottitura: le vibrazioni del woofer non arrivano al tweeter.</li>` : ''}${P.moduli ? P.moduli.map(md => `<li>Modulo ${md.nome} da impilare: esterno ${md.W} × ${md.H} × ${md.D} mm, ${n2(md.vReal)} L per l'altoparlante${md.cam ? ` (camera chiusa interna ${md.cam.W} × ${md.cam.H} × ${md.cam.D} mm, il resto del modulo resta vuoto e sigillato)` : ''}.</li>`).join('') + `<li>Altezza totale con i moduli impilati: ${n0(P.hTot)} mm.</li>` : ''}
     <li>Monta le bobine a 90° una dall'altra e ad almeno 5 cm, su una basetta fissata al retro.</li>
     <li>Un crossover passivo preciso si rifinisce misurando: usa questi valori come punto di partenza.</li>
    </ul>`;
@@ -1206,6 +1210,12 @@ function acquisti() {
   if (p.al.rad) { const q = p.al.rad; add(`Radiatore passivo ${String(q.pol).replace('.', ',')}" (Ø ${q.dout} mm), massa regolabile fino a ${n0(q.mms)} g, escursione almeno ${n1(q.xmax)} mm`, String(q.n), 'Negozio audio / online', q.n * [0, 30, 40, 55, 75, 95, 130, 180][Math.max(0, Calc.RADIATORI.findIndex(r => r[0] === q.pol) + 1)]); }
   if (S.xoModo === '2vie' || S.xoModo === '3vie') add('Tweeter' + (S.twNome ? ' ' + S.twNome : ''), '1', 'Negozio audio / online', 0);
   if (S.xoModo === '3vie') { add('Midrange' + (S.midNome ? ' ' + S.midNome : ''), '1', 'Negozio audio / online', 0); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
+  if (p.moduli) {
+    add(`Morsetti a molla o a vite per il retro dei moduli (${p.moduli.length} coppie)`, String(p.moduli.length), 'Elettronica / online', 3);
+    add(`Cavo 2 × 1,5 mm² dal crossover ai moduli, circa ${n1(p.moduli.length * 0.8)} m`, '1', 'Elettronica / brico', 2);
+    add('Piedini in gomma o feltro sotto ogni modulo (4 per modulo)', String(p.moduli.length * 4), 'Ferramenta', 3);
+    add(`Ovatta per l'interno dei moduli`, '1 sacchetto', 'Negozio audio / tessuti', 6);
+  }
   if (p.camTw) add(`Ovatta per la camera del tweeter (${n2(p.camTw.vReal)} L)`, '1 manciata', 'Negozio audio / tessuti', 0);
   if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
   if (refl && p.port.tipo === 'tubo' && p.port.piega) add(`Curva PVC a 90° Ø ${p.port.dia} mm per piegare il tubo`, String(p.port.n), 'Idraulica / brico', p.port.n * 3);
@@ -1283,6 +1293,7 @@ function montaggio() {
     `Incolla i due fianchi sul fondo, poi il retro tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
     refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` + (p.port.piega ? ` Il condotto è piegato a L: sulla fine della mensola incolla in piedi il pannello verticale (alto ${n0(p.port.piega.lv)} mm) a ${p.slotH} mm dal retro, usando gli stessi distanziali, e fissalo ai fianchi.` : '') : null,
     refl && p.port.tipo === 'tubo' ? (p.port.piega ? `I tubi sono piegati a L: taglia il tratto dritto a ${n0(p.port.piega.lh)} mm (misurati dalla faccia del frontale), monta la curva a 90° rivolta verso l'alto e aggiungi un tratto verticale di ${n0(p.port.piega.lv - p.port.dia / 2)} mm. Incolla il tubo nel foro del frontale e fissa il tratto verticale al retro con una fascetta.` : `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.`) : null,
+    p.moduli ? `Moduli impilabili: monta ogni modulo come una cassetta (cielo e fondo coprono i fianchi, frontale e retro incassati), con colla vinilica e viti. ${p.moduli.some(md => md.cam) ? 'Dentro, incolla la camera chiusa dietro al foro dell\'altoparlante e riempila di ovatta senza pressarla. ' : 'Riempi il modulo di ovatta senza pressarla. '}Fai i fori per i morsetti sul retro di ogni modulo e porta un cavo dal crossover (nella cassa del woofer) ai morsetti: la cassa del woofer ha bisogno di una seconda coppia di morsetti per l'uscita verso i moduli, oppure fai uscire i cavi da un passacavo sigillato. Appoggia i moduli uno sull'altro con piedini in gomma: mid sotto, tweeter in cima.` : null,
     p.camTw ? `Camera del tweeter: incolla retro, fianchi, cielo e fondo della camera (${p.camTw.W} × ${p.camTw.H} × ${p.camTw.D} mm interni) sul frontale interno, centrata sul foro del tweeter. Cavi in un foro piccolo sigillato col silicone, un po' di ovatta dentro.` : null,
     p.camMid ? `Camera del mid: incolla retro, fianchi, cielo e fondo della camera (${p.camMid.W} × ${p.camMid.H} × ${p.camMid.D} mm interni) sul frontale interno, centrata sul foro del mid. Fai passare i cavi del mid in un foro piccolo sigillato col silicone e riempi la camera di ovatta senza pressarla.` : null,
     p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
@@ -1505,6 +1516,7 @@ const V3 = (() => { try {
     const cap = new T.Mesh(new T.CylinderGeometry(0.0055, 0.006, 0.012, 24), colore); cap.position.y = h - 0.004; g.add(cap);
     return g;
   }
+  let hModV = 0;
   function costruisci(p) {
     if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
     grp = new T.Group(); parti = []; scene.add(grp);
@@ -1728,7 +1740,50 @@ const V3 = (() => { try {
       if (p.bp) vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF - tb - p.bp.dr - t - 8], [0, 0, 1], Math.min(t + 6, 25), [0, 0.4, -1], 1.2, 'vitiDriver');
       else vite([w.x - I.W / 2 + Math.cos(a) * w.cViti / 2, yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, zF + 8], [0, 0, -1], p.d.dout > 300 ? 50 : 25, [0, 0, 1], 2.6, 'vitiDriver');
     }
-    const nd = Math.hypot(We, He, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
+    // ---- moduli impilabili sopra la cassa madre: mid, poi tweeter in cima ----
+    let hMod = 0;
+    if (p.moduli) {
+      let y0 = He / 2;
+      p.moduli.forEach((md, j) => {
+        const Hm = md.H, yc = y0 + Hm / 2, Wi = md.Wi, Hi = md.Hi, nm = x => `mod${md.k}:${x}`;
+        // con l'esploso il modulo si alza tutto insieme e i suoi pannelli si aprono un poco
+        const su = (ox, oy, oz) => [ox * 0.5, 1.1 + j * 0.7 + oy * 0.5, oz * 0.5];
+        const fo = lastra(We, De, t, null, matFin); fo.rotation.x = -Math.PI / 2; parte(fo, [0, m(y0 + t / 2), 0], su(0, -1, 0), 1, nm('fondo'));
+        const ci = lastra(We, De, t, null, matFin); ci.rotation.x = -Math.PI / 2; parte(ci, [0, m(y0 + Hm - t / 2), 0], su(0, 1, 0), 1, nm('cielo'));
+        [-1, 1].forEach(sg => { const f = lastra(De, Hi, t, null, matFin); f.rotation.y = Math.PI / 2; parte(f, [m(sg * (We / 2 - t / 2)), m(yc), 0], su(sg, 0, 0), 1, nm(sg > 0 ? 'fiancoDx' : 'fiancoSx')); });
+        const re = lastra(Wi, Hi, t, null, matFin); re.rotation.y = Math.PI; parte(re, [0, m(yc), m(-De / 2 + t / 2)], su(0, 0, -1), 1, nm('retro'));
+        const fr = lastra(Wi, Hi, t, c => c(md.foro.x, md.foro.y, md.foro.d), matFin); parte(fr, [0, m(yc), m(De / 2 - t / 2)], su(0, 0, 1), 1, nm('frontale'));
+        const zi = De / 2 - t, c = md.cam;
+        if (c) {
+          const g = new T.Group(), add = (o, x, y, z) => { o.position.set(m(x), m(y), m(z)); g.add(o); };
+          add(lastra(c.W, c.H, t, null, matMdf2), 0, 0, zi - c.D - t / 2);
+          [-1, 1].forEach(sg => { const f = lastra(c.D, c.H, t, null, matMdf2); f.rotation.y = Math.PI / 2; add(f, sg * (c.W / 2 + t / 2), 0, zi - c.D / 2); });
+          [-1, 1].forEach(sg => { const f = lastra(c.W + 2 * t, c.D + t, t, null, matMdf2); f.rotation.x = -Math.PI / 2; add(f, 0, sg * (c.H / 2 + t / 2), zi - (c.D + t) / 2); });
+          parte(g, [0, m(yc), 0], su(0, 0, -0.4), 1, nm('camera'));
+        }
+        if (p.imb) { // ovatta soffice dietro al magnete
+          const Wc = c ? c.W : Wi, Hc = c ? c.H : Hi, Dc = c ? c.D : md.Di, dd = Math.min(Dc * 0.5, Dc - md.foro.prof - 8);
+          if (dd > 8) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wc - 6), m(Hc - 6), m(dd)), new T.MeshStandardMaterial({ color: new T.Color(p.imb.colore), roughness: 1, transparent: true, opacity: 0.45 }));
+            parte(nuv, [0, m(yc), m(zi - Dc + dd / 2 + 2)], su(0, 0, -0.4), 1, 'ovatta', 'imb'); }
+        }
+        if (md.k === 'mid') parte(altoparlante(md.foro.dout, md.foro.d, md.foro.prof), [0, m(yc), m(De / 2 + 4)], su(0, 0, 2), 1, nm('mid'), 'spk');
+        else {
+          const g = new T.Group();
+          const fl = new T.Mesh(new T.CylinderGeometry(m(md.foro.dout / 2), m(md.foro.dout / 2), 0.006, 48), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
+          const dome = new T.Mesh(new T.SphereGeometry(m(md.foro.d / 3), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matMag); dome.rotation.x = Math.PI / 2; g.add(dome);
+          const body = new T.Mesh(new T.CylinderGeometry(m(md.foro.d / 2), m(md.foro.d / 2), 0.04, 32), matNero); body.rotation.x = Math.PI / 2; body.position.z = -0.02; g.add(body);
+          parte(g, [0, m(yc), m(De / 2 + 3)], su(0, 0, 2), 1, nm('tweeter'), 'spk');
+        }
+        // morsetti sul retro del modulo
+        const at = new T.Group();
+        [[-0.0095, matRosso], [0.0095, matNeroM]].forEach(([x, mc]) => { const mo = morsetto(mc, 0.022); mo.rotation.x = -Math.PI / 2; mo.position.set(x, 0, 0); at.add(mo); });
+        parte(at, [0, m(yc), m(-De / 2)], su(0, 0, -1), 1, nm('attacchi'), 'spk');
+        y0 += Hm;
+      });
+      hMod = y0 - He / 2;
+    }
+    hModV = m(hMod) / 2;
+    const nd = Math.hypot(We, He + hMod, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
     diag = nd;
     finitura();
     aggiorna();
@@ -1745,7 +1800,7 @@ const V3 = (() => { try {
   function vistaIniziale() {
     if (S.vista3 === 'amp') { const dA = diagAmp || 0.4; cam.position.set(dA * 0.9, dA * 0.6, dA * 1.5); ctl.target.set(0, 0, 0); ctl.update(); return; }
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
-    cam.position.set(diag * 1.55, diag * 0.75, diag * 1.9); ctl.target.set(0, 0, diag * 0.05); ctl.update(); }
+    cam.position.set(diag * 1.55, diag * 0.75 + hModV, diag * 1.9); ctl.target.set(0, hModV, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
   function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(scene, cam); if (ctl.update()) render(); }); }
@@ -2155,6 +2210,7 @@ const INFO = {
   esploso: 'Allontana i pezzi per vedere come si monta la cassa.',
   vistaModo: 'Pieno: la cassa com\'è. Semitrasparente: vedi l\'interno attraverso i pannelli. Sezione: la cassa tagliata a metà.',
   flags: 'Mostra o nascondi i gruppi di pezzi nel 3D.',
+  impila: 'Mid e tweeter escono dalla cassa madre: ognuno ha la sua cassetta separata, larga e profonda come quella del woofer, da appoggiare sopra (prima il mid, in cima il tweeter). Le puoi staccare, spostare e orientare. Ogni modulo ha il volume giusto per il suo altoparlante, la sua imbottitura e i suoi morsetti sul retro; il crossover resta nella cassa del woofer e manda un cavo a ogni modulo. Sotto i moduli metti piedini in gomma o feltro per non trasmettere vibrazioni.',
   camere: 'Ogni altoparlante lavora nella sua camera chiusa, separata dalle altre, con la sua imbottitura: il woofer nella cassa principale, il mid e il tweeter (o chi fa i medi e gli alti, anche un full range o un coassiale) in camere piccole incollate dietro al frontale. Le vibrazioni e la pressione del woofer non arrivano agli altri coni. Il mid ha sempre la sua camera; con questa scelta la ha anche il tweeter.',
   ampUso: 'Casa o auto cambia gli apparecchi proposti (in auto servono amplificatori a 12 V) e il calcolo del volume: l\'abitacolo piccolo rinforza molto i bassi.',
   ampSpl: 'Il volume a cui vuoi arrivare dal punto d\'ascolto. Tranquillo: musica di sottofondo. Forte: festa in casa. Molto forte: quasi da concerto. Da qui nasce la potenza che serve.',
@@ -2194,6 +2250,7 @@ aggiungiInfo();
 const NOVITA = [
   { k: 'amp', dove: '#vista3 button[data-v=amp]', area: '#vista3 button[data-v=amp]' },
   { k: 'camere', dove: '#camereL', area: '#camereL' },
+  { k: 'impila', dove: '#impilaL', area: '#impilaL' },
   { k: 'bande', dove: '.compCard .bande', area: '.compCard .bande', prima: true },
   { k: 'verdetto', dove: '#ampDati .verdetto', area: '#ampDati .verdetto', uno: true }
 ];
