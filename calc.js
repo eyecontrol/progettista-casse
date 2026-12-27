@@ -221,7 +221,13 @@
   // Misure esatte: prima di cambiare il suono si prova a recuperare il volume ottimale
   // con lo spessore del legno (entro un limite di peso) e con l'imbottitura.
   const SPESS_MDF = [12, 15, 16, 18, 19, 22, 25, 30];
+  // sigle dei pannelli: A, B, C… (dopo la Z: AA, AB…); con più pezzi uguali A1, A2…
+  function lettera(i) { let s = ''; i++; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function sigle(P) { P.forEach((pan, i) => { pan.sigla = lettera(i); pan.pezzi = pan.qta > 1 ? Array.from({ length: pan.qta }, (_, k) => pan.sigla + (k + 1)) : [pan.sigla]; }); return P; }
   function progetta(inp) {
+    const p = progetta2(inp); sigle(p.pannelli); return p;
+  }
+  function progetta2(inp) {
     const p = progetta1(inp);
     if (p.bp || !inp.xo || !inp.xo.impila || !(inp.xo.modo === '2vie' || inp.xo.modo === '3vie')) return p;
     p.moduli = moduli(p, inp.xo);
@@ -1030,7 +1036,7 @@
   // ---------- Nesting dei pannelli su lastre ----------
   function nesting(pannelli, SW, SH, kerf) {
     const pezzi = [];
-    pannelli.forEach(p => { for (let i = 0; i < p.qta; i++) pezzi.push({ nome: p.nome, a: p.a, b: p.b }); });
+    pannelli.forEach(p => { for (let i = 0; i < p.qta; i++) pezzi.push({ nome: p.nome, a: p.a, b: p.b, sigla: p.pezzi ? p.pezzi[i] : '' }); });
     pezzi.forEach(p => { const lo = Math.max(p.a, p.b), hi = Math.min(p.a, p.b); p.w = lo; p.h = hi; });
     pezzi.sort((x, y) => y.h - x.h || y.w - x.w);
     const lastre = [];

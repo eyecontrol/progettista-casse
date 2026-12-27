@@ -565,6 +565,7 @@ function bandeInput() {
   if (DER && DER.mainC) { o.bSolo = bandaDi(DER.mainC); o.viaSolo = viaDi(DER.mainC); }
   return o;
 }
+const siglaTxt = x => !x.sigla ? '' : x.qta > 1 ? `${x.pezzi[0]}–${x.pezzi[x.pezzi.length - 1]}` : x.sigla;
 function valido(d) { return d.fs > 0 && d.qts > 0 && d.qes > 0 && d.vas > 0 && d.sd > 0 && d.xmax > 0; }
 
 let timer = null;
@@ -856,15 +857,15 @@ function taglio() {
   const tot = p.pannelli.reduce((s, x) => s + x.qta, 0);
   $('taglioTitolo').textContent = `${tot} pannelli in MDF ${p.t} mm, ${n2(p.nest.area)} m² in tutto`;
   $('tabTaglio').innerHTML = `<thead><tr><th>Pannello</th><th class="n">Q.tà</th><th class="n">Larghezza</th><th class="n">Altezza / prof.</th><th class="n">Spessore</th><th>Lavorazioni</th></tr></thead><tbody>` +
-    p.pannelli.map(x => `<tr><td><b>${esc(x.nome)}</b></td><td class="n">${x.qta}</td><td class="n">${x.a}</td><td class="n">${x.b}</td><td class="n">${x.sp}</td><td>${foriTesto(x).map(esc).join('<br>')}</td></tr>`).join('') + '</tbody>';
-  $('pannelli').innerHTML = p.pannelli.map(x => `<figure><figcaption>${esc(x.nome)}${x.qta > 1 ? ' × ' + x.qta : ''}</figcaption>${svgPannello(x)}<p class="mut" style="font-size:13px;margin:6px 0 0">${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') +
+    p.pannelli.map(x => `<tr><td><b>${esc(siglaTxt(x))}</b> ${esc(x.nome)}</td><td class="n">${x.qta}</td><td class="n">${x.a}</td><td class="n">${x.b}</td><td class="n">${x.sp}</td><td>${foriTesto(x).map(esc).join('<br>')}</td></tr>`).join('') + '</tbody>';
+  $('pannelli').innerHTML = p.pannelli.map(x => `<figure><figcaption><b>${esc(siglaTxt(x))}</b> ${esc(x.nome)}${x.qta > 1 ? ' × ' + x.qta : ''}</figcaption>${svgPannello(x)}<p class="mut" style="font-size:13px;margin:6px 0 0">${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') +
     `<figure><figcaption>Prima di tagliare</figcaption><p style="margin:0">Controlla con il calibro il diametro del foro e la profondità sul tuo altoparlante: i dati delle schede a volte differiscono dal pezzo reale. Il frontale va tagliato per ultimo, dopo la verifica.</p></figure>`;
   const [SW, SH] = S.lastra.split('x').map(Number);
   const fs = SW / 30;
   $('nesting').innerHTML = (p.nest.fuori.length ? `<div class="warn">Pannelli più grandi della lastra: ${p.nest.fuori.map(x => esc(x.nome)).join(', ')}</div>` : '') +
     `<p class="mut">Resa ${Math.round(p.nest.resa * 100)}%, con ${S.kerf} mm di lama tra i pezzi.</p><div class="panels">` +
     p.nest.lastre.map((L, i) => `<figure><figcaption>Lastra ${i + 1}</figcaption><svg viewBox="0 0 ${SW} ${SH}"><rect width="${SW}" height="${SH}" fill="var(--bg)" stroke="var(--ink)" stroke-width="${fs / 6}"/>` +
-      L.pos.map(q => { const nm = q.nome.replace(/\s*\(.*?\)/g, ''), f = Math.min(fs, q.h / 3, q.w * 0.92 / (0.56 * Math.max(nm.length, 9))); return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="var(--mdf)" stroke="var(--ink)" stroke-width="${fs / 8}"/><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${f}" text-anchor="middle" fill="#1a1612">${esc(nm)}</text><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + f * 1.2}" font-size="${f * 0.9}" text-anchor="middle" fill="#1a1612">${q.w}×${q.h}</text>`; }).join('') +
+      L.pos.map(q => { const nm = q.nome.replace(/\s*\(.*?\)/g, ''), f = Math.min(fs, q.h / 3, q.w * 0.92 / (0.56 * Math.max(nm.length, 9))); const fS = Math.min(q.h / 2.2, q.w / 2.2, f * 2.2); return `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="var(--mdf)" stroke="var(--ink)" stroke-width="${fs / 8}"/>${q.sigla ? `<text x="${q.x + fS * 0.25}" y="${q.y + fS * 0.95}" font-size="${fS}" font-weight="800" fill="#b8410f">${esc(q.sigla)}</text>` : ''}<text x="${q.x + q.w / 2}" y="${q.y + q.h / 2}" font-size="${f}" text-anchor="middle" fill="#1a1612">${esc(nm)}</text><text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + f * 1.2}" font-size="${f * 0.9}" text-anchor="middle" fill="#1a1612">${q.w}×${q.h}</text>`; }).join('') +
       `</svg></figure>`).join('') + '</div>';
 }
 
@@ -1358,7 +1359,7 @@ const nomeFile = () => (P.d.nome || 'cassa').replace(/[^a-z0-9]+/gi, '-').toLowe
 $('scaricaDxf').addEventListener('click', () => {
   if (!P) return;
   const dxf = Calc.dxf(P);
-  const csv = 'Pannello;Quantita;Larghezza mm;Altezza mm;Spessore mm;Lavorazioni\r\n' + P.pannelli.map(x => [x.nome, x.qta, x.a, x.b, x.sp, foriTesto(x).join(' / ')].join(';')).join('\r\n');
+  const csv = 'Sigla;Pannello;Quantita;Larghezza mm;Altezza mm;Spessore mm;Lavorazioni\r\n' + P.pannelli.map(x => [siglaTxt(x), x.nome, x.qta, x.a, x.b, x.sp, foriTesto(x).join(' / ')].join(';')).join('\r\n');
   scarica(nomeFile() + '-taglio.zip', zip([[nomeFile() + '-pannelli.dxf', dxf], [nomeFile() + '-disegni.html', disegniHtml()], [nomeFile() + '-lista-taglio.csv', csv]]), dxf);
 });
 $('copiaDxf').addEventListener('click', () => P && copia(Calc.dxf(P), 'DXF dei pannelli'));
@@ -1366,15 +1367,15 @@ function disegniHtml() {
   const st = '<style>svg{--mdf:#c49a6c;--ink:#111;--mut:#555;--pan:#fff;--acc2:#c43d0c;--line:#ccc;--bg:#fff}</style>';
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Disegni ${esc(P.d.nome)}</title>${st}<style>body{font-family:sans-serif}figure{page-break-inside:avoid;margin:0 0 24px}svg{max-width:100%;height:auto}</style></head><body><h1>${esc(P.d.nome)}: pannelli in mm</h1>` +
     `<figure>${$('schizzo').outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')}</figure>` +
-    P.pannelli.map(x => `<figure><h3>${esc(x.nome)} × ${x.qta} (${x.a} × ${x.b} × ${x.sp})</h3>${svgPannello(x)}<p>${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') + '</body></html>';
+    P.pannelli.map(x => `<figure><h3>${esc(siglaTxt(x))} ${esc(x.nome)} × ${x.qta} (${x.a} × ${x.b} × ${x.sp})</h3>${svgPannello(x)}<p>${foriTesto(x).map(esc).join('. ')}</p></figure>`).join('') + '</body></html>';
   return html;
 }
 $('scaricaSvg').addEventListener('click', () => P && scarica(nomeFile() + '-disegni.html', disegniHtml(), Calc.dxf(P)));
-$('copiaLista').addEventListener('click', () => P && copia(P.pannelli.map(x => `${x.nome}\t${x.qta}\t${x.a} x ${x.b}\tsp ${x.sp} mm${foriTesto(x).length ? '\t' + foriTesto(x).join('; ') : ''}`).join('\n'), 'Lista di taglio'));
+$('copiaLista').addEventListener('click', () => P && copia(P.pannelli.map(x => `${siglaTxt(x)}\t${x.nome}\t${x.qta}\t${x.a} x ${x.b}\tsp ${x.sp} mm${foriTesto(x).length ? '\t' + foriTesto(x).join('; ') : ''}`).join('\n'), 'Lista di taglio'));
 $('copiaAcq').addEventListener('click', () => P && copia(acquisti.lista.map(x => `${x.art}\t${x.q}\t${x.dove}\t${x.prezzo ? eur(x.prezzo) : ''}`).join('\n'), 'Lista della spesa'));
 addEventListener('claude:export', e => {
   if (!P) return;
-  e.detail.setRows('#tabTaglio', P.pannelli.map(x => ({ Pannello: x.nome, 'Q.tà': x.qta, Larghezza: x.a, 'Altezza / prof.': x.b, Spessore: x.sp, Lavorazioni: foriTesto(x).join('; ') })));
+  e.detail.setRows('#tabTaglio', P.pannelli.map(x => ({ Sigla: siglaTxt(x), Pannello: x.nome, 'Q.tà': x.qta, Larghezza: x.a, 'Altezza / prof.': x.b, Spessore: x.sp, Lavorazioni: foriTesto(x).join('; ') })));
 });
 
 // ---------- 3D ----------
@@ -1385,7 +1386,7 @@ const V3 = (() => { try {
   const T = THREE, scene = new T.Scene();
   const cam = new T.PerspectiveCamera(35, 1, 0.01, 50);
   const ren = new T.WebGLRenderer({ antialias: true, alpha: true });
-  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
   box.appendChild(ren.domElement);
   const ctl = new T.OrbitControls(cam, ren.domElement); ctl.enableDamping = true;
   scene.add(new T.HemisphereLight(0xfff3e0, 0x2a2018, 0.75));
@@ -1409,7 +1410,7 @@ const V3 = (() => { try {
   const matBase = new T.MeshStandardMaterial({ color: 0x2e6b3a, roughness: 0.7 });
   const matLinea = new T.LineBasicMaterial({ color: 0x5a4030 });
   const taglio = new T.Plane(new T.Vector3(-1, 0, 0), 0);
-  let grp = null, parti = [], diag = 1, primo = true;
+  let grp = null, parti = [], diag = 1, primo = true, sigleSp = [];
 
   // ---- Finiture: texture disegnate su canvas ----
   const hex2rgb = h => { const n = parseInt(String(h).replace('#', ''), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -1517,9 +1518,36 @@ const V3 = (() => { try {
     return g;
   }
   let hModV = 0;
+  // sigle dei pannelli (le stesse della lista di taglio) appoggiate sulla faccia esterna di ogni pannello
+  const NOME_PAN = { fondo: ['cf', 0], cielo: ['cf', 1], fiancoSx: ['fi', 0], fiancoDx: ['fi', 1], frontale: ['fr', 0], frontale2: ['fr2', 0], retro: ['re', 0],
+    mensola: ['ms', 0], mensolaV: ['mv', 0], rinforzo: ['rf', 0], cm: ['cm', 0], cm2: ['cm2', 0], cm3: ['cm3', 0], divisorio: ['dv', 0] };
+  function sigle3D(p) {
+    const per = id => p.pannelli.find(x => x.id === id);
+    const gruppo = ids => ids.map(per).filter(Boolean).map(x => x.qta > 1 ? x.pezzi.join(' ') : x.sigla).join(' ');
+    parti.forEach(o => {
+      const n = o.userData.nome || ''; let t = null;
+      const mm = n.match(/^mod(\w+):(\w+)$/);
+      if (mm) {
+        const k = mm[1], q = mm[2], tab = { fondo: ['cf', 0], cielo: ['cf', 1], fiancoSx: ['fi', 0], fiancoDx: ['fi', 1], retro: ['re', 0], frontale: ['fr', 0] };
+        if (tab[q]) { const x = per('m' + k + tab[q][0]); if (x) t = x.pezzi[tab[q][1]] || x.sigla; }
+        else if (q === 'camera') t = gruppo(['m' + k + 'cr', 'm' + k + 'cfi', 'm' + k + 'ccf']);
+      } else if (NOME_PAN[n]) { const x = per(NOME_PAN[n][0]); if (x) t = x.pezzi[NOME_PAN[n][1]] || x.sigla; }
+      else if (n === 'cameraMid') t = gruppo(['mr', 'mf', 'mc']);
+      else if (n === 'cameraTw') t = gruppo(['tr', 'tf', 'tc']);
+      if (!t) return;
+      o.updateMatrixWorld(true);
+      const bb = new T.Box3().setFromObject(o), c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3());
+      const d = o.userData.dir.clone(); if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize();
+      // sulla faccia esterna, poco fuori dal legno
+      const fuori = c.clone().add(new T.Vector3(d.x * (sz.x / 2 + 0.004), d.y * (sz.y / 2 + 0.004), d.z * (sz.z / 2 + 0.004)));
+      // la sigla sta in un gruppo a parte (non tra le parti) e segue il pannello quando si apre l'esploso
+      const sp = scritta(t, 0.045), off = grp.worldToLocal(fuori).sub(o.position); sp.userData = { sigla: true };
+      sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible; grp.add(sp); sigleSp.push({ sp, o, off });
+    });
+  }
   function costruisci(p) {
     if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-    grp = new T.Group(); parti = []; scene.add(grp);
+    grp = new T.Group(); parti = []; sigleSp = []; scene.add(grp);
     const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = !!p.port;
     const zF = De / 2; // faccia anteriore
     const yInt0 = -He / 2 + t; // fondo interno
@@ -1783,6 +1811,7 @@ const V3 = (() => { try {
       hMod = y0 - He / 2;
     }
     hModV = m(hMod) / 2;
+    sigle3D(p);
     const nd = Math.hypot(We, He + hMod, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
     diag = nd;
     finitura();
@@ -1796,14 +1825,16 @@ const V3 = (() => { try {
       const u = o.userData; o.position.copy(u.base).addScaledVector(u.dir, k * u.k);
       o.visible = S.vis[u.cat] !== false;
     });
+    sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible; });
   }
   function vistaIniziale() {
+    if (S.vista3 === 'ar') { vistaAR(); return; }
     if (S.vista3 === 'amp') { const dA = diagAmp || 0.4; cam.position.set(dA * 0.9, dA * 0.6, dA * 1.5); ctl.target.set(0, 0, 0); ctl.update(); return; }
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
     cam.position.set(diag * 1.55, diag * 0.75 + hModV, diag * 1.9); ctl.target.set(0, hModV, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
-  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(scene, cam); if (ctl.update()) render(); }); }
+  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
   $('esploso').addEventListener('input', e => { if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
@@ -1999,6 +2030,7 @@ const V3 = (() => { try {
     selXo(ref && ref !== selRef ? ref : null); render();
   });
   function modo() {
+    if (S.vista3 === 'ar') { $('xoVuoto').hidden = true; ren.clippingPlanes = []; if (arSporco) arCostruisci(); arInfo(); render(); return; }
     const xo = S.vista3 === 'xo', am = S.vista3 === 'amp';
     if (grp) grp.visible = !xo && !am; grpXo.visible = xo; grpAmp.visible = am;
     $('xoVuoto').hidden = !xo || !xoVuoto;
@@ -2035,6 +2067,7 @@ const V3 = (() => { try {
     else if (valv) { W = 320; H = 90; D = 260; }
     else if (big) { W = 330; H = 85; D = 300; }
     else { W = a.eur > 180 ? 200 : 150; H = 50; D = 160; }
+    if (a.dim) [W, H, D] = a.dim; // misure reali dalla scheda del negozio o del produttore
     const mat = big || a.tipo === 'auto' ? matAll : matAllC;
     if (a.piastra) {
       // piastra da incassare nel retro della cassa: pannello con manopole e alette di raffreddamento dietro
@@ -2100,11 +2133,294 @@ const V3 = (() => { try {
     modo();
   }
   function aggiornaAmp() { const k = (+S.esplAmp || 0) * 0.09; coperchi.forEach(c => { c.cop.position.y = c.base + k; }); }
+  // ---- Vista "AR": l'impianto a grandezza vera, nella stanza virtuale o (con la fotocamera) nella stanza vera ----
+  const scAR = new T.Scene(); scAR.background = new T.Color(0xd9d3c8);
+  const camAR = new T.PerspectiveCamera(40, 1, 0.02, 40);
+  let arSporco = true, arOgg = [], arPos = {}, arDrag = null, arPrimo = true;
+  const MOB = { L: 1.8, P: 0.45, H: 0.62, z: -0.055 };            // mobile basso in noce, come nella foto
+  const MOB_X0 = -MOB.L / 2, MOB_X1 = MOB.L / 2, MOB_Z0 = MOB.z - MOB.P / 2, MOB_Z1 = MOB.z + MOB.P / 2;
+  const STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6 };
+  function texCanvas(w, h, f) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; f(cv.getContext('2d'), w, h); const t = new T.CanvasTexture(cv); t.anisotropy = 4; return t; }
+  function stanza() {
+    const g = new T.Group(), r = rnd(11);
+    scAR.add(new T.HemisphereLight(0xffffff, 0x7a746c, 0.62));
+    const sole = new T.DirectionalLight(0xfffaf2, 0.62); sole.position.set(-1.6, 3, 2.4); sole.castShadow = true;
+    sole.shadow.mapSize.set(1024, 1024); Object.assign(sole.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -1, near: 0.5, far: 8 }); sole.shadow.bias = -0.0008; scAR.add(sole);
+    const luce2 = new T.DirectionalLight(0xffe0c0, 0.25); luce2.position.set(2, 1.5, 3); scAR.add(luce2);
+    // pavimento in cemento
+    const texCem = texCanvas(512, 512, (c, w, h) => { c.fillStyle = '#8e8a84'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 120 + r() * 50 | 0; c.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.06 + r() * 0.1})`; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); } });
+    texCem.wrapS = texCem.wrapT = T.RepeatWrapping; texCem.repeat.set(3, 3);
+    const pav = new T.Mesh(new T.PlaneGeometry(6, 4), new T.MeshStandardMaterial({ map: texCem, roughness: 0.9 })); pav.rotation.x = -Math.PI / 2; pav.position.set(0, 0, 1.7); pav.receiveShadow = true; g.add(pav);
+    // parete bianco sporco
+    const par = new T.Mesh(new T.PlaneGeometry(6, 2.8), new T.MeshStandardMaterial({ color: 0xd9d6d0, roughness: 0.95 })); par.position.set(0, 1.4, -0.3); par.receiveShadow = true; g.add(par);
+    const zoc = new T.Mesh(new T.BoxGeometry(6, 0.06, 0.012), new T.MeshStandardMaterial({ color: 0xe2dccf })); zoc.position.set(0, 0.03, -0.294); g.add(zoc);
+    // quadro astratto a strisce
+    const texQ = texCanvas(360, 440, (c, w, h) => { c.fillStyle = '#efe7d6'; c.fillRect(0, 0, w, h);
+      const col = ['#e0662a', '#1f1f1f', '#3f7a52', '#2f5f9e', '#f0a03a', '#d64a2a', '#1f1f1f', '#4f8f6a'];
+      for (let i = 0; i < 16; i++) { c.fillStyle = col[i % col.length]; c.save(); c.translate(w * (0.15 + r() * 0.7), h * (0.1 + r() * 0.8)); c.rotate((r() - 0.5) * 0.6); c.fillRect(-w * (0.1 + r() * 0.3), -6 - r() * 18, w * (0.2 + r() * 0.5), 12 + r() * 30); c.restore(); } });
+    const qd = new T.Group(); qd.position.set(0.15, 1.62, -0.28);
+    qd.add(new T.Mesh(new T.BoxGeometry(0.84, 1.04, 0.03), new T.MeshStandardMaterial({ color: 0x2a241e, roughness: 0.6 })));
+    const tela = new T.Mesh(new T.PlaneGeometry(0.8, 1.0), new T.MeshStandardMaterial({ map: texQ, roughness: 0.85 })); tela.position.z = 0.016; qd.add(tela); g.add(qd);
+    // tappeto in juta
+    const texJ = texCanvas(256, 256, (c, w, h) => { c.fillStyle = '#9c8763'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { c.fillStyle = ((x + y) / 4) % 2 ? 'rgba(90,70,40,0.18)' : 'rgba(255,240,200,0.12)'; c.fillRect(x, y, 4, 4); } });
+    texJ.wrapS = texJ.wrapT = T.RepeatWrapping; texJ.repeat.set(6, 4);
+    const tap = new T.Mesh(new T.BoxGeometry(2.6, 0.008, 1.7), new T.MeshStandardMaterial({ map: texJ, roughness: 1 })); tap.position.set(0.2, 0.004, 1.35); tap.receiveShadow = true; g.add(tap);
+    // mobile basso in noce su gambe affusolate
+    const noce = new T.MeshStandardMaterial({ map: texFinitura('noce', '#7a4b2a'), roughness: 0.55 });
+    const noceS = new T.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.7 });
+    const mob = new T.Group(); mob.position.set(0, 0, MOB.z); g.add(mob);
+    const corpo = new T.Mesh(new T.BoxGeometry(MOB.L, 0.40, MOB.P), noce); corpo.position.y = 0.40; corpo.castShadow = corpo.receiveShadow = true; mob.add(corpo);
+    const piano = new T.Mesh(new T.BoxGeometry(MOB.L + 0.01, 0.02, MOB.P + 0.01), noce); piano.position.y = MOB.H - 0.01; piano.castShadow = piano.receiveShadow = true; mob.add(piano);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { const gm = new T.Mesh(new T.CylinderGeometry(0.018, 0.009, 0.21, 12), noceS); gm.position.set(sx * (MOB.L / 2 - 0.08), 0.1, sz * (MOB.P / 2 - 0.06)); gm.rotation.z = sx * 0.12; gm.rotation.x = -sz * 0.08; gm.castShadow = true; mob.add(gm); });
+    const fz = MOB.P / 2 + 0.002, ott = new T.MeshStandardMaterial({ color: 0xc9a85a, metalness: 0.8, roughness: 0.3 });
+    for (let i = 0; i < 3; i++) { // cassetti a sinistra
+      const c = new T.Mesh(new T.BoxGeometry(0.54, 0.118, 0.01), noce); c.position.set(-0.62, 0.26 + i * 0.128, fz); mob.add(c);
+      const m = new T.Mesh(new T.BoxGeometry(0.12, 0.012, 0.012), ott); m.position.set(-0.62, 0.30 + i * 0.128, fz + 0.01); mob.add(m); }
+    [[-0.13, 0], [0.19, 0.012]].forEach(([x, dz]) => { // ante scorrevoli
+      const a = new T.Mesh(new T.BoxGeometry(0.34, 0.37, 0.01), noce); a.position.set(x, 0.40, fz + dz); mob.add(a);
+      const m = new T.Mesh(new T.BoxGeometry(0.012, 0.09, 0.01), noceS); m.position.set(x + (x < 0 ? 0.14 : -0.14), 0.40, fz + dz + 0.008); mob.add(m); });
+    const vano = new T.Mesh(new T.BoxGeometry(0.5, 0.36, 0.02), noceS); vano.position.set(0.62, 0.40, MOB.P / 2 - 0.009); mob.add(vano);
+    const mens = new T.Mesh(new T.BoxGeometry(0.5, 0.015, 0.03), noce); mens.position.set(0.62, 0.40, MOB.P / 2 - 0.01); mob.add(mens);
+    for (let i = 0; i < 30; i++) { // CD sullo scaffale aperto, due file
+      const cd = new T.Mesh(new T.BoxGeometry(0.01, 0.125, 0.02), new T.MeshStandardMaterial({ color: new T.Color().setHSL(r(), 0.35, 0.25 + r() * 0.5), roughness: 0.4 }));
+      cd.position.set(0.39 + (i % 15) * 0.0105, i < 15 ? 0.285 : 0.475, MOB.P / 2 - 0.006); mob.add(cd); }
+    // pianta a sinistra
+    const vaso = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.34, 24), new T.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.8 })); vaso.position.set(-1.35, 0.17, -0.02); vaso.castShadow = true; g.add(vaso);
+    const foglia = new T.MeshStandardMaterial({ color: 0x3d6b35, roughness: 0.7, side: T.DoubleSide });
+    for (let i = 0; i < 16; i++) { const f = new T.Mesh(new T.SphereGeometry(0.1, 10, 6), foglia); f.scale.set(0.35, 1.6 + r(), 0.08);
+      const a = r() * 6.28, inc = 0.25 + r() * 0.5; f.position.set(-1.35 + Math.cos(a) * 0.08, 0.55 + r() * 0.35, -0.02 + Math.sin(a) * 0.08); f.rotation.set(Math.sin(a) * inc, a, -Math.cos(a) * inc); f.castShadow = true; g.add(f); }
+    // poltrona di lato
+    const stoffa = new T.MeshStandardMaterial({ color: 0xcdc3b2, roughness: 1 });
+    const pol = new T.Group(); pol.position.set(1.75, 0, 1.35); pol.rotation.y = -0.6; g.add(pol);
+    [[0.75, 0.2, 0.75, 0, 0.3, 0], [0.75, 0.55, 0.16, 0, 0.62, -0.3], [0.14, 0.32, 0.75, -0.31, 0.5, 0], [0.14, 0.32, 0.75, 0.31, 0.5, 0]].forEach(([w, h, d, x, y, z]) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), stoffa); b.position.set(x, y, z); b.castShadow = true; pol.add(b); });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { const gm = new T.Mesh(new T.CylinderGeometry(0.015, 0.01, 0.2, 8), noceS); gm.position.set(sx * 0.32, 0.1, sz * 0.32); pol.add(gm); });
+    scAR.add(g);
+  }
+  stanza();
+  const grpAR = new T.Group(); scAR.add(grpAR);
+  // copia montata (esploso a zero) senza sigle, viti e scritte
+  function copiaCassa() {
+    if (!grp) return null;
+    const c = grp.clone(true); c.visible = true;
+    c.children.forEach(o => { const u = o.userData; if (u && u.base) o.position.set(u.base.x, u.base.y, u.base.z); if (u && u.cat) o.visible = u.cat !== 'viti' && u.cat !== 'imb'; });
+    const via = []; c.traverse(o => { if (o.isSprite) via.push(o); if (o.isMesh) o.castShadow = true; }); via.forEach(o => o.parent.remove(o));
+    return appoggia(c);
+  }
+  function copiaAmp() {
+    if (!grpAmp.children.length) return null;
+    coperchi.forEach(k => { k.cop.position.y = k.base; });
+    const c = grpAmp.clone(true); c.position.set(0, 0, 0); c.visible = true; aggiornaAmp();
+    const via = []; c.traverse(o => { if (o.isSprite) via.push(o); if (o.isMesh) o.castShadow = true; }); via.forEach(o => o.parent.remove(o));
+    return appoggia(c);
+  }
+  // mette l'oggetto con la base a y = 0 e il centro sull'asse; ricorda le misure d'ingombro
+  function appoggia(o) {
+    const w = new T.Group(); w.add(o); w.updateMatrixWorld(true);
+    const bb = new T.Box3().setFromObject(o), c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3());
+    o.position.sub(new T.Vector3(c.x, bb.min.y, c.z)); w.userData.dim = s; return w;
+  }
+  const quanteCasse = () => (S.sezione === 'sub' ? 1 : 2);
+  function arCostruisci() {
+    arSporco = false;
+    while (grpAR.children.length) grpAR.remove(grpAR.children[0]);
+    arOgg = [];
+    const cassa = copiaCassa(), amp = copiaAmp();
+    if (cassa) for (let i = 0; i < quanteCasse(); i++) { const o = i ? cassa.clone(true) : cassa; o.userData.dim = cassa.userData.dim; o.userData.id = quanteCasse() === 1 ? 'c' : i ? 'cd' : 'cs'; o.userData.tipo = 'casse'; arOgg.push(o); }
+    if (amp) { amp.userData.id = 'amp'; amp.userData.tipo = 'amp'; arOgg.push(amp); }
+    // posizioni di partenza: sul mobile se ci stanno, se no sul pavimento ai lati
+    const dC = cassa && cassa.userData.dim, dA = amp && amp.userData.dim;
+    const largh = (dC ? dC.x * quanteCasse() : 0) + (dA ? dA.x : 0) + 0.1;
+    const casseSu = dC && dC.z <= MOB.P - 0.01 && dC.y <= (S.sezione === 'sub' ? 0.5 : 0.9) && largh <= MOB.L - 0.04;
+    arOgg.forEach(o => {
+      const d = o.userData.dim, id = o.userData.id;
+      o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : casseSu ? 'mobile' : 'pavimento';
+      const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = 0, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
+      if (o.userData.su === 'mobile') {
+        if (id === 'cs') x = MOB_X0 + 0.04 + d.x / 2; else if (id === 'cd') x = MOB_X1 - 0.04 - d.x / 2; else if (id === 'c') x = MOB_X1 - 0.04 - d.x / 2;
+        if (id === 'amp' && quanteCasse() === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2;
+        z = Math.min(MOB_Z1 - 0.01 - d.z / 2, MOB.z);
+      } else {
+        if (id === 'cs') x = MOB_X0 - 0.12 - d.x / 2; else if (id === 'cd' || id === 'c') x = MOB_X1 + 0.12 + d.x / 2;
+        z = STANZA.z0 + 0.06 + d.z / 2; if (id === 'amp') z = MOB_Z1 + 0.1 + d.z / 2;
+      }
+      const prima = arPos[id];
+      o.position.set(x, y, z);
+      if (prima && prima.su === o.userData.su) { o.position.x = prima.x; o.position.z = prima.z; if (!libero(o, o.position)) o.position.set(x, y, z); }
+      o.position.copy(dentro(o, o.position));
+      grpAR.add(o);
+    });
+    arVisibili();
+  }
+  function arVisibili() { arOgg.forEach(o => { o.visible = o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false; }); }
+  // vincoli: dentro il piano del mobile (o nella stanza) e senza toccare gli altri oggetti
+  function dentro(o, p) {
+    const d = o.userData.dim, q = p.clone();
+    const [x0, x1, z0, z1] = o.userData.su === 'mobile' ? [MOB_X0 + 0.005, MOB_X1 - 0.005, MOB_Z0 + 0.005, MOB_Z1 - 0.005] : [STANZA.x0, STANZA.x1, STANZA.z0 + 0.005, STANZA.z1];
+    q.x = x1 - x0 < d.x ? (x0 + x1) / 2 : Math.max(x0 + d.x / 2, Math.min(x1 - d.x / 2, q.x));
+    q.z = z1 - z0 < d.z ? (z0 + z1) / 2 : Math.max(z0 + d.z / 2, Math.min(z1 - d.z / 2, q.z));
+    return q;
+  }
+  const scatola = (p, d) => [p.x - d.x / 2, p.x + d.x / 2, p.z - d.z / 2, p.z + d.z / 2];
+  const tocca = (a, b) => a[0] < b[1] - 0.001 && a[1] > b[0] + 0.001 && a[2] < b[3] - 0.001 && a[3] > b[2] + 0.001;
+  function libero(o, p) {
+    const a = scatola(p, o.userData.dim);
+    if (o.userData.su === 'pavimento' && tocca(a, [MOB_X0 - 0.02, MOB_X1 + 0.02, MOB_Z0 - 0.02, MOB_Z1 + 0.02])) return false;
+    return !arOgg.some(b => b !== o && b.visible && b.userData.su === o.userData.su && tocca(a, scatola(b.position, b.userData.dim)));
+  }
+  const rayAR = new T.Raycaster(), ptr = new T.Vector2();
+  function suOggetto(e) {
+    const r = ren.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    rayAR.setFromCamera(ptr, cam);
+    const h = rayAR.intersectObjects(arOgg.filter(o => o.visible), true).find(h => h.object.isMesh && h.object.visible); if (!h) return null;
+    let o = h.object; while (o && !arOgg.includes(o)) o = o.parent; if (o) o.userData.presa = h.point.y; return o;
+  }
+  function puntoPiano(y) { const pl = new T.Plane(new T.Vector3(0, 1, 0), -y), v = new T.Vector3(); return rayAR.ray.intersectPlane(pl, v) ? v : null; }
+  box.addEventListener('pointerdown', e => {
+    if (S.vista3 !== 'ar') return;
+    const o = suOggetto(e); if (!o) return;
+    const y = o.userData.presa, p = puntoPiano(y); if (!p) return;
+    arDrag = { o, off: o.position.clone().sub(p), y, id: e.pointerId }; ctl.enabled = false; e.stopPropagation();
+    try { ren.domElement.setPointerCapture(e.pointerId); } catch (er) {}
+    box.style.cursor = 'grabbing';
+  }, true);
+  box.addEventListener('pointermove', e => {
+    if (S.vista3 !== 'ar') return;
+    if (!arDrag) { box.style.cursor = suOggetto(e) ? 'grab' : ''; return; }
+    const r = ren.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rayAR.setFromCamera(ptr, cam);
+    const p = puntoPiano(arDrag.y); if (!p) return;
+    const o = arDrag.o, n = dentro(o, p.add(arDrag.off)); n.y = o.position.y;
+    // scivola lungo l'altro oggetto invece di fermarsi del tutto
+    if (libero(o, n)) o.position.copy(n);
+    else {
+      const sx = o.position.clone(); sx.x = n.x; const sz = o.position.clone(); sz.z = n.z;
+      if (libero(o, sx)) o.position.copy(sx); else if (libero(o, sz)) o.position.copy(sz);
+      // avvicina fino a toccare l'altro oggetto
+      let a = 0, b = 1; const p0 = o.position.clone(); for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (libero(o, p0.clone().lerp(n, m))) a = m; else b = m; } o.position.copy(p0.lerp(n, a));
+    }
+    arPos[o.userData.id] = { x: o.position.x, z: o.position.z, su: o.userData.su };
+    render(); e.stopPropagation();
+  }, true);
+  const fine = e => { if (!arDrag) return; arDrag = null; ctl.enabled = true; box.style.cursor = ''; e.stopPropagation(); };
+  box.addEventListener('pointerup', fine, true); box.addEventListener('pointercancel', fine, true);
+  function vistaAR() {
+    // abbastanza lontano da vedere il mobile e tutti gli oggetti
+    let hw = MOB.L / 2 + 0.25; arOgg.forEach(o => { if (o.visible) hw = Math.max(hw, Math.abs(o.position.x) + o.userData.dim.x / 2 + 0.2); });
+    const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.6, cam.aspect || 1)), d = Math.max(3, hw / Math.tan(hf) + 0.6);
+    cam.position.set(0.12 * d, 0.9 + 0.12 * d, d); ctl.target.set(0, 0.75, 0.2); ctl.update(); }
+
+  // ---- AR vera con la fotocamera (WebXR, Chrome su Android) ----
+  let xr = null;
+  const arMsg = t => { const m = $('arMsg'); if (m) { m.textContent = t; m.hidden = !t; } };
+  async function avviaAR() {
+    if (!window.isSecureContext) return arMsg('La fotocamera funziona solo con una pagina sicura (https): apri l\'app pubblica.');
+    let ok = false;
+    try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch (e) { ok = false; }
+    if (!ok) {
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return quickLook();
+      return arMsg(inClaude() ? 'Dentro Claude la fotocamera per l\'AR è bloccata. Apri l\'app pubblica (eyecontrol.github.io/progettista-casse) in Chrome sul telefono Android e tocca di nuovo "Avvia AR".' : 'Questo dispositivo o browser non supporta l\'AR: serve Chrome su un telefono Android con "Google Play Services per AR", oppure Safari su iPhone o iPad. Qui sotto puoi usare la stanza virtuale.');
+    }
+    if (arSporco) arCostruisci();
+    const ov = $('arOverlay'); ov.hidden = false;
+    let s;
+    try { s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov } }); }
+    catch (e) { ov.hidden = true; return arMsg('Non riesco ad aprire la fotocamera (' + (e && e.message || e) + '). Se sei dentro Claude apri l\'app pubblica in Chrome; controlla anche il permesso fotocamera.'); }
+    arMsg('');
+    const rx = new T.WebGLRenderer({ antialias: true, alpha: true }); rx.setPixelRatio(devicePixelRatio || 1); rx.setSize(innerWidth, innerHeight); rx.xr.enabled = true; rx.xr.setReferenceSpaceType('local');
+    const sc = new T.Scene(), cx = new T.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
+    sc.add(new T.HemisphereLight(0xffffff, 0x777766, 1)); const dl = new T.DirectionalLight(0xffffff, 0.6); dl.position.set(1, 3, 2); sc.add(dl);
+    const ret = new T.Mesh(new T.RingGeometry(0.06, 0.08, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff6a1a })); ret.matrixAutoUpdate = false; ret.visible = false; sc.add(ret);
+    // oggetti nuovi per la sessione, ognuno con il suo posto
+    const ogg = arOgg.map(o => { const c = o.clone(true); c.userData = { id: o.userData.id, tipo: o.userData.tipo, dim: o.userData.dim, posato: false }; c.visible = false; sc.add(c); return c; });
+    await rx.xr.setSession(s);
+    const vs = await s.requestReferenceSpace('viewer'); const hs = await s.requestHitTestSource({ space: vs });
+    xr = { s, rx, sc, cx, ret, ogg, sel: 'tutto', hs };
+    aggiornaBarraXR();
+    ov.querySelector('.arAiuto').textContent = 'Inquadra il pavimento o il mobile e muovi piano il telefono: quando compare il cerchio arancione tocca lo schermo per posare.';
+    s.addEventListener('select', () => {
+      if (!ret.visible) return;
+      const p = new T.Vector3().setFromMatrixPosition(ret.matrix), cp = new T.Vector3().setFromMatrixPosition(cx.matrixWorld);
+      const ang = Math.atan2(cp.x - p.x, cp.z - p.z), dx = new T.Vector3(Math.cos(ang), 0, -Math.sin(ang));
+      const vis = ogg.filter(o => o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false);
+      const metti = (o, q) => { o.position.copy(q); o.rotation.set(0, ang, 0); o.userData.posato = true; o.visible = true; };
+      if (xr.sel === 'tutto') { // casse ai lati e amplificatore in mezzo, come sul mobile
+        const amp = vis.find(o => o.userData.tipo === 'amp'), cs = vis.filter(o => o.userData.tipo === 'casse');
+        const wA = amp ? amp.userData.dim.x : 0, wC = cs.length ? cs[0].userData.dim.x : 0, sep = Math.max(0.6, wA / 2 + wC / 2 + 0.15);
+        if (amp) metti(amp, p);
+        if (cs.length === 1) metti(cs[0], amp ? p.clone().addScaledVector(dx, sep) : p);
+        if (cs.length === 2) { metti(cs[0], p.clone().addScaledVector(dx, -sep)); metti(cs[1], p.clone().addScaledVector(dx, sep)); }
+      } else { const o = ogg.find(o => o.userData.id === xr.sel); if (o) metti(o, p); }
+      ov.querySelector('.arAiuto').textContent = 'Scegli qui sotto cosa spostare e tocca il punto dove metterlo. "Ruota" gira l\'oggetto scelto.';
+    });
+    s.addEventListener('end', () => { try { hs.cancel(); } catch (e) {} rx.setAnimationLoop(null); rx.dispose(); xr = null; ov.hidden = true; });
+    rx.setAnimationLoop((t, frame) => {
+      if (!frame) return;
+      const ref = rx.xr.getReferenceSpace(), h = frame.getHitTestResults(hs);
+      if (h.length) { const pose = h[0].getPose(ref); ret.visible = true; ret.matrix.fromArray(pose.transform.matrix); } else ret.visible = false;
+      rx.render(sc, cx);
+    });
+  }
+  function aggiornaBarraXR() {
+    if (!xr) return;
+    const ov = $('arOverlay');
+    ov.querySelectorAll('[data-arsel]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.arsel === xr.sel); b.hidden = b.dataset.arsel !== 'tutto' && !xr.ogg.some(o => o.userData.id === b.dataset.arsel); });
+    ov.querySelector('[data-artog="casse"]').setAttribute('aria-pressed', S.arCasse !== false);
+    ov.querySelector('[data-artog="amp"]').setAttribute('aria-pressed', S.arAmp !== false);
+    xr.ogg.forEach(o => { o.visible = o.userData.posato && (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false); });
+  }
+  function inClaude() { try { return window.top !== window.self; } catch (e) { return true; } }
+  // ---- iPhone e iPad: AR Quick Look con un file USDZ creato al volo ----
+  const carica = src => new Promise((ok, no) => { if ([...document.scripts].some(s => s.src === src)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+  async function quickLook() {
+    if (arSporco) arCostruisci();
+    arMsg('Preparo il modello per AR Quick Look…');
+    try {
+      await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js');
+      await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/USDZExporter.js');
+      const g = new T.Group(); // la disposizione della stanza virtuale, senza la stanza
+      arOgg.filter(o => o.visible).forEach(o => { const c = o.clone(true); c.position.y = 0; c.position.x = o.position.x; c.position.z = o.position.z - MOB.z; g.add(c); });
+      const usdz = await new T.USDZExporter().parse(g);
+      const url = URL.createObjectURL(new Blob([usdz], { type: 'model/vnd.usdz+zip' }));
+      const a = document.createElement('a'); a.rel = 'ar'; a.href = url + '#allowsContentScaling=0'; a.appendChild(document.createElement('img')); document.body.append(a); a.click(); a.remove();
+      arMsg('Se non si apre la fotocamera, apri l\'app pubblica in Safari (non dentro un\'altra app) e riprova.');
+    } catch (e) { arMsg('Non riesco a creare il modello AR su questo dispositivo: ' + (e && e.message || e)); }
+  }
+  $('arOverlay').addEventListener('beforexrselect', e => { if (e.target.closest('button')) e.preventDefault(); });
+  $('arOverlay').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !xr) return;
+    if (b.dataset.arsel) xr.sel = b.dataset.arsel;
+    if (b.dataset.artog === 'casse') { S.arCasse = S.arCasse === false; salva(); }
+    if (b.dataset.artog === 'amp') { S.arAmp = S.arAmp === false; salva(); }
+    if (b.dataset.arfai === 'ruota') { const o = xr.sel === 'tutto' ? null : xr.ogg.find(o => o.userData.id === xr.sel); (o ? [o] : xr.ogg).forEach(q => { q.rotation.y += Math.PI / 12; }); }
+    if (b.dataset.arfai === 'esci') { xr.s.end(); return; }
+    aggiornaBarraXR();
+  });
+  $('arVista').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'arAvvia') avviaAR();
+    if (b.id === 'arPosti') { arPos = {}; arCostruisci(); render(); }
+  });
+  $('arVista').addEventListener('change', e => {
+    if (e.target.id === 'arCasse') S.arCasse = e.target.checked; else if (e.target.id === 'arAmp') S.arAmp = e.target.checked; else return;
+    salva(); arVisibili(); render();
+  });
+  function arInfo() {
+    const c = arOgg.find(o => o.userData.tipo === 'casse'), a = arOgg.find(o => o.userData.tipo === 'amp');
+    const cm = v => Math.round(v * 100);
+    const t = [];
+    if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : 'Casse (2)'}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)${c.userData.su === 'pavimento' ? ', a terra perché è troppo grande per il mobile' : ''}`); }
+    if (a) { const d = a.userData.dim, sel = AMPV && AMPV.sel && AMPV.sel.a; t.push(`Amplificatore${sel ? ' ' + sel.m + ' ' + sel.n : ''}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm${sel && !sel.dim ? ' (misure stimate: il negozio non le dà)' : ''}`); }
+    else t.push('Nessun amplificatore scelto: sceglilo nella vista "Amplificatore" e comparirà qui.');
+    t.push(`Mobile della stanza: ${cm(MOB.L)} × ${cm(MOB.H)} × ${cm(MOB.P)} cm.`);
+    $('arDati').innerHTML = t.map(x => `<li>${esc(x)}</li>`).join('');
+    $('arCasse').checked = S.arCasse !== false; $('arAmp').checked = S.arAmp !== false;
+  }
+  function arDopo() { arSporco = true; if (S.vista3 === 'ar') { arCostruisci(); arInfo(); render(); } }
+  window.__ar = () => ({ ogg: arOgg, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
   window.__parti = () => parti;
   window.__partiXo = () => partiXo;
-  return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
-    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, amp: V => { try { costruisciAmp(V); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; if (S.vista3 === 'amp') ampPrimo = true; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
-  } catch (e) {
+  return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); arDopo(); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
+    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, amp: V => { try { costruisciAmp(V); arDopo(); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; if (S.vista3 === 'amp') ampPrimo = true; if (S.vista3 === 'ar' && !arPrimo) { modo(); return; } if (S.vista3 === 'ar') arPrimo = false; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
+  } catch (e) { console.warn('V3', e && e.stack);
     const m = document.getElementById('v3dmsg') || document.createElement('div');
     m.id = 'v3dmsg'; m.textContent = 'Il 3D non è disponibile su questo dispositivo: tutti i calcoli e i disegni funzionano lo stesso.';
     if (!m.parentNode) $('v3d').appendChild(m);
@@ -2158,6 +2474,10 @@ try {
 
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
+  arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco puoi scegliere cosa spostare (Cassa sx, Cassa dx, Ampli), girarlo e spegnere casse o amplificatore.',
+  arCasse: 'Mostra o nasconde le casse. Trascinale con il dito o il mouse: restano sul piano del mobile (o sul pavimento se sono troppo grandi) e non si sovrappongono agli altri oggetti.',
+  arAmp: 'Mostra o nasconde l\'amplificatore scelto, con le misure vere prese dalla scheda del negozio o del produttore (dove mancano sono stimate e lo trovi scritto). Si trascina come le casse.',
+  visSigle: 'Scrive su ogni pannello del 3D la sua sigla (A, B, C…; con più pezzi uguali A1, A2…). Le stesse sigle sono nella lista di taglio e sulle lastre, così riconosci ogni pezzo tagliato.',
   sezione: 'Solo sub: un subwoofer da solo, per l\'auto o per la casa, con il suo filtro. Altoparlanti e vie: tweeter, midrange, woofer, full range o coassiale, da soli o insieme fino a un 3 vie, con crossover e casse calcolati per ognuno.',
   subUso: 'Auto: il filtro è nell\'amplificatore per auto. Casa: puoi usare un amplificatore attivo o un filtro passivo dentro la cassa.',
   subFiltro: 'Amplificatore attivo: un modulo a piastra o un amplificatore per sub fa da filtro, è la soluzione migliore. Filtro passivo: bobina e condensatore dentro la cassa, per usare un amplificatore normale.',
@@ -2252,6 +2572,8 @@ const NOVITA = [
   { k: 'camere', dove: '#camereL', area: '#camereL' },
   { k: 'impila', dove: '#impilaL', area: '#impilaL' },
   { k: 'bande', dove: '.compCard .bande', area: '.compCard .bande', prima: true },
+  { k: 'ar', dove: '#vista3 button[data-v=ar]', area: '#vista3 button[data-v=ar]' },
+  { k: 'sigle', dove: '#sigleL', area: '#sigleL' },
   { k: 'verdetto', dove: '#ampDati .verdetto', area: '#ampDati .verdetto', uno: true }
 ];
 let visti = {}; try { visti = JSON.parse(localStorage.getItem(LS + '-visti')) || {}; } catch (e) {}
@@ -2273,10 +2595,10 @@ segnaNovita();
 
 // ---------- Cosa vedere: cassa o solo crossover ----------
 function vista3() {
-  const v = ['xo', 'amp'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp';
+  const v = ['xo', 'amp', 'ar'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp', ar = v === 'ar';
   document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
-  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am;
-  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista):not(#ampVista)').forEach(el => { el.classList.toggle('nascostoXo', v !== 'cassa'); });
+  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am; $('arVista').hidden = !ar; $('esplosoG').hidden = ar;
+  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista):not(#ampVista):not(#arVista)').forEach(el => { el.classList.toggle('nascostoXo', v !== 'cassa'); });
   const sposta = (sez, posto, dentro) => {
     const two = document.querySelector('#' + sez + ' .two') || $(posto).querySelector('.two');
     if (dentro && two.parentElement !== $(posto)) $(posto).append(two);

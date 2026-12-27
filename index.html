@@ -160,6 +160,18 @@ table.bom td{vertical-align:top}
 .ampScelta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.ampScelta .card{margin:0;cursor:pointer}.ampScelta .card.sel{outline:3px solid var(--acc)}
 table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.giu-ok{color:#1d8a3a;font-weight:700}.giu-no,.giu-debole{color:#c0392b;font-weight:700}.giu-quasi,.giu-forte{color:#b9770e;font-weight:700}
 #ampVista{min-width:0;max-width:100%;width:100%;box-sizing:border-box}@media(min-width:1000px){.viewer>#ampVista{grid-column:2}}
+#vista3 button{min-width:0}
+#arAvvia{background:var(--acc);border-color:var(--acc);color:#1a0d06;font-weight:700}
+.esplG{display:contents}.esplG[hidden]{display:none}
+.arDati{margin:8px 0;padding-left:18px;color:#d8d0c2;font-size:14px}
+.arBtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.arMsg{background:#3a2a14;border:1px solid #b8742a;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:8px}
+#arOverlay{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;z-index:9999}
+#arOverlay[hidden]{display:none}
+#arOverlay .arAiuto{pointer-events:none;margin:14px;padding:10px 12px;border-radius:12px;background:rgba(20,18,15,.78);color:#fff;font-size:15px}
+#arOverlay .arBarra{pointer-events:auto;display:flex;flex-direction:column;gap:8px;padding:10px 10px calc(14px + env(safe-area-inset-bottom));background:rgba(20,18,15,.78)}
+#arOverlay button{font-size:15px;padding:10px 8px}
+#arOverlay button[aria-pressed=true]{background:var(--acc,#ff6a1a);color:#fff}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -171,12 +183,12 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
   <div class="hero">
    <div class="viewer">
      <div class="vista3d">
-    <div class="vgrp"><b class="vl" id="vista3L">Cosa vedere</b><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa">Cassa</button><button type="button" data-v="xo">Crossover</button><button type="button" data-v="amp">Amplificatore</button></div></div>
+    <div class="vgrp"><b class="vl" id="vista3L">Cosa vedere</b><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa">Cassa</button><button type="button" data-v="xo">Crossover</button><button type="button" data-v="amp">Amplificatore</button><button type="button" data-v="ar">AR</button></div></div>
     <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div></div>
     <div id="xoSel" hidden></div>
     <div class="vbar">
-     <label for="esploso" style="color:#bdb5a8">Esploso</label>
-     <input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35">
+     <span id="esplosoG" class="esplG"><label for="esploso" style="color:#bdb5a8">Esploso</label>
+     <input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35"></span>
      <button type="button" id="vista">Vista iniziale</button>
     </div>
     <div class="vbar2" id="vbarCassa">
@@ -187,10 +199,18 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
       <label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label>
       <label class="chk"><input type="checkbox" data-vis="viti"> Viti</label>
       <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
+      <label class="chk" id="sigleL"><input type="checkbox" data-vis="sigle" id="visSigle"> Sigle pannelli</label>
      </div></div>
     </div>
      </div>
     <div id="ampVista" class="xoVista" hidden><h3 class="passo">L'amplificatore</h3><p class="mut">Tocca un amplificatore nella lista per vederlo nel 3D; con "Esploso" togli il coperchio e vedi dentro. L'aspetto è indicativo, le misure e i dati sono quelli dei negozi.</p><div id="ampPosto"></div></div>
+    <div id="arVista" class="xoVista" hidden><h3 class="passo">AR: l'impianto a grandezza vera</h3>
+     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, su un mobile basso in una stanza. Trascinali con il dito o il mouse: restano sul mobile (le casse troppo grandi stanno a terra) e non si sovrappongono. Ruota la stanza con un dito, avvicinati con due.</p>
+     <div class="flags"><label class="chk"><input type="checkbox" id="arCasse" checked> Casse</label><label class="chk"><input type="checkbox" id="arAmp" checked> Amplificatore</label></div>
+     <ul id="arDati" class="arDati"></ul>
+     <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR con la fotocamera</button><button type="button" id="arPosti">Rimetti a posto</button></div>
+     <p id="arMsg" class="arMsg" hidden></p>
+    </div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Cassa e altoparlanti".</p><div id="xoPosto"></div></div>
     <div class="spazio" id="sezioneBox">
      <h3 class="passo"><i>1</i>Che cosa vuoi costruire?</h3>
@@ -489,6 +509,10 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 
 <script src="calc.js"></script>
 <script src="drivers.js"></script>
+<div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
+ <div class="seg"><button type="button" data-arsel="tutto">Tutto</button><button type="button" data-arsel="cs">Cassa sx</button><button type="button" data-arsel="cd">Cassa dx</button><button type="button" data-arsel="c">Cassa</button><button type="button" data-arsel="amp">Ampli</button></div>
+ <div class="seg"><button type="button" data-artog="casse">Casse</button><button type="button" data-artog="amp">Ampli</button><button type="button" data-arfai="ruota">⟳ Ruota</button><button type="button" data-arfai="esci">✕ Esci</button></div>
+</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="amp.js"></script>
