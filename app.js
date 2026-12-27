@@ -677,7 +677,7 @@ function disegnaTutto() {
   }
   r.push(['EBP (Fs / Qes)', n0(e)]);
   $('rispDati').innerHTML = `<div class="card"><table>${r.map(([a, b]) => `<tr><th>${a}</th><td class="n">${b}</td></tr>`).join('')}</table></div>
-   <p class="mut" style="margin-top:10px">Curva arancio: il progetto. Curva grigia: ${refl && !p.bp ? 'lo stesso driver in cassa chiusa' : 'lo stesso driver in reflex'}, per confronto.${p.bp ? ` Il passa banda suona solo dalla fessura: sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo, per questo è adatto al sub in auto. Il passa basso dell'amplificatore va a ${n0(num(S.subFc) || 80)} Hz o meno.` : ''}${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
+   <p class="mut" style="margin-top:10px">${p.bp ? `Il passa banda suona solo dalla fessura: sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo, per questo è adatto al sub in auto. Il passa basso dell'amplificatore va a ${n0(num(S.subFc) || 80)} Hz o meno.` : ''}${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
   graf();
 
   // Misure
@@ -716,26 +716,134 @@ function disegnaTutto() {
   montaggio();
 }
 
-// ---------- Grafico risposta ----------
-function graf() {
-  const svg = $('chart'), W = svg.clientWidth || 600, H = 300, m = { l: 42, r: 14, t: 14, b: 32 };
-  const fx = f => m.l + Math.log(f / 10) / Math.log(30) * (W - m.l - m.r);
-  const fy = db => m.t + (6 - db) / 36 * (H - m.t - m.b);
-  const cl = db => Math.max(-30, Math.min(6, db));
-  const path = pts => pts.map(([f, d], i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('');
-  const d = P.d, altro = Calc.allineamento(d, P.inp.tipo === 'reflex' ? 'chiusa' : 'reflex', P.inp.suono);
-  const f3 = P.al.curva.f3;
-  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
-  for (let db = 6; db >= -30; db -= 6) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${fy(db) + 4}" text-anchor="end" font-size="12" fill="var(--mut)">${db}</text>`;
-  [10, 20, 30, 50, 100, 200, 300].forEach(f => { s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="var(--line)"/><text x="${fx(f)}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--mut)">${f}</text>`; });
-  s += `<text x="${W - m.r}" y="${H - 10}" text-anchor="end" font-size="12" fill="var(--mut)" dx="0" dy="0"></text>`;
-  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(-3)}" y2="${fy(-3)}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
-  s += `<path d="${path(altro.curva.pts)}" fill="none" stroke="var(--mut)" stroke-width="2" opacity=".6"/>`;
-  s += `<path d="${path(P.al.curva.pts)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
-  if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="5" fill="var(--acc)"/><text x="${fx(f3) + 8}" y="${fy(-3) + 18}" font-size="13" font-weight="700" fill="var(--ink)">F3 ${Math.round(f3)} Hz</text>`;
-  s += `<text x="${m.l + 4}" y="${m.t + 14}" font-size="12" fill="var(--mut)">dB</text><text x="${W - m.r - 4}" y="${H - m.b - 6}" font-size="12" text-anchor="end" fill="var(--mut)">Hz</text>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+// ---------- Grafico risposta: tutta la banda 10 Hz – 20 kHz, una curva colorata per ogni via ----------
+const COL_VIA = { bassi: '#3d8bff', medi: '#5ccf4a', alti: '#ff4a3a' };
+// filtri come funzioni di trasferimento complesse, s = j·f/fc
+const cx = (re, im) => ({ re, im });
+const cmul = (a, b) => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+const cdiv = (a, b) => { const d = b.re * b.re + b.im * b.im; return cx((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d); };
+const cpow = (a, n) => { let r = cx(1, 0); for (let i = 0; i < n; i++) r = cmul(r, a); return r; };
+const UNO = cx(1, 0);
+function denFiltro(k, s) {
+  const p1 = cx(s.re + 1, s.im), q = (qq) => cx(1 + s.re / qq + (s.re * s.re - s.im * s.im), s.im / qq + 2 * s.re * s.im);
+  if (k === '1') return [p1, 1];
+  if (k === 'lr2') return [cmul(p1, p1), 2];
+  if (k === 'bw2') return [q(Math.SQRT1_2), 2];
+  if (k === 'bw3') return [cmul(p1, q(1)), 3];
+  if (k === 'lr4') { const b = q(Math.SQRT1_2); return [cmul(b, b), 4]; }
+  return [p1, 1];
 }
+function filtro(k, tipo, fc, f) {
+  if (!(fc > 0)) return UNO;
+  const s = cx(0, f / fc), [den, n] = denFiltro(k, s);
+  return cdiv(tipo === 'hp' ? cpow(s, n) : UNO, den);
+}
+const PEND = { '1': '6 dB/ott (1° ordine)', lr2: '12 dB/ott (Linkwitz-Riley)', bw2: '12 dB/ott (Butterworth)', bw3: '18 dB/ott (Butterworth)', lr4: '24 dB/ott (Linkwitz-Riley)' };
+const chiaveOrd = o => Object.keys(Calc.xoFormule).find(k => Calc.xoFormule[k] === o) || 'lr2';
+// le vie del progetto: nome, banda, tipo di filtro, polarità, se ha sotto la curva della cassa
+function vieGrafico() {
+  const x = P.xo || {}, vie = [];
+  const nomeDrv = via => { const c = S.sezione === 'comp' ? S.comp.find(c => viaDi(c) === via && c.d) : null; return c ? (c.d.nome || RUOLI[c.ruolo] || '') : P.d && P.d.nome || ''; };
+  const ruoloVia = via => { const c = S.sezione === 'comp' ? S.comp.find(c => viaDi(c) === via) : null; return c ? c.ruolo : null; };
+  const titolo = via => { const r = ruoloVia(via); if (S.sezione !== 'comp') return 'SUBWOOFER'; return r === 'full' ? 'FULL RANGE' : r === 'coax' ? 'COASSIALE' : r === 'tweeter' ? 'TWEETER' : r === 'mid' ? 'MIDRANGE' : r === 'woofer' ? 'WOOFER' : via.toUpperCase(); };
+  if (x.modo === 'sub') {
+    const k = x.filtro === 'passivo' && x.uso === 'casa' ? 'lr2' : 'lr4';
+    vie.push({ via: 'bassi', titolo: 'SUBWOOFER', nome: nomeDrv('bassi'), da: x.sub || 0, a: x.lp, k, kHp: 'bw2', cassa: true, dove: k === 'lr2' ? 'filtro passivo nella cassa' : 'filtro dell\'amplificatore (consigliato)' });
+  } else if (x.modo === '2vie' || x.modo === '3vie') {
+    const k = chiaveOrd(x.ord), b = x.bande || {};
+    vie.push({ via: 'bassi', titolo: titolo('bassi'), nome: nomeDrv('bassi'), da: b.bassi ? b.bassi[0] : 0, a: b.bassi ? b.bassi[1] : x.f1 || x.f, k, cassa: true });
+    if (x.modo === '3vie') vie.push({ via: 'medi', titolo: titolo('medi'), nome: nomeDrv('medi'), da: b.medi ? b.medi[0] : x.f1, a: b.medi ? b.medi[1] : x.f, k, inv: !!x.invertiMid });
+    vie.push({ via: 'alti', titolo: titolo('alti'), nome: nomeDrv('alti'), da: b.alti ? b.alti[0] : x.f, a: b.alti ? b.alti[1] : 0, k, inv: !!x.invertiTweeter });
+  } else if (x.modo === 'solo') {
+    const b = x.bande || {}, via = Object.keys(b)[0] || 'bassi', bb = b[via] || [0, 0];
+    const k = x.full ? chiaveOrd(x.ordHp) : chiaveOrd(x.ord);
+    vie.push({ via, titolo: titolo(via), nome: nomeDrv(via), da: bb[0] || 0, a: bb[1] || 0, k, cassa: via !== 'alti' && !!P.al });
+  } else vie.push({ via: 'bassi', titolo: titolo('bassi'), nome: nomeDrv('bassi'), da: 0, a: 0, k: 'lr2', cassa: true });
+  return vie;
+}
+function graf() {
+  const svg = $('chart'), W = svg.clientWidth || 600, picc = W < 520, H = picc ? 330 : 380;
+  const m = { l: 34, r: 10, t: 46, b: 34 }, DB0 = 10, DB1 = -30;
+  const LF = Math.log(2000);
+  const fx = f => m.l + Math.log(f / 10) / LF * (W - m.l - m.r);
+  const fy = db => m.t + (DB0 - db) / (DB0 - DB1) * (H - m.t - m.b);
+  const cl = db => Math.max(DB1 - 2, Math.min(DB0, db));
+  // curva della cassa (calcolata fino a 300 Hz): sopra la prolungo con la pendenza finale
+  const cp = P.al ? P.al.curva.pts : null;
+  const cassaDb = f => {
+    if (!cp) return 0;
+    if (f <= cp[cp.length - 1][0]) { let i = 1; while (i < cp.length - 1 && cp[i][0] < f) i++; const [f0, d0] = cp[i - 1], [f1, d1] = cp[i]; return d0 + (d1 - d0) * Math.log(f / f0) / Math.log(f1 / f0); }
+    const [fa, da] = cp[cp.length - 6], [fb, db] = cp[cp.length - 1], pend = Math.min(0, (db - da) / Math.log2(fb / fa));
+    return db + pend * Math.log2(f / fb);
+  };
+  const vie = vieGrafico();
+  const N = 360, F = Array.from({ length: N + 1 }, (_, i) => 10 * Math.pow(2000, i / N));
+  const risp = v => F.map(f => {
+    let h = cmul(filtro(v.kHp || v.k, 'hp', v.da, f), filtro(v.k, 'lp', v.a, f));
+    if (v.cassa) { const g = Math.pow(10, cassaDb(f) / 20); h = cx(h.re * g, h.im * g); }
+    if (v.inv) h = cx(-h.re, -h.im);
+    return h;
+  });
+  const curve = vie.map(risp), dB = h => 20 * Math.log10(Math.max(1e-6, Math.hypot(h.re, h.im)));
+  const somma = F.map((f, i) => curve.reduce((a, c) => cx(a.re + c[i].re, a.im + c[i].im), cx(0, 0)));
+  const path = pts => pts.map((d, i) => (i ? 'L' : 'M') + fx(F[i]).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('');
+  let s = `<defs>${vie.map((v, i) => `<linearGradient id="gv${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${COL_VIA[v.via]}" stop-opacity=".75"/><stop offset="1" stop-color="${COL_VIA[v.via]}" stop-opacity=".05"/></linearGradient>`).join('')}</defs>`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#0d0d0f"/>`;
+  // griglia: righe ogni 5 dB, colonne a 1-2-…-9 per decade
+  for (let db = DB0; db >= DB1; db -= 5) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="#3a3a40" stroke-width="${db === 0 ? 1.4 : 0.8}"/><text x="${m.l - 5}" y="${fy(db) + 4}" text-anchor="end" font-size="10.5" font-weight="700" fill="#e9e6e0">${db > 0 ? '+' + db : db}</text>`;
+  for (let dec = 10; dec < 20000; dec *= 10) for (let k = 1; k < 10; k++) { const f = dec * k; if (f > 20000) break; s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="${k === 1 ? '#55555c' : '#26262b'}" stroke-width="${k === 1 ? 1 : 0.8}"/>`; }
+  const etF = picc ? [10, 50, 100, 500, '1k', '5k', '10k', '20k'] : [10, 20, 50, 100, 200, 500, '1k', '2k', '5k', '10k', '20k'];
+  etF.forEach(t => { const f = typeof t === 'string' ? parseFloat(t) * 1000 : t; s += `<text x="${fx(f)}" y="${H - m.b + 15}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e9e6e0">${t}</text>`; });
+  s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#bdb8ae">Frequenza (Hz)</text><text x="${m.l - 5}" y="${m.t - 8}" text-anchor="end" font-size="10.5" font-weight="700" fill="#e9e6e0">dB</text>`;
+  // aree colorate e curve delle vie
+  curve.forEach((c, i) => {
+    const d = c.map(dB), p = path(d);
+    s += `<path d="${p}L${fx(20000).toFixed(1)},${fy(DB1)}L${fx(10)},${fy(DB1)}Z" fill="url(#gv${i})" clip-path="url(#clipG)"/><path d="${p}" fill="none" stroke="${COL_VIA[vie[i].via]}" stroke-width="2.4" clip-path="url(#clipG)"/>`;
+  });
+  s = s.replace('</defs>', `<clipPath id="clipG"><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs>`);
+  // somma acustica (se più vie) e cassa nell'altro tipo, per confronto
+  if (vie.length > 1) s += `<path d="${path(somma.map(dB))}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="5 4" clip-path="url(#clipG)"/>`;
+  if (P.al && !P.bp) {
+    const altro = Calc.allineamento(P.d, P.inp.tipo === 'reflex' ? 'chiusa' : 'reflex', P.inp.suono);
+    s += `<path d="${altro.curva.pts.map(([f, d], i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('')}" fill="none" stroke="#9a968e" stroke-width="1.4" stroke-dasharray="2 3" clip-path="url(#clipG)"/>`;
+  }
+  // titoli sopra ogni banda
+  vie.forEach((v, i) => {
+    const f0 = v.da > 0 ? v.da : 10, f1 = v.a > 0 ? v.a : 20000, xc = Math.max(m.l + 30, Math.min(W - m.r - 30, (fx(f0) + fx(f1)) / 2));
+    const tipo = v.da > 0 && v.a > 0 ? 'passa banda' : v.a > 0 ? 'passa basso' : v.da > 0 ? 'passa alto' : 'senza filtro';
+    s += `<text x="${xc}" y="${m.t - 26}" text-anchor="middle" font-size="${picc ? 10.5 : 12.5}" font-weight="800" fill="${COL_VIA[v.via]}">${esc(v.titolo)}</text><text x="${xc}" y="${m.t - 13}" text-anchor="middle" font-size="${picc ? 9.5 : 11}" fill="${COL_VIA[v.via]}">(${tipo})</text>`;
+  });
+  // punti di incrocio tra vie vicine
+  const incroci = [];
+  for (let i = 0; i + 1 < vie.length; i++) {
+    const a = curve[i].map(dB), b = curve[i + 1].map(dB); let j = -1;
+    for (let k = 1; k <= N; k++) if ((a[k - 1] - b[k - 1]) * (a[k] - b[k]) <= 0 && F[k] > 15) { j = k; break; }
+    if (j < 0) continue;
+    const f = F[j], lv = (a[j] + b[j]) / 2; incroci.push({ f, lv, n: i + 1 });
+    const X = fx(f), Y = fy(cl(lv)), ft = f >= 1000 ? (f / 1000).toFixed(1).replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
+    s += `<line x1="${X}" x2="${X}" y1="${m.t}" y2="${H - m.b}" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+    s += `<text x="${X}" y="${m.t + 12}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">INCROCIO ${i + 1}</text><text x="${X}" y="${m.t + 25}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${ft}</text>`;
+    s += `<circle cx="${X}" cy="${Y}" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="${X - 7}" y="${Y + 15}" text-anchor="end" font-size="10" font-weight="700" fill="${COL_VIA[vie[i].via]}" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text><text x="${X + 7}" y="${Y + 15}" font-size="10" font-weight="700" fill="${COL_VIA[vie[i + 1].via]}" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text>`;
+  }
+  const f3 = P.al && P.al.curva.f3;
+  if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="4" fill="#ffd27a"/><text x="${fx(f3) + 6}" y="${fy(-3) - 6}" font-size="10.5" font-weight="700" fill="#ffd27a" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">F3 ${Math.round(f3)} Hz</text>`;
+  svg.style.height = H + 'px'; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+  // riquadri sotto: una scheda per via, come sul foglio di taratura
+  const ff = f => f >= 1000 ? (f / 1000).toFixed(1).replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
+  const el = $('chartVie'); if (!el) return;
+  el.innerHTML = vie.map((v, i) => {
+    const r = [];
+    if (v.da > 0) r.push([S.sezione === 'sub' && x0(v) ? 'Subsonico (passa alto)' : 'Filtro passa alto', ff(v.da)]);
+    if (v.a > 0) r.push(['Filtro passa basso', ff(v.a)]);
+    if (v.da > 0 || v.a > 0) r.push(['Pendenza', PEND[v.a > 0 ? v.k : v.kHp || v.k] || '']);
+    if (v.dove) r.push(['Dove', v.dove]);
+    if (v.inv) r.push(['Polarità', 'invertita (+ e − scambiati)']);
+    const inc = incroci.filter(q => q.n === i || q.n === i + 1).map(q => `${q.lv.toFixed(0).replace('-', '−')} dB a ${ff(q.f)}`);
+    if (!r.length) r.push(['Filtro', 'nessuno, collegato diretto']);
+    return `<div class="viaCard" style="--c:${COL_VIA[v.via]}"><b>${esc(v.titolo)}</b>${v.nome ? `<small>${esc(v.nome)}</small>` : ''}<table>${r.map(([a, b]) => `<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</table>${inc.length ? `<p>Livello al punto di incrocio:</p><div class="incr">${inc.map(t => `<span>${t}</span>`).join('')}</div>` : ''}</div>`;
+  }).join('') + `<p class="mut viaNota">Curve colorate: ogni altoparlante con il suo filtro${P.al ? ' e la sua cassa' : ''}. ${vie.length > 1 ? 'Tratteggio bianco: la somma, cioè quello che senti. ' : ''}${P.al && !P.bp ? `Puntini grigi: lo stesso driver in ${P.inp.tipo === 'reflex' ? 'cassa chiusa' : 'reflex'}, per confronto. ` : ''}Sopra i 300 Hz la curva è teorica: i filtri sono ideali e i livelli degli altoparlanti già pareggiati (con le resistenze del crossover). Dopo il montaggio regola i livelli a orecchio nel punto d'ascolto.</p>`;
+}
+const x0 = v => v.titolo === 'SUBWOOFER';
 const roC = new ResizeObserver(() => P && graf()); roC.observe($('chart'));
 
 // ---------- Quote ----------
@@ -2030,7 +2138,7 @@ const V3 = (() => { try {
     selXo(ref && ref !== selRef ? ref : null); render();
   });
   function modo() {
-    if (S.vista3 === 'ar') { $('xoVuoto').hidden = true; ren.clippingPlanes = []; if (arSporco) arCostruisci(); arInfo(); render(); return; }
+    if (S.vista3 === 'ar') { $('xoVuoto').hidden = true; ren.clippingPlanes = []; try { if (arSporco) arCostruisci(); arInfo(); } catch (e) { console.error(e); arMsg('Errore nella stanza virtuale: ' + (e && e.message || e)); } render(); return; }
     const xo = S.vista3 === 'xo', am = S.vista3 === 'amp';
     if (grp) grp.visible = !xo && !am; grpXo.visible = xo; grpAmp.visible = am;
     $('xoVuoto').hidden = !xo || !xoVuoto;
@@ -2310,20 +2418,22 @@ const V3 = (() => { try {
 
   // ---- AR vera con la fotocamera (WebXR, Chrome su Android) ----
   let xr = null;
-  const arMsg = t => { const m = $('arMsg'); if (m) { m.textContent = t; m.hidden = !t; } };
+  function arMsg(t) { const m = $('arMsg'); if (m) { m.textContent = t; m.hidden = !t; } }
   async function avviaAR() {
     if (!window.isSecureContext) return arMsg('La fotocamera funziona solo con una pagina sicura (https): apri l\'app pubblica.');
-    let ok = false;
-    try { ok = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch (e) { ok = false; }
-    if (!ok) {
-      if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return quickLook();
-      return arMsg(inClaude() ? 'Dentro Claude la fotocamera per l\'AR è bloccata. Apri l\'app pubblica (eyecontrol.github.io/progettista-casse) in Chrome sul telefono Android e tocca di nuovo "Avvia AR".' : 'Questo dispositivo o browser non supporta l\'AR: serve Chrome su un telefono Android con "Google Play Services per AR", oppure Safari su iPhone o iPad. Qui sotto puoi usare la stanza virtuale.');
+    // la sessione va chiesta subito, nel tocco: se prima si aspetta altro Chrome può rifiutarla
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!navigator.xr) {
+      if (ios) return quickLook();
+      return arMsg(inClaude() ? 'Dentro Claude la fotocamera per l\'AR è bloccata. Apri l\'app pubblica (eyecontrol.github.io/progettista-casse) in Chrome sul telefono Android e tocca di nuovo "Avvia AR".' : 'Questo browser non ha l\'AR. Se hai aperto il link dall\'app Claude o da un\'altra app, tocca ⋮ e scegli "Apri in Chrome", poi riprova. Serve un telefono Android con "Google Play Services per AR" (si installa dal Play Store), oppure Safari su iPhone o iPad. Intanto puoi usare la stanza virtuale.');
     }
     if (arSporco) arCostruisci();
     const ov = $('arOverlay'); ov.hidden = false;
     let s;
     try { s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov } }); }
-    catch (e) { ov.hidden = true; return arMsg('Non riesco ad aprire la fotocamera (' + (e && e.message || e) + '). Se sei dentro Claude apri l\'app pubblica in Chrome; controlla anche il permesso fotocamera.'); }
+    catch (e) {
+      ov.hidden = true; if (ios) return quickLook();
+      return arMsg('L\'AR non parte su questo telefono (' + (e && e.name || '') + ': ' + (e && e.message || e) + '). Cose da controllare: 1) apri l\'app in Chrome vero (dal menu ⋮ "Apri in Chrome", non dentro Claude o un\'altra app); 2) installa o aggiorna "Google Play Services per AR" dal Play Store; 3) dai a Chrome il permesso della fotocamera. Intanto puoi usare la stanza virtuale.'); }
     arMsg('');
     const rx = new T.WebGLRenderer({ antialias: true, alpha: true }); rx.setPixelRatio(devicePixelRatio || 1); rx.setSize(innerWidth, innerHeight); rx.xr.enabled = true; rx.xr.setReferenceSpaceType('local');
     const sc = new T.Scene(), cx = new T.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
