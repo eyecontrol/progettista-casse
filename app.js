@@ -1945,8 +1945,8 @@ const V3 = (() => { try {
   function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
-  $('esploso').addEventListener('input', e => { if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
-  $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); render(); });
+  $('esploso').addEventListener('input', e => { if (S.vista3 === 'ar') { arSetK(e.target.value); return; } if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
+  $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); arMostra(); });
   $('vistaModo').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; S.vista = v; salva();
     document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
     if (v === 'sezione' && +S.esploso > 0.15) { S.esploso = 0; $('esploso').value = 0; aggiorna(); }
@@ -2309,14 +2309,17 @@ const V3 = (() => { try {
   // copia montata (esploso a zero) senza sigle, viti e scritte
   function copiaCassa() {
     if (!grp) return null;
+    parti.forEach((o, i) => { o.userData.ip = i; });
+    sigleSp.forEach(({ sp, o, off }) => { sp.userData = { sigla: true, di: o.userData.ip, off: off.toArray() }; });
     const c = grp.clone(true); c.visible = true;
-    c.children.forEach(o => { const u = o.userData; if (u && u.base) o.position.set(u.base.x, u.base.y, u.base.z); if (u && u.cat) o.visible = u.cat !== 'viti' && u.cat !== 'imb'; });
-    const via = []; c.traverse(o => { if (o.isSprite) via.push(o); if (o.isMesh) o.castShadow = true; }); via.forEach(o => o.parent.remove(o));
-    return appoggia(c);
+    c.children.forEach(o => { const u = o.userData; if (u && u.base) o.position.set(u.base.x, u.base.y, u.base.z); });
+    const via = [], sig = []; c.traverse(o => { if (o.isSprite) (o.userData.sigla ? sig : via).push(o); if (o.isMesh) o.castShadow = true; }); [...via, ...sig].forEach(o => o.parent.remove(o));
+    const w = appoggia(c); sig.forEach(o => c.add(o)); // le sigle non contano nelle misure d'ingombro
+    return w;
   }
   function copiaAmp() {
     if (!grpAmp.children.length) return null;
-    coperchi.forEach(k => { k.cop.position.y = k.base; });
+    coperchi.forEach(k => { k.cop.position.y = k.base; k.cop.userData.copBase = k.base; });
     const c = grpAmp.clone(true); c.position.set(0, 0, 0); c.visible = true; aggiornaAmp();
     const via = []; c.traverse(o => { if (o.isSprite) via.push(o); if (o.isMesh) o.castShadow = true; }); via.forEach(o => o.parent.remove(o));
     return appoggia(c);
@@ -2325,8 +2328,33 @@ const V3 = (() => { try {
   function appoggia(o) {
     const w = new T.Group(); w.add(o); w.updateMatrixWorld(true);
     const bb = new T.Box3().setFromObject(o), c = bb.getCenter(new T.Vector3()), s = bb.getSize(new T.Vector3());
-    o.position.sub(new T.Vector3(c.x, bb.min.y, c.z)); w.userData.dim = s; return w;
+    o.position.sub(new T.Vector3(c.x, bb.min.y, c.z)); o.userData.p0 = o.position.toArray(); w.userData.dim = s; return w;
   }
+  // esploso e filtri sulle copie (stanza virtuale e fotocamera): stessi flag della vista Cassa
+  const arK = () => (S.arEspl ? (S.arEsplK === undefined ? 0.5 : +S.arEsplK) : 0);
+  function arEsplodi(lista) {
+    const e = arK(), k = diag * 0.28 * e, vis = c => S.vis[c] !== false;
+    lista.forEach(w => {
+      const g = w.children[0], p0 = g.userData.p0; if (!p0) return;
+      if (w.userData.tipo === 'amp') { g.traverse(o => { if (o.userData.copBase !== undefined) o.position.y = o.userData.copBase + e * 0.09; }); return; }
+      const pezzi = {}; let giu = 0, dietro = 0;
+      g.children.forEach(o => { const u = o.userData; if (!u.base) return; pezzi[u.ip] = o;
+        o.position.set(u.base.x + u.dir.x * k * u.k, u.base.y + u.dir.y * k * u.k, u.base.z + u.dir.z * k * u.k);
+        // da montata viti e imbottitura sono nascoste dentro il legno: si disegnano solo se si possono vedere
+        o.visible = vis(u.cat) && (e > 0 || !vis('mdf') || (u.cat !== 'viti' && u.cat !== 'imb'));
+        giu = Math.max(giu, -u.dir.y * k * u.k); dietro = Math.max(dietro, -u.dir.z * k * u.k); });
+      g.children.forEach(o => { const u = o.userData; if (!u.sigla) return; const q = pezzi[u.di]; o.visible = !!q && q.visible && e > 0 && S.vis.sigle !== false; if (q) o.position.set(q.position.x + u.off[0], q.position.y + u.off[1], q.position.z + u.off[2]); });
+      g.position.set(p0[0], p0[1] + giu, p0[2] + dietro); // si alza e viene avanti: niente pezzi nel pavimento o nel muro
+    });
+  }
+  // cambia esploso o filtri ovunque si vedano
+  function arMostra() { arEsplodi(arOgg); if (xr) { arEsplodi(xr.ogg); aggiornaBarraXR(); } arComandi(); render(); }
+  function arComandi() {
+    $('arEspl').checked = !!S.arEspl; document.querySelectorAll('[data-vis]').forEach(el => { el.checked = S.vis[el.dataset.vis] !== false; });
+    if (S.vista3 === 'ar') $('esploso').value = arK();
+  }
+  function arSetK(v) { S.arEspl = +v > 0; if (+v > 0) S.arEsplK = +v; salva(); arMostra(); }
+  function arAccendi(si) { S.arEspl = si; if (si && !(+S.arEsplK > 0)) S.arEsplK = 0.5; salva(); arMostra(); }
   const quanteCasse = () => (S.sezione === 'sub' ? 1 : 2);
   function arCostruisci() {
     arSporco = false;
@@ -2342,6 +2370,7 @@ const V3 = (() => { try {
     arOgg.forEach(o => {
       const d = o.userData.dim, id = o.userData.id;
       o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : casseSu ? 'mobile' : 'pavimento';
+      const scelto = (S.arSu || {})[id]; if (scelto) o.userData.su = scelto;
       const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = 0, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
       if (o.userData.su === 'mobile') {
         if (id === 'cs') x = MOB_X0 + 0.04 + d.x / 2; else if (id === 'cd') x = MOB_X1 - 0.04 - d.x / 2; else if (id === 'c') x = MOB_X1 - 0.04 - d.x / 2;
@@ -2355,9 +2384,28 @@ const V3 = (() => { try {
       o.position.set(x, y, z);
       if (prima && prima.su === o.userData.su) { o.position.x = prima.x; o.position.z = prima.z; if (!libero(o, o.position)) o.position.set(x, y, z); }
       o.position.copy(dentro(o, o.position));
+      if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else if (scelto === 'mobile') { o.userData.su = 'pavimento'; const t = postoLibero(o); if (t) o.position.copy(t); delete S.arSu[id]; } }
       grpAR.add(o);
     });
+    arEsplodi(arOgg);
     arVisibili();
+  }
+  // il posto libero più vicino sul piano scelto (o niente)
+  function postoLibero(o) {
+    const y = o.userData.su === 'mobile' ? MOB.H : 0, p0 = o.position; let best = null;
+    for (let x = STANZA.x0; x <= STANZA.x1; x += 0.05) for (let z = STANZA.z0; z <= (y ? MOB_Z1 : STANZA.z1); z += y ? 0.1 : 0.15) {
+      const p = dentro(o, V3n(x, y, z)), d = Math.hypot(p.x - p0.x, p.z - p0.z); if ((!best || d < best.d) && libero(o, p)) best = { p, d }; }
+    return best && best.p;
+  }
+  // sposta un oggetto sul mobile o a terra, scelto a mano
+  function arMettiSu(id, su) {
+    const o = arOgg.find(o => o.userData.id === id); if (!o || o.userData.su === su) return;
+    const prima = o.userData.su, pos = o.position.clone();
+    o.userData.su = su; o.position.y = su === 'mobile' ? MOB.H : 0;
+    if (su === 'mobile') o.position.copy(dentro(o, o.position)); else o.position.z = Math.max(o.position.z, MOB_Z1 + 0.05 + o.userData.dim.z / 2);
+    if (su === 'mobile' && o.userData.dim.x > MOB.L) arMsg('È più larga del mobile: sporge dai lati.'); else arMsg('');
+    if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else { o.userData.su = prima; o.position.copy(pos); arMsg('Sul mobile non c\'è posto accanto agli altri oggetti: spostane prima uno a terra.'); arInfo(); return; } }
+    S.arSu = Object.assign({}, S.arSu, { [id]: su }); arPos[id] = { x: o.position.x, z: o.position.z, su }; salva(); arInfo(); render();
   }
   function arVisibili() { arOgg.forEach(o => { o.visible = o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false; }); }
   // vincoli: dentro il piano del mobile (o nella stanza) e senza toccare gli altri oggetti
@@ -2365,7 +2413,8 @@ const V3 = (() => { try {
     const d = o.userData.dim, q = p.clone();
     const [x0, x1, z0, z1] = o.userData.su === 'mobile' ? [MOB_X0 + 0.005, MOB_X1 - 0.005, MOB_Z0 + 0.005, MOB_Z1 - 0.005] : [STANZA.x0, STANZA.x1, STANZA.z0 + 0.005, STANZA.z1];
     q.x = x1 - x0 < d.x ? (x0 + x1) / 2 : Math.max(x0 + d.x / 2, Math.min(x1 - d.x / 2, q.x));
-    q.z = z1 - z0 < d.z ? (z0 + z1) / 2 : Math.max(z0 + d.z / 2, Math.min(z1 - d.z / 2, q.z));
+    q.z = z1 - z0 < d.z ? STANZA.z0 + 0.005 + d.z / 2 : // più profondo del mobile: contro il muro, sporge davanti
+      Math.max(z0 + d.z / 2, Math.min(z1 - d.z / 2, q.z));
     return q;
   }
   const scatola = (p, d) => [p.x - d.x / 2, p.x + d.x / 2, p.z - d.z / 2, p.z + d.z / 2];
@@ -2576,7 +2625,7 @@ const V3 = (() => { try {
     };
     // cornice e maniglie seguono l'oggetto scelto; le maniglie restano grandi uguali sullo schermo
     M.aggiorna = (o, occhio) => {
-      const si = !!(o && o.visible); cornice.visible = si; man.g.visible = si && !!M.modo; if (!si) return;
+      const si = !!(o && o.visible); cornice.visible = si && !S.arEspl; man.g.visible = si && !!M.modo; if (!si) return;
       const u = stato(o); cornice.position.copy(u.c); cornice.quaternion.copy(u.q); cornice.scale.copy(u.h).multiplyScalar(2.02); cornice.material.color.set(M.contro ? 0xff2020 : 0xff6a1a);
       man.gruppi.sposta.visible = M.modo === 'sposta'; man.gruppi.gira.visible = M.modo === 'gira';
       man.g.position.copy(u.c); man.g.quaternion.setFromAxisAngle(V3n(0, 1, 0), u.ang); man.g.scale.setScalar(Math.max(0.12, Math.min(1.2, u.c.distanceTo(occhio) * 0.17)));
@@ -2632,6 +2681,7 @@ const V3 = (() => { try {
     await rx.xr.setSession(s);
     const vs = await s.requestReferenceSpace('viewer'); const hs = await s.requestHitTestSource({ space: vs });
     let ht = null; try { ht = await s.requestHitTestSourceForTransientInput({ profile: 'generic-touchscreen' }); } catch (e) {}
+    arEsplodi(ogg);
     const mano = creaMano(sc, ogg);
     xr = { s, rx, sc, cx, ret, ogg, sel: 'tutto', hs, mano, veri: null };
     aggiornaBarraXR();
@@ -2686,7 +2736,7 @@ const V3 = (() => { try {
       }
       const sc1 = xrScelto(); mano.aggiorna(sc1, occhio());
       if (!posati) aiuto(INIZIO);
-      else aiuto(dito && dito.mosso && mano.testo() || (mano.modo === 'sposta' ? 'Trascina una freccia: X destra e sinistra, Y su e giù, Z avanti e indietro.' : mano.modo === 'gira' ? 'Trascina un anello: verde gira su se stessa, rosso e blu la inclinano. Si aggancia a 90°.' : 'Trascina una cassa o l\'amplificatore con il dito. Per spostarli in altezza o inclinarli usa "Assi" e "Gira".') + (mano.contro ? ` Fermo: c'è ${mano.contro}.` : ''));
+      else aiuto(dito && dito.mosso && mano.testo() || (mano.modo === 'sposta' ? 'Trascina una freccia: X destra e sinistra, Y su e giù, Z avanti e indietro.' : mano.modo === 'gira' ? 'Trascina un anello: verde gira su se stessa, rosso e blu la inclinano. Si aggancia a 90°.' : 'Trascina una cassa o l\'amplificatore con il dito. Per metterli sopra un mobile, scegli quale e tocca il piano del mobile.') + (mano.contro ? ` Fermo: c'è ${mano.contro}.` : ''));
       rx.render(sc, cx);
     });
     window.__xr = () => xr;
@@ -2694,7 +2744,12 @@ const V3 = (() => { try {
   const xrScelto = () => xr && xr.sel !== 'tutto' ? xr.ogg.find(o => o.userData.id === xr.sel) : null;
   function aggiornaBarraXR() {
     if (!xr) return;
-    const ov = $('arOverlay');
+    const ov = $('arOverlay'); xr.scheda = xr.scheda || 'muovi';
+    ov.querySelectorAll('[data-arscheda]').forEach(b => b.setAttribute('aria-pressed', b.dataset.arscheda === xr.scheda));
+    ov.querySelectorAll('[data-arpan]').forEach(p => { p.hidden = p.dataset.arpan !== xr.scheda; });
+    ov.querySelector('[data-arfai="esplodi"]').setAttribute('aria-pressed', !!S.arEspl); ov.querySelector('[data-arfai="esplodi"]').textContent = S.arEspl ? 'Esploso acceso' : 'Esploso spento';
+    ov.querySelector('#arK').value = arK();
+    ov.querySelectorAll('[data-arvis]').forEach(b => b.setAttribute('aria-pressed', S.vis[b.dataset.arvis] !== false));
     ov.querySelectorAll('[data-arsel]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.arsel === xr.sel); b.hidden = b.dataset.arsel !== 'tutto' && !xr.ogg.some(o => o.userData.id === b.dataset.arsel); });
     ov.querySelector('[data-artog="casse"]').setAttribute('aria-pressed', S.arCasse !== false);
     ov.querySelector('[data-artog="amp"]').setAttribute('aria-pressed', S.arAmp !== false);
@@ -2712,7 +2767,7 @@ const V3 = (() => { try {
       await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js');
       await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/USDZExporter.js');
       const g = new T.Group(); // la disposizione della stanza virtuale, senza la stanza
-      arOgg.filter(o => o.visible).forEach(o => { const c = o.clone(true); c.position.y = 0; c.position.x = o.position.x; c.position.z = o.position.z - MOB.z; g.add(c); });
+      arOgg.filter(o => o.visible).forEach(o => { const c = o.clone(true); c.position.y = 0; c.position.x = o.position.x; c.position.z = o.position.z - MOB.z; const via = []; c.traverse(q => { if (!q.visible) via.push(q); }); via.forEach(q => q.parent && q.parent.remove(q)); g.add(c); });
       const usdz = await new T.USDZExporter().parse(g);
       const url = URL.createObjectURL(new Blob([usdz], { type: 'model/vnd.usdz+zip' }));
       const a = document.createElement('a'); a.rel = 'ar'; a.href = url + '#allowsContentScaling=0'; a.appendChild(document.createElement('img')); document.body.append(a); a.click(); a.remove();
@@ -2726,6 +2781,9 @@ const V3 = (() => { try {
     if (b.dataset.artog === 'casse') { S.arCasse = S.arCasse === false; salva(); }
     if (b.dataset.artog === 'amp') { S.arAmp = S.arAmp === false; salva(); }
     if (b.dataset.arfai === 'ruota') { const o = xrScelto(); (o ? [o] : xr.ogg).filter(q => q.visible).forEach(q => xr.mano.ruotaY(q, Math.PI / 12)); }
+    if (b.dataset.arscheda) xr.scheda = b.dataset.arscheda;
+    if (b.dataset.arfai === 'esplodi') { arAccendi(!S.arEspl); return; }
+    if (b.dataset.arvis) { const k = b.dataset.arvis; S.vis = Object.assign({}, S.vis, { [k]: S.vis[k] === false }); salva(); aggiorna(); arMostra(); return; }
     if (b.dataset.arfai === 'dritta') { const o = xrScelto(); (o ? [o] : xr.ogg).filter(q => q.visible).forEach(q => xr.mano.raddrizza(q)); }
     if (b.dataset.arfai === 'ostacoli') { xr.mano.ostacoli = !xr.mano.ostacoli; }
     if (b.dataset.arfai === 'riduci') { const c = $('arOverlay').classList.toggle('ridotto'); b.textContent = c ? '▴ Mostra comandi' : '▾ Nascondi comandi'; return; }
@@ -2736,12 +2794,16 @@ const V3 = (() => { try {
     if (b.dataset.arfai === 'esci') { xr.s.end(); return; }
     aggiornaBarraXR();
   });
+  $('arK').addEventListener('input', e => arSetK(e.target.value));
   $('arVista').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'arAvvia') avviaAR();
-    if (b.id === 'arPosti') { arPos = {}; arCostruisci(); render(); }
+    if (b.id === 'arPosti') { arPos = {}; S.arSu = {}; salva(); arMsg(''); arCostruisci(); arInfo(); render(); }
+    if (b.dataset.arsu) arMettiSu(b.dataset.di, b.dataset.arsu);
   });
   $('arVista').addEventListener('change', e => {
+    if (e.target.id === 'arEspl') { arAccendi(e.target.checked); return; }
+    if (e.target.dataset.vis) { S.vis = Object.assign({}, S.vis, { [e.target.dataset.vis]: e.target.checked }); salva(); aggiorna(); arMostra(); return; }
     if (e.target.id === 'arCasse') S.arCasse = e.target.checked; else if (e.target.id === 'arAmp') S.arAmp = e.target.checked; else return;
     salva(); arVisibili(); render();
   });
@@ -2749,12 +2811,15 @@ const V3 = (() => { try {
     const c = arOgg.find(o => o.userData.tipo === 'casse'), a = arOgg.find(o => o.userData.tipo === 'amp');
     const cm = v => Math.round(v * 100);
     const t = [];
-    if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : 'Casse (2)'}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)${c.userData.su === 'pavimento' ? ', a terra perché è troppo grande per il mobile' : ''}`); }
+    if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : 'Casse (2)'}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)`); }
+    const NO = { cs: 'Cassa sinistra', cd: 'Cassa destra', c: 'Cassa', amp: 'Amplificatore' };
+    $('arPosto').innerHTML = arOgg.map(o => { const u = o.userData, sp = u.dim.z - MOB.P, b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`;
+      return `<div class="arRiga"><span>${NO[u.id]}${u.su === 'mobile' && sp > 0.005 ? `<small>sporge davanti di ${cm(sp)} cm</small>` : ''}</span><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div></div>`; }).join('');
     if (a) { const d = a.userData.dim, sel = AMPV && AMPV.sel && AMPV.sel.a; t.push(`Amplificatore${sel ? ' ' + sel.m + ' ' + sel.n : ''}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm${sel && !sel.dim ? ' (misure stimate: il negozio non le dà)' : ''}`); }
     else t.push('Nessun amplificatore scelto: sceglilo nella vista "Amplificatore" e comparirà qui.');
     t.push(`Mobile della stanza: ${cm(MOB.L)} × ${cm(MOB.H)} × ${cm(MOB.P)} cm.`);
     $('arDati').innerHTML = t.map(x => `<li>${esc(x)}</li>`).join('');
-    $('arCasse').checked = S.arCasse !== false; $('arAmp').checked = S.arAmp !== false;
+    $('arCasse').checked = S.arCasse !== false; $('arAmp').checked = S.arAmp !== false; arComandi();
   }
   function arDopo() { arSporco = true; if (S.vista3 === 'ar') { arCostruisci(); arInfo(); render(); } }
   window.__ar = () => ({ ogg: arOgg, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
@@ -2816,6 +2881,7 @@ try {
 
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
+  arEspl: 'Apre la cassa nei suoi pezzi, a grandezza vera, sia nella stanza virtuale sia con la fotocamera. Il cursore "Esploso" sotto il 3D regola quanto si allontanano. I filtri qui accanto sono gli stessi della vista Cassa. Da aperta i pezzi occupano più spazio di quello reale: per controllare se ci sta, spegni l\'esploso.',
   arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco trascini casse e amplificatore con il dito. "Assi" mostra le frecce X, Y e Z per spostarli anche in altezza, "Gira" mostra gli anelli per ruotarli e inclinarli. Si fermano contro il pavimento, gli altri oggetti e, se il telefono misura la profondità, contro muri e mobili veri (tasto "Muri" per ignorarli).',
   arCasse: 'Mostra o nasconde le casse. Trascinale con il dito o il mouse: restano sul piano del mobile (o sul pavimento se sono troppo grandi) e non si sovrappongono agli altri oggetti.',
   arAmp: 'Mostra o nasconde l\'amplificatore scelto, con le misure vere prese dalla scheda del negozio o del produttore (dove mancano sono stimate e lo trovi scritto). Si trascina come le casse.',
@@ -2915,6 +2981,7 @@ const NOVITA = [
   { k: 'impila', dove: '#impilaL', area: '#impilaL' },
   { k: 'bande', dove: '.compCard .bande', area: '.compCard .bande', prima: true },
   { k: 'ar', dove: '#vista3 button[data-v=ar]', area: '#vista3 button[data-v=ar]' },
+  { k: 'arEspl', dove: '#arEsplL', area: '#arEsplL' },
   { k: 'sigle', dove: '#sigleL', area: '#sigleL' },
   { k: 'verdetto', dove: '#ampDati .verdetto', area: '#ampDati .verdetto', uno: true }
 ];
@@ -2939,7 +3006,7 @@ segnaNovita();
 function vista3() {
   const v = ['xo', 'amp', 'ar'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp', ar = v === 'ar';
   document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
-  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am; $('arVista').hidden = !ar; $('esplosoG').hidden = ar;
+  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am; $('arVista').hidden = !ar;
   document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista):not(#ampVista):not(#arVista)').forEach(el => { el.classList.toggle('nascostoXo', v !== 'cassa'); });
   const sposta = (sez, posto, dentro) => {
     const two = document.querySelector('#' + sez + ' .two') || $(posto).querySelector('.two');

@@ -183,6 +183,10 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 .viaCard table{width:100%;font-size:13.5px;border-collapse:collapse}.viaCard th{text-align:left;font-weight:600;color:#d8d3ca;padding:2px 6px 2px 0;border:0}.viaCard td{text-align:right;font-weight:700;padding:2px 0;border:0}
 .viaCard p{margin:8px 0 4px;font-size:13px;color:#d8d3ca}.viaCard .incr{display:flex;gap:6px;flex-wrap:wrap}.viaCard .incr span{border:1.5px solid var(--c);color:var(--c);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:700}
 .viaNota{grid-column:1/-1;color:#bdb8ae!important;font-size:13px;margin:0}
+#arOverlay [data-arpan]{display:flex;flex-direction:column;gap:6px}#arOverlay [data-arpan][hidden]{display:none}#arOverlay.ridotto [data-arpan]{display:none}
+#arOverlay .arEsplR{align-items:center}#arOverlay .arEsplR input{flex:1.4 1 0;min-width:0;height:42px;accent-color:var(--acc)}
+.arPosto{margin:10px 0}.arRiga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}.arRiga small{display:block;color:var(--mut)}.arRiga .seg{flex:none}
+#arFlags{margin-top:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -216,8 +220,11 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
      </div>
     <div id="ampVista" class="xoVista" hidden><h3 class="passo">L'amplificatore</h3><p class="mut">Tocca un amplificatore nella lista per vederlo nel 3D; con "Esploso" togli il coperchio e vedi dentro. L'aspetto è indicativo, le misure e i dati sono quelli dei negozi.</p><div id="ampPosto"></div></div>
     <div id="arVista" class="xoVista" hidden><h3 class="passo">AR: l'impianto a grandezza vera</h3>
-     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, su un mobile basso in una stanza. Trascinali con il dito o il mouse: restano sul mobile (le casse troppo grandi stanno a terra) e non si sovrappongono. Ruota la stanza con un dito, avvicinati con due.</p>
+     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, su un mobile basso in una stanza. Trascinali con il dito o il mouse: non si sovrappongono. Per ognuno scegli se sta sul mobile o a terra. Ruota la stanza con un dito, avvicinati con due.</p>
      <div class="flags"><label class="chk"><input type="checkbox" id="arCasse" checked> Casse</label><label class="chk"><input type="checkbox" id="arAmp" checked> Amplificatore</label></div>
+     <div id="arPosto" class="arPosto"></div>
+     <div class="flags" id="arFlags"><label class="chk" id="arEsplL"><input type="checkbox" id="arEspl"> Esploso</label>
+      <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label><label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label><label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label><label class="chk"><input type="checkbox" data-vis="viti"> Viti</label><label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label><label class="chk"><input type="checkbox" data-vis="sigle"> Sigle pannelli</label></div>
      <ul id="arDati" class="arDati"></ul>
      <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR con la fotocamera</button><button type="button" id="arPosti">Rimetti a posto</button></div>
      <p id="arMsg" class="arMsg" hidden></p>
@@ -518,17 +525,27 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798408083"></script>
-<script src="drivers.js?v=1798408083"></script>
+<script src="calc.js?v=1798408789"></script>
+<script src="drivers.js?v=1798408789"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
- <div class="seg"><button type="button" data-arsel="tutto">Tutto</button><button type="button" data-arsel="cs">Cassa sx</button><button type="button" data-arsel="cd">Cassa dx</button><button type="button" data-arsel="c">Cassa</button><button type="button" data-arsel="amp">Ampli</button></div>
- <div class="seg"><button type="button" data-armodo="sposta">✥ Assi</button><button type="button" data-armodo="gira">⟲ Gira</button><button type="button" data-arfai="ruota">+15°</button><button type="button" data-arfai="dritta">Dritta</button></div>
- <div class="seg"><button type="button" data-artog="casse">👁 Casse</button><button type="button" data-artog="amp">👁 Ampli</button><button type="button" data-arfai="ostacoli">Muri</button><button type="button" data-arfai="esci">✕ Esci</button></div>
+ <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
+ <div data-arpan="muovi">
+  <div class="seg"><button type="button" data-arsel="tutto">Tutto</button><button type="button" data-arsel="cs">Cassa sx</button><button type="button" data-arsel="cd">Cassa dx</button><button type="button" data-arsel="c">Cassa</button><button type="button" data-arsel="amp">Ampli</button></div>
+  <div class="seg"><button type="button" data-armodo="sposta">✥ Assi</button><button type="button" data-armodo="gira">⟲ Gira</button><button type="button" data-arfai="ruota">+15°</button><button type="button" data-arfai="dritta">Dritta</button></div>
+ </div>
+ <div data-arpan="esploso" hidden>
+  <div class="seg arEsplR"><button type="button" data-arfai="esplodi">Esploso spento</button><input type="range" id="arK" min="0" max="1" step="0.01" aria-label="Quanto si aprono i pezzi"></div>
+  <div class="seg"><button type="button" data-arvis="mdf">Legno</button><button type="button" data-arvis="spk">Altop.</button><button type="button" data-arvis="imb">Imbott.</button></div>
+  <div class="seg"><button type="button" data-arvis="viti">Viti</button><button type="button" data-arvis="xo">Crossover</button><button type="button" data-arvis="sigle">Sigle</button></div>
+ </div>
+ <div data-arpan="mostra" hidden>
+  <div class="seg"><button type="button" data-artog="casse">Casse</button><button type="button" data-artog="amp">Ampli</button><button type="button" data-arfai="ostacoli">Muri</button></div>
+ </div>
  <button type="button" class="riduci" data-arfai="riduci">▾ Nascondi comandi</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="amp.js?v=1798408083"></script>
-<script src="app.js?v=1798408083"></script>
+<script src="amp.js?v=1798408789"></script>
+<script src="app.js?v=1798408789"></script>
 </body>
 </html>
