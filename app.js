@@ -1188,8 +1188,8 @@ function amplificatore() {
   let sens = sensibilita(d); if (P.xo && P.xo.bsc) sens -= P.xo.bsc.db;
   const tab = sub ? (uso === 'auto' ? SPL_VOL.subAuto : SPL_VOL.sub) : SPL_VOL[uso];
   const spl = tab[S.ampSpl] || tab.forte, dist = uso === 'auto' ? 1 : Math.max(1, num(S.ampDist) || 3);
-  const nec = Amp.potenzaNecessaria({ sens, dist, spl, uso, sub, stanza: num(S.ampStanza) || 20 });
-  const iv = Amp.intervallo(nec.w, pe);
+  // numero di casse: quello scelto, mai più di quante ne regge l'amplificatore
+  const maxDi = a => Amp.maxCasse(a, z, sub), base = sub ? 1 : 2, voluto = Math.max(1, num(S.nCasse) || base);
   const conf = (S.ampConf === 'biamp' || S.ampConf === 'attivo') && !vie ? 'integrato' : (S.ampConf === 'integrato' && uso === 'auto' ? 'integrato' : S.ampConf || 'integrato');
   // apparecchi adatti al progetto
   const adatto = a => {
@@ -1198,8 +1198,13 @@ function amplificatore() {
     if (conf === 'prefin' || conf === 'biamp' || conf === 'attivo') return a.tipo === 'finale' && a.ch >= 2;
     return a.tipo === 'integrato';
   };
-  const pSu = a => (sub && a.psub && a.tipo !== 'sub') ? { w: a.psub, stima: false } : Amp.potenzaSu(a, z);
-  const tutte = Amp.AMP.map(a => { const p = pSu(a), g = ['pre', 'dsp'].includes(a.tipo) ? { k: 'acc', t: a.tipo === 'pre' ? 'preamplificatore' : 'processore', v: 1 } : Amp.giudizio(p && p.w, iv, pe); return { a, p, g, ad: adatto(a) }; });
+  const scelto = Amp.AMP.find(a => idAmp(a) === S.ampSel && adatto(a) && maxDi(a) > 0);
+  const nC = Math.min(voluto, scelto ? maxDi(scelto) : Math.max(base, ...Amp.AMP.filter(adatto).map(maxDi)));
+  const piu = 10 * Math.log10(nC / base); // più casse insieme suonano più forte
+  const nec = Amp.potenzaNecessaria({ sens: sens + piu, dist, spl, uso, sub, stanza: num(S.ampStanza) || 20 });
+  const iv = Amp.intervallo(nec.w, pe);
+  const pSu = a => Amp.potenzaPerCassa(a, z, nC, sub);
+  const tutte = Amp.AMP.map(a => { const p = pSu(a), g = ['pre', 'dsp'].includes(a.tipo) ? { k: 'acc', t: a.tipo === 'pre' ? 'preamplificatore' : 'processore', v: 1 } : !p && maxDi(a) > 0 ? { k: 'no', t: `regge al massimo ${maxDi(a)} ${maxDi(a) === 1 ? 'cassa' : 'casse'}`, v: 0, max: true } : Amp.giudizio(p && p.w, iv, pe); return { a, p, g, ad: adatto(a) }; });
   const marche = [...new Set(Amp.AMP.map(a => a.m))].sort();
   const selM = $('ampMarca'); if (selM.options.length !== marche.length + 1) { selM.innerHTML = '<option value="">Tutte</option>' + marche.map(m => `<option>${esc(m)}</option>`).join(''); }
   selM.value = S.ampMarca || '';
@@ -1226,18 +1231,19 @@ function amplificatore() {
   if (vie && (conf === 'biamp' || conf === 'attivo')) {
     const st = num(S.twSpl) || 90; vieAlte.push({ via: 'Tweeter', w: Math.max(5, nec.w * 10 ** ((sens - st) / 10) * 0.25), z: num(S.twZ) || 6 });
     if (S.xoModo === '3vie') vieAlte.push({ via: 'Midrange', w: Math.max(10, nec.w * 10 ** ((sens - (num(S.midSpl) || 88)) / 10) * 0.5), z: num(S.midZ) || 8 });
-    vieAlte.forEach(v => { v.amp = tutte.filter(x => x.a.tipo === 'finale' && x.a.ch >= 2).map(x => Object.assign({}, x, { p: Amp.potenzaSu(x.a, v.z) })).filter(x => x.p && x.p.w >= v.w).sort((u, w) => u.a.eur - w.a.eur)[0]; if (v.amp) v.amp.g = { k: 'ok', t: `adatto (${n0(v.amp.p.w)} W, ne servono circa ${n0(v.w)})` }; });
+    vieAlte.forEach(v => { v.amp = tutte.filter(x => x.a.tipo === 'finale' && x.a.ch >= 2).map(x => Object.assign({}, x, { p: Amp.potenzaPerCassa(x.a, v.z, nC) })).filter(x => x.p && x.p.w >= v.w).sort((u, w) => u.a.eur - w.a.eur)[0]; if (v.amp) v.amp.g = { k: 'ok', t: `adatto (${n0(v.amp.p.w)} W, ne servono circa ${n0(v.w)})` }; });
   }
   const pAmp = sel && sel.p ? sel.p.w : null;
-  const vm = Amp.volumeMassimo({ d: Object.assign({}, d, { spl: sens }), curva: P.al.curva.pts, tipo: P.inp.tipo, fb: P.al.fb || 0, pAmp, pe, dist });
+  const vm = Amp.volumeMassimo({ d: Object.assign({}, d, { spl: sens + piu }), curva: P.al.curva.pts, tipo: P.inp.tipo, fb: P.al.fb || 0, pAmp, pe, dist });
   const lung = num(S.cavoL) || (uso === 'auto' ? 5 : 3), cv = Amp.cavo(lung, z);
-  const wTot = uso === 'auto' && sel && sel.p ? sel.p.w * (sub ? 1 : Math.min(4, sel.a.ch)) : 0;
+  const wTot = uso === 'auto' && sel && sel.p ? sel.p.canale * (sub ? 1 : Math.min(4, sel.a.ch)) : 0;
   const alim = uso === 'auto' && wTot ? Amp.alimentazioneAuto(wTot) : null;
-  AMPV = { sel, pre, dsp, vieAlte, cv, lung, alim, uso, sub, conf };
+  AMPV = { sel, pre, dsp, vieAlte, cv, lung, alim, uso, sub, conf, z, n: nC, voluto, max: sel ? maxDi(sel.a) : nC };
+  casseUI();
   // ---- testo ----
   const nome = x => `${esc(x.a.m)} ${esc(x.a.n)}`, link = x => `<a href="${x.a.url}" target="_blank" rel="noopener">${nome(x)}</a>`;
   const wTxt = x => x.p ? `${n0(x.p.w)} W${x.p.stima ? '*' : ''}` : '—';
-  const carta = (x, tit) => x ? `<div class="card${sel && x === sel ? ' sel' : ''}" data-amp="${esc(idAmp(x.a))}"><b>${tit}</b> ${giu(x.g)}<br>${link(x)}<br>${wTxt(x)} su ${n0(z)} Ω · ${eur2(x.a.eur)}${x.a.note ? `<br><span class="mut">${esc(x.a.note)}</span>` : ''}</div>` : '';
+  const carta = (x, tit) => x ? `<div class="card${sel && x === sel ? ' sel' : ''}" data-amp="${esc(idAmp(x.a))}"><b>${tit}</b> ${giu(x.g)}<br>${link(x)}<br>${wTxt(x)} per cassa · ${eur2(x.a.eur)}${x.a.note ? `<br><span class="mut">${esc(x.a.note)}</span>` : ''}</div>` : '';
   const giu = g => `<span class="badgeG ${classeG(g)}">${g.t}</span>`;
   const righe = lista.map(x => `<tr data-amp="${esc(idAmp(x.a))}"${sel && x === sel ? ' class="sel"' : ''}><td>${link(x)}${x.a.note ? `<br><span class="mut">${esc(x.a.note)}</span>` : ''}</td><td>${NOME_TIPO_AMP[x.a.tipo]}</td><td class="n">${x.a.ch}</td><td class="n">${wTxt(x)}</td><td class="n">${eur2(x.a.eur)}</td><td>${giu(x.g)}</td></tr>`).join('');
   const lim = f => { const r = vm.reduce((a, b) => Math.abs(b.f - f) < Math.abs(a.f - f) ? b : a); return r; };
@@ -1245,7 +1251,7 @@ function amplificatore() {
   const xb = (P.xo && P.xo.bande) || {}, bTab = b => !b ? '—' : b[0] && b[1] ? `${n0(b[0])}–${n0(b[1])} Hz` : b[1] ? `fino a ${n0(b[1])} Hz` : b[0] ? `da ${n0(b[0])} Hz` : 'senza filtro';
   el.innerHTML = `<p class="big">${sel ? `Consigliato: ${nome(sel)}` : 'Nessun amplificatore della lista va bene'}</p>
    ${verdetto(sel, vieAlte)}
-   <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Potenza giusta.</b> Per arrivare a circa ${n0(spl)} dB ${uso === 'auto' ? 'in auto' : `a ${n1(dist)} m in una stanza di ${n0(num(S.ampStanza) || 20)} m²`} con ${sub ? 'questo sub' : 'queste casse'} (sensibilità ${n1(sens)} dB${num(d.spl) ? '' : ', stimata dai parametri'}${P.xo && P.xo.bsc ? ', già tolti i dB della compensazione baffle' : ''}) servono circa <b>${n0(nec.w)} W</b> per canale, margine per i picchi compreso.
+   <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Potenza giusta.</b> Per arrivare a circa ${n0(spl)} dB ${uso === 'auto' ? 'in auto' : `a ${n1(dist)} m in una stanza di ${n0(num(S.ampStanza) || 20)} m²`} con ${sub ? 'questo sub' : 'queste casse'} (sensibilità ${n1(sens)} dB${num(d.spl) ? '' : ', stimata dai parametri'}${P.xo && P.xo.bsc ? ', già tolti i dB della compensazione baffle' : ''}) servono circa <b>${n0(nec.w)} W</b> per cassa con ${nC === 1 ? 'una cassa' : nC + ' casse'}, margine per i picchi compreso.
     ${pe ? `L'altoparlante regge ${n0(pe)} W RMS: l'ideale è un amplificatore tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b> su ${n0(z)} Ω. Un po' più potente dell'altoparlante va bene: un amplificatore che non arriva in distorsione è più sicuro di uno piccolo spinto al massimo.` : `Non conosco la potenza che regge l'altoparlante: scrivila in "Potenza W RMS" tra i dati dell'altoparlante per un consiglio più preciso. Intanto cerco tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b>.`}</div>
    <div class="ampScelta">${carta(migliore, 'Il migliore')}${qp && qp !== migliore ? carta(qp, 'Qualità/prezzo') : ''}${econ && econ !== migliore && econ !== qp ? carta(econ, 'Il più economico adatto') : ''}</div>
    ${conf === 'prefin' && pre ? `<p><b>Pre + finale.</b> Il preamplificatore (${link(pre)}, ${eur2(pre.a.eur)}) sceglie la sorgente e regola il volume; il finale dà solo la potenza. Collegali con un cavo RCA (o XLR se entrambi lo hanno). Totale ${eur2(pre.a.eur + (sel ? sel.a.eur : 0))}.</p>` : ''}
@@ -1260,16 +1266,38 @@ function amplificatore() {
    <svg id="ampGraf" class="chart" style="width:100%;height:auto"></svg>
    <p>${pAmp ? `Con ${nome(sel)}: circa <b>${n0(r50.max)} dB</b> a ${n0(r50.f)} Hz (limita ${r50.chi === 'cono' ? 'la corsa del cono, Xmax' : r50.chi === 'bobina' ? 'la potenza che regge la bobina' : 'l\'amplificatore'}) e <b>${n0(r1k.max)} dB</b> a ${n0(r1k.f)} Hz (limita ${r1k.chi === 'cono' ? 'il cono' : r1k.chi === 'bobina' ? 'la bobina' : 'l\'amplificatore'}).` : ''} ${uso === 'auto' ? 'Valori a 1 m, senza il rinforzo dell\'abitacolo.' : `Valori a ${n1(dist)} m in campo libero: la stanza aggiunge qualche dB.`} Dove comanda il cono, più potenza non serve: alzando il volume si rischia solo di rovinarlo.${P.inp.tipo !== 'chiusa' && P.inp.tipo !== 'passabanda' ? ' Sotto l\'accordo il cono non è più frenato: per questo serve il filtro subsonico.' : ''}</p>
    <h3>Cavi</h3>
-   <p>Per ${n1(lung)} m di cavo su ${n0(z)} Ω serve almeno ${n2(cv.serve)} mm²: <a href="${cv.c.url}" target="_blank" rel="noopener">${esc(cv.c.n)}</a> (${eur2(cv.c.eur)} al metro, ${n0(Math.ceil(lung) * 2)} m per due casse). Si perde ${n2(cv.perdita)} dB. Se vuoi un cavo più curato: <a href="${cv.alt.url}" target="_blank" rel="noopener">${esc(cv.alt.n)}</a> (${eur2(cv.alt.eur)} al metro).</p>
+   <p>Per ${n1(lung)} m di cavo su ${n0(z)} Ω serve almeno ${n2(cv.serve)} mm²: <a href="${cv.c.url}" target="_blank" rel="noopener">${esc(cv.c.n)}</a> (${eur2(cv.c.eur)} al metro, ${n0(Math.ceil(lung) * nC)} m per ${nC === 1 ? 'una cassa' : nC + ' casse'}). Si perde ${n2(cv.perdita)} dB. Se vuoi un cavo più curato: <a href="${cv.alt.url}" target="_blank" rel="noopener">${esc(cv.alt.n)}</a> (${eur2(cv.alt.eur)} al metro).</p>
    ${alim ? `<h3>Alimentazione in auto</h3><p>L'amplificatore (${n0(wTot)} W RMS in tutto) assorbe fino a circa ${alim.I} A dalla batteria: cavo di alimentazione da <b>${alim.mm2} mm²</b> (fino a 5 m), fusibile da <b>${alim.fus} A</b> entro 30 cm dal polo positivo, massa corta sulla carrozzeria pulita dalla vernice. Kit adatto: <a href="${alim.kit.url}" target="_blank" rel="noopener">${esc(alim.kit.n)}</a> (${eur2(alim.kit.eur)})${alim.kit.fus ? '' : ', con il suo portafusibile: monta un fusibile da ' + alim.fus + ' A'}.</p>` : ''}
    <h3>Tutti gli apparecchi (${lista.length})</h3>
-   <div class="scroll"><table class="stack amp"><thead><tr><th>Modello</th><th>Tipo</th><th class="n">Canali</th><th class="n">Su ${n0(z)} Ω</th><th class="n">Prezzo</th><th>Giudizio</th></tr></thead><tbody>${righe || '<tr><td colspan="6">Nessun apparecchio con questi filtri.</td></tr>'}</tbody></table></div>
-   <p class="mut">Prezzi IVA compresa di soundimports.eu e autogarsas.lt (dicembre 2026), spedizione esclusa: controllali prima di ordinare. Potenze RMS dichiarate dal costruttore; * = a ${n0(z)} Ω stimata perché il negozio dà solo quella a 4 Ω. Tocca una riga per sceglierla e vederla nel 3D.</p>`;
+   <div class="scroll"><table class="stack amp"><thead><tr><th>Modello</th><th>Tipo</th><th class="n">Canali</th><th class="n">Per cassa</th><th class="n">Prezzo</th><th>Giudizio</th></tr></thead><tbody>${righe || '<tr><td colspan="6">Nessun apparecchio con questi filtri.</td></tr>'}</tbody></table></div>
+   <p class="mut">Prezzi IVA compresa di soundimports.eu e autogarsas.lt (dicembre 2026), spedizione esclusa: controllali prima di ordinare. Potenze RMS dichiarate dal costruttore, per ogni cassa da ${n0(z)} Ω quando sono ${nC}; * = a ${n0(z)} Ω stimata perché il negozio dà solo quella a 4 Ω. Tocca una riga per sceglierla e vederla nel 3D.</p>`;
   $('ampStanzaL').hidden = $('ampDistL').hidden = uso === 'auto';
   $('ampConfL').hidden = uso === 'auto' || sub;
   grafAmp(vm);
   V3.amp && V3.amp(AMPV);
 }
+// scelta del numero di casse: gli stessi tasti nella sezione Amplificatore e nella vista AR
+const numCasse = () => (AMPV && AMPV.n) || (S.sezione === 'sub' ? 1 : 2);
+function casseUI() {
+  const V = AMPV, max = V && V.sel ? V.max : numCasse(), n = numCasse();
+  const tasti = Array.from({ length: Math.max(1, max) }, (_, i) => `<button type="button" data-ncasse="${i + 1}" aria-pressed="${n === i + 1}">${i + 1}</button>`).join('');
+  let t = 'Scegli un amplificatore per sapere quante casse regge.';
+  if (V && V.sel) {
+    const a = V.sel.a, k = V.sel.p ? V.sel.p.k : 1, ch = Math.max(1, V.sub && a.psub && a.tipo !== 'sub' ? 1 : a.ch), mz = a.minZ || (a.tipo === 'auto' ? 2 : 4);
+    t = `${a.m} ${a.n} regge al massimo ${max} ${max === 1 ? 'cassa' : 'casse'} da ${n0(V.z)} Ω: ${ch === 1 ? '1 canale' : ch + ' canali'}, impedenza minima ${mz} Ω${a.minZ ? '' : ' (valore tipico, il negozio non lo dichiara: controlla il manuale)'}.`;
+    if (V.sel.p) t += ` Con ${n === 1 ? '1 cassa' : n + ' casse'}: ${n0(V.sel.p.w)} W${n > 1 ? ' ciascuna' : ''}${k > 1 ? `, fino a ${k} in parallelo sullo stesso canale, che vede ${n1(V.z / k)} Ω` : ch > 1 && n > 1 ? ', una per canale' : ''}.`;
+    if (!V.sub && ch > 1 && n % 2) t += n === 1 ? ' Una sola cassa suona in mono.' : ' Con un numero dispari un lato suona più forte dell\'altro.';
+    if (V.voluto > n) t += ` Ne avevi scelte ${V.voluto}, ma questo amplificatore non le regge.`;
+    t += ' Per metterne di più scegli un amplificatore con più canali o con un\'impedenza minima più bassa.';
+  }
+  ['ampCasse', 'arNum'].forEach(id => { const el = $(id); if (!el) return; el.querySelector('.seg').innerHTML = tasti; el.querySelector('p.mut').textContent = t; });
+}
+function scegliCasse(n) {
+  if (!AMPV || !AMPV.sel) return; n = Math.max(1, Math.min(AMPV.max, n));
+  if (!S.ampSel || S.ampSel !== idAmp(AMPV.sel.a)) S.ampSel = idAmp(AMPV.sel.a); // l'amplificatore proposto resta quello
+  S.nCasse = n; salva(); amplificatore(); acquisti();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-ncasse]'); if (b) scegliCasse(+b.dataset.ncasse); });
 // verde = adatto, arancione = più o meno adatto, rosso = non adatto
 function classeG(g) { return { ok: 'v-ok', quasi: 'v-quasi', forte: 'v-quasi', debole: 'v-no', no: 'v-no', acc: 'v-acc' }[g.k] || 'v-acc'; }
 function verdetto(sel, vieAlte) {
@@ -1277,7 +1305,7 @@ function verdetto(sel, vieAlte) {
   const g = sel.g, c = classeG(g), nm = `${esc(sel.a.m)} ${esc(sel.a.n)}`;
   const t = c === 'v-ok' ? `✓ Adatto: ${nm} ha la potenza giusta per ${AMPV && AMPV.sub ? 'questo sub' : 'questo impianto'}.`
     : c === 'v-quasi' ? `≈ Più o meno adatto: ${nm} è ${g.t}.`
-    : `✗ Non adatto: ${nm} è ${g.t === 'non regge l\'impedenza' ? 'non regge l\'impedenza dell\'altoparlante' : g.t}.`;
+    : g.max ? `✗ Non adatto: ${nm} ${g.t}.` : `✗ Non adatto: ${nm} è ${g.t === 'non regge l\'impedenza' ? 'non regge l\'impedenza dell\'altoparlante' : g.t}.`;
   const vie = (vieAlte || []).map(v => v.amp ? `<div class="verdetto ${classeG(v.amp.g)}" style="font-weight:600">✓ ${esc(v.via)}: ${esc(v.amp.a.m)} ${esc(v.amp.a.n)}, ${esc(v.amp.g.t)}</div>` : `<div class="verdetto v-no" style="font-weight:600">✗ ${esc(v.via)}: nessun finale della lista arriva a ${n0(v.w)} W su ${n0(v.z)} Ω</div>`).join('');
   return `<div class="verdetto ${c}">${t}</div>${vie}`;
 }
@@ -1366,18 +1394,21 @@ function acquisti() {
     });
     add('Basetta in multistrato 6 mm, morsettiera a vite, cavo 1,5 mm² rosso e nero, fascette, stagno', '1', 'Elettronica / brico', 8);
   }
+  const primaAmp = it.length; let comune = 0;
   if (AMPV && AMPV.sel) {
     const A1 = x => add(`${x.a.m} ${x.a.n}${x.a.tipo === 'pre' ? ' (preamplificatore)' : x.a.tipo === 'dsp' ? ' (DSP)' : ''}`, '1', x.a.shop, x.a.eur, x.a.url);
     A1(AMPV.sel); if (AMPV.pre) A1(AMPV.pre); if (AMPV.dsp) A1(AMPV.dsp);
     AMPV.vieAlte.forEach(v => v.amp && A1(v.amp));
-    add(`${AMPV.cv.c.n} per le casse`, `${Math.ceil(AMPV.lung) * (AMPV.sub ? 1 : 2)} m`, 'soundimports.eu', AMPV.cv.c.eur * Math.ceil(AMPV.lung) * (AMPV.sub ? 1 : 2), AMPV.cv.c.url);
+    add(`${AMPV.cv.c.n} per le casse`, `${Math.ceil(AMPV.lung) * AMPV.n} m`, 'soundimports.eu', AMPV.cv.c.eur * Math.ceil(AMPV.lung) * AMPV.n, AMPV.cv.c.url);
     if (AMPV.alim) add(AMPV.alim.kit.n + (AMPV.alim.kit.fus === AMPV.alim.fus ? '' : ` (monta un fusibile da ${AMPV.alim.fus} A)`), '1', 'autogarsas.lt', AMPV.alim.kit.eur, AMPV.alim.kit.url);
+    comune = it.slice(primaAmp).reduce((s, x) => s + x.prezzo, 0);
   } else if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
   $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' : 'esclusi gli altoparlanti'}${AMPV && AMPV.sel ? ', con l\'amplificatore scelto' : ''}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
     it.map(x => `<tr><td>${x.url ? `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.art)}</a>` : esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
+  if (AMPV && AMPV.n > 1) $('tabAcq').tBodies[0].insertAdjacentHTML('beforeend', `<tr><td><b>Per ${AMPV.n} casse uguali</b><br><span class="mut">materiali × ${AMPV.n}, ${AMPV.sel ? 'amplificatore e cavi una volta sola' : 'senza amplificatore'}</span></td><td></td><td></td><td class="n"><b>${eur((tot - comune) * AMPV.n + comune)}</b></td></tr>`);
   acquisti.lista = it;
   const maps = q => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
   $('negozi').innerHTML = [
@@ -2249,6 +2280,7 @@ const V3 = (() => { try {
   const MOB_X0 = -MOB.L / 2, MOB_X1 = MOB.L / 2, MOB_Z0 = MOB.z - MOB.P / 2, MOB_Z1 = MOB.z + MOB.P / 2;
   const STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6 };
   function texCanvas(w, h, f) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; f(cv.getContext('2d'), w, h); const t = new T.CanvasTexture(cv); t.anisotropy = 4; return t; }
+  const pianta = new T.Group(), poltrona = new T.Group();
   function stanza() {
     const g = new T.Group(), r = rnd(11);
     scAR.add(new T.HemisphereLight(0xffffff, 0x7a746c, 0.62));
@@ -2293,13 +2325,14 @@ const V3 = (() => { try {
       const cd = new T.Mesh(new T.BoxGeometry(0.01, 0.125, 0.02), new T.MeshStandardMaterial({ color: new T.Color().setHSL(r(), 0.35, 0.25 + r() * 0.5), roughness: 0.4 }));
       cd.position.set(0.39 + (i % 15) * 0.0105, i < 15 ? 0.285 : 0.475, MOB.P / 2 - 0.006); mob.add(cd); }
     // pianta a sinistra
-    const vaso = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.34, 24), new T.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.8 })); vaso.position.set(-1.35, 0.17, -0.02); vaso.castShadow = true; g.add(vaso);
+    g.add(pianta);
+    const vaso = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.34, 24), new T.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.8 })); vaso.position.set(-1.35, 0.17, -0.02); vaso.castShadow = true; pianta.add(vaso);
     const foglia = new T.MeshStandardMaterial({ color: 0x3d6b35, roughness: 0.7, side: T.DoubleSide });
     for (let i = 0; i < 16; i++) { const f = new T.Mesh(new T.SphereGeometry(0.1, 10, 6), foglia); f.scale.set(0.35, 1.6 + r(), 0.08);
-      const a = r() * 6.28, inc = 0.25 + r() * 0.5; f.position.set(-1.35 + Math.cos(a) * 0.08, 0.55 + r() * 0.35, -0.02 + Math.sin(a) * 0.08); f.rotation.set(Math.sin(a) * inc, a, -Math.cos(a) * inc); f.castShadow = true; g.add(f); }
+      const a = r() * 6.28, inc = 0.25 + r() * 0.5; f.position.set(-1.35 + Math.cos(a) * 0.08, 0.55 + r() * 0.35, -0.02 + Math.sin(a) * 0.08); f.rotation.set(Math.sin(a) * inc, a, -Math.cos(a) * inc); f.castShadow = true; pianta.add(f); }
     // poltrona di lato
     const stoffa = new T.MeshStandardMaterial({ color: 0xcdc3b2, roughness: 1 });
-    const pol = new T.Group(); pol.position.set(1.75, 0, 1.35); pol.rotation.y = -0.6; g.add(pol);
+    const pol = poltrona; pol.position.set(1.75, 0, 1.35); pol.rotation.y = -0.6; g.add(pol);
     [[0.75, 0.2, 0.75, 0, 0.3, 0], [0.75, 0.55, 0.16, 0, 0.62, -0.3], [0.14, 0.32, 0.75, -0.31, 0.5, 0], [0.14, 0.32, 0.75, 0.31, 0.5, 0]].forEach(([w, h, d, x, y, z]) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), stoffa); b.position.set(x, y, z); b.castShadow = true; pol.add(b); });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { const gm = new T.Mesh(new T.CylinderGeometry(0.015, 0.01, 0.2, 8), noceS); gm.position.set(sx * 0.32, 0.1, sz * 0.32); pol.add(gm); });
     scAR.add(g);
@@ -2355,36 +2388,39 @@ const V3 = (() => { try {
   }
   function arSetK(v) { S.arEspl = +v > 0; if (+v > 0) S.arEsplK = +v; salva(); arMostra(); }
   function arAccendi(si) { S.arEspl = si; if (si && !(+S.arEsplK > 0)) S.arEsplK = 0.5; salva(); arMostra(); }
-  const quanteCasse = () => (S.sezione === 'sub' ? 1 : 2);
+  const quanteCasse = () => numCasse();
+  const ID_CASSE = ['cs', 'cd', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']; // la prima sta a sinistra, la seconda a destra
+  const nomeOgg = id => { const n = quanteCasse(); return id === 'amp' ? 'amplificatore' : n === 1 ? 'cassa' : n === 2 ? (id === 'cs' ? 'cassa sinistra' : 'cassa destra') : 'cassa ' + (ID_CASSE.indexOf(id) + 1); };
   function arCostruisci() {
     arSporco = false;
     while (grpAR.children.length) grpAR.remove(grpAR.children[0]);
     arOgg = [];
     const cassa = copiaCassa(), amp = copiaAmp();
-    if (cassa) for (let i = 0; i < quanteCasse(); i++) { const o = i ? cassa.clone(true) : cassa; o.userData.dim = cassa.userData.dim; o.userData.id = quanteCasse() === 1 ? 'c' : i ? 'cd' : 'cs'; o.userData.tipo = 'casse'; arOgg.push(o); }
+    if (cassa) for (let i = 0; i < quanteCasse(); i++) { const o = i ? cassa.clone(true) : cassa; o.userData.dim = cassa.userData.dim; o.userData.id = ID_CASSE[i]; o.userData.tipo = 'casse'; arOgg.push(o); }
     if (amp) { amp.userData.id = 'amp'; amp.userData.tipo = 'amp'; arOgg.push(amp); }
     // posizioni di partenza: sul mobile se ci stanno, se no sul pavimento ai lati
     const dC = cassa && cassa.userData.dim, dA = amp && amp.userData.dim;
-    const largh = (dC ? dC.x * quanteCasse() : 0) + (dA ? dA.x : 0) + 0.1;
-    const casseSu = dC && dC.z <= MOB.P - 0.01 && dC.y <= (S.sezione === 'sub' ? 0.5 : 0.9) && largh <= MOB.L - 0.04;
+    // sul mobile ci vanno tutte, oppure le prime due, se c'è posto
+    const nQ = quanteCasse(), entra = n => dC.x * n + (dA ? dA.x : 0) + 0.1 <= MOB.L - 0.04;
+    const casseSu = dC && dC.z <= MOB.P - 0.01 && dC.y <= (S.sezione === 'sub' ? 0.5 : 0.9) ? (entra(nQ) ? nQ : entra(Math.min(2, nQ)) ? Math.min(2, nQ) : 0) : 0;
     arOgg.forEach(o => {
       const d = o.userData.dim, id = o.userData.id;
-      o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : casseSu ? 'mobile' : 'pavimento';
+      o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : ID_CASSE.indexOf(id) < casseSu ? 'mobile' : 'pavimento';
       const scelto = (S.arSu || {})[id]; if (scelto) o.userData.su = scelto;
       const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = 0, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
       if (o.userData.su === 'mobile') {
-        if (id === 'cs') x = MOB_X0 + 0.04 + d.x / 2; else if (id === 'cd') x = MOB_X1 - 0.04 - d.x / 2; else if (id === 'c') x = MOB_X1 - 0.04 - d.x / 2;
-        if (id === 'amp' && quanteCasse() === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2;
+        if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.03) + 0.04 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 - f : MOB_X0 + f; }
+        if (id === 'amp' && nQ === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2;
         z = Math.min(MOB_Z1 - 0.01 - d.z / 2, MOB.z);
       } else {
-        if (id === 'cs') x = MOB_X0 - 0.12 - d.x / 2; else if (id === 'cd' || id === 'c') x = MOB_X1 + 0.12 + d.x / 2;
+        if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.06) + 0.12 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 + f : MOB_X0 - f; }
         z = STANZA.z0 + 0.06 + d.z / 2; if (id === 'amp') z = MOB_Z1 + 0.1 + d.z / 2;
       }
       const prima = arPos[id];
       o.position.set(x, y, z);
       if (prima && prima.su === o.userData.su) { o.position.x = prima.x; o.position.z = prima.z; if (!libero(o, o.position)) o.position.set(x, y, z); }
       o.position.copy(dentro(o, o.position));
-      if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else if (scelto === 'mobile') { o.userData.su = 'pavimento'; const t = postoLibero(o); if (t) o.position.copy(t); delete S.arSu[id]; } }
+      if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else if (o.userData.su === 'mobile') { o.userData.su = 'pavimento'; o.position.y = 0; const t = postoLibero(o); if (t) o.position.copy(t); if (scelto) delete S.arSu[id]; } }
       grpAR.add(o);
     });
     arEsplodi(arOgg);
@@ -2405,9 +2441,12 @@ const V3 = (() => { try {
     if (su === 'mobile') o.position.copy(dentro(o, o.position)); else o.position.z = Math.max(o.position.z, MOB_Z1 + 0.05 + o.userData.dim.z / 2);
     if (su === 'mobile' && o.userData.dim.x > MOB.L) arMsg('È più larga del mobile: sporge dai lati.'); else arMsg('');
     if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else { o.userData.su = prima; o.position.copy(pos); arMsg('Sul mobile non c\'è posto accanto agli altri oggetti: spostane prima uno a terra.'); arInfo(); return; } }
-    S.arSu = Object.assign({}, S.arSu, { [id]: su }); arPos[id] = { x: o.position.x, z: o.position.z, su }; salva(); arInfo(); render();
+    S.arSu = Object.assign({}, S.arSu, { [id]: su }); arPos[id] = { x: o.position.x, z: o.position.z, su }; salva(); spostaPianta(); arInfo(); render();
   }
-  function arVisibili() { arOgg.forEach(o => { o.visible = o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false; }); }
+  // la pianta si fa da parte se una cassa a terra prende il suo posto
+  function spostaPianta() { pianta.position.x = arOgg.some(o => o.visible && o.userData.su === 'pavimento' && tocca(scatola(o.position, o.userData.dim), [-1.55, -1.15, -0.22, 0.18])) ? -1.1 : 0;
+    poltrona.position.x = arOgg.some(o => o.visible && o.userData.su === 'pavimento' && o.position.x > 1.6) ? 2.9 : 1.75; }
+  function arVisibili() { arOgg.forEach(o => { o.visible = o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false; }); spostaPianta(); }
   // vincoli: dentro il piano del mobile (o nella stanza) e senza toccare gli altri oggetti
   function dentro(o, p) {
     const d = o.userData.dim, q = p.clone();
@@ -2468,7 +2507,6 @@ const V3 = (() => { try {
   // ---- Spostare gli oggetti a mano nell'AR: dito, assi X Y Z, giri e ostacoli ----
   // Ogni oggetto ha centro c, giro q e mezze misure h; "sotto" è l'altezza del suo punto più basso.
   const V3n = (x, y, z) => new T.Vector3(x, y, z);
-  const NOMI_AR = { cs: 'cassa sinistra', cd: 'cassa destra', c: 'cassa', amp: 'amplificatore' };
   const assiDi = q => [V3n(1, 0, 0), V3n(0, 1, 0), V3n(0, 0, 1)].map(v => v.applyQuaternion(q));
   const mezzaAlt = (h, q) => { const a = assiDi(q); return Math.abs(a[0].y) * h.x + Math.abs(a[1].y) * h.y + Math.abs(a[2].y) * h.z; };
   // due scatole girate si toccano? (assi separatori)
@@ -2515,6 +2553,7 @@ const V3 = (() => { try {
     const stato = o => o.userData;
     const sotto = (o, c, q) => (c || stato(o).c).y - mezzaAlt(stato(o).h, q || stato(o).q);
     M.sotto = sotto;
+    M.libero = o => !blocco(o, stato(o).c, stato(o).q, { gia: [], veri: 8 });
     M.applica = o => { const u = stato(o); o.quaternion.copy(u.q); o.position.copy(u.c).sub(V3n(0, u.h.y, 0).applyQuaternion(u.q)); };
     ogg.forEach(o => { const u = stato(o); u.h = V3n(u.dim.x / 2, u.dim.y / 2, u.dim.z / 2); u.q = new T.Quaternion(); u.c = V3n(0, 0, 0); u.ang = 0; });
     M.metti = (o, p, ang) => { const u = stato(o); u.ang = ang; u.q.setFromAxisAngle(V3n(0, 1, 0), ang); u.c.copy(p); u.c.y += u.h.y; u.posato = true; o.visible = true; M.applica(o); M.appoggio(p.y); };
@@ -2531,7 +2570,7 @@ const V3 = (() => { try {
       const u = stato(o);
       if (sotto(o, c, q) < M.piano - 0.002) return 'il pavimento';
       const b = ogg.find(b => b !== o && b.visible && !base.gia.includes(b) && scatoleToccano(c, q, u.h, stato(b).c, stato(b).q, stato(b).h));
-      if (b) return (b.userData.id === 'amp' ? 'l\'' : 'la ') + NOMI_AR[b.userData.id];
+      if (b) return (b.userData.id === 'amp' ? 'l\'' : 'la ') + nomeOgg(b.userData.id);
       if (M.ostacoli && M.punti.length && dentroVeri(o, c, q, base.vicini) > base.veri) return 'un muro o un mobile vero';
       return '';
     }
@@ -2619,7 +2658,7 @@ const V3 = (() => { try {
     M.testo = () => {
       const k = M.presa; if (!k) return ''; const u = stato(k.o), cm = v => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + ' cm';
       const alt = M.piano > -Infinity ? `, a ${Math.max(0, Math.round((sotto(k.o) - M.piano) * 100))} cm da terra` : '';
-      const n = NOMI_AR[k.o.userData.id], N = n[0].toUpperCase() + n.slice(1);
+      const n = nomeOgg(k.o.userData.id), N = n[0].toUpperCase() + n.slice(1);
       const t = k.tipo === 'giro' ? `${N}: ${'XYZ'[k.i]} ${Math.round(k.gradi * 180 / Math.PI)}°` : k.tipo === 'asse' ? `${N}: ${'XYZ'[k.i]} ${cm(u.c.clone().sub(k.c0).dot(k.v))}${alt}` : `${N}: spostata di ${Math.round(u.c.distanceTo(k.c0) * 100)} cm`.replace(/^(Amplificatore.*)spostata/, '$1spostato');
       return t + (M.contro ? `. Fermo: c'è ${M.contro}.` : '');
     };
@@ -2677,7 +2716,9 @@ const V3 = (() => { try {
     sc.add(new T.HemisphereLight(0xffffff, 0x777766, 1)); const dl = new T.DirectionalLight(0xffffff, 0.6); dl.position.set(1, 3, 2); sc.add(dl);
     const ret = new T.Mesh(new T.RingGeometry(0.06, 0.08, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff6a1a })); ret.matrixAutoUpdate = false; ret.visible = false; sc.add(ret);
     // oggetti nuovi per la sessione, ognuno con il suo posto
-    const ogg = arOgg.map(o => { const c = o.clone(true); c.userData = { id: o.userData.id, tipo: o.userData.tipo, dim: o.userData.dim, posato: false }; c.visible = false; sc.add(c); return c; });
+    const tutti = arOgg.slice(), prima = tutti.find(o => o.userData.tipo === 'casse');
+    if (prima) for (let i = quanteCasse(); i < (AMPV && AMPV.sel ? AMPV.max : 0); i++) { const o = prima.clone(true); o.userData = { id: ID_CASSE[i], tipo: 'casse', dim: prima.userData.dim }; tutti.push(o); }
+    const ogg = tutti.map(o => { const c = o.clone(true); c.userData = { id: o.userData.id, tipo: o.userData.tipo, dim: o.userData.dim, posato: false }; c.visible = false; sc.add(c); return c; });
     await rx.xr.setSession(s);
     const vs = await s.requestReferenceSpace('viewer'); const hs = await s.requestHitTestSource({ space: vs });
     let ht = null; try { ht = await s.requestHitTestSourceForTransientInput({ profile: 'generic-touchscreen' }); } catch (e) {}
@@ -2690,7 +2731,7 @@ const V3 = (() => { try {
     aiuto(INIZIO);
     const occhio = () => V3n(0, 0, 0).setFromMatrixPosition(cx.matrixWorld);
     const verso = p => { const c = occhio(); return Math.atan2(c.x - p.x, c.z - p.z); };
-    const visibile = o => (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false);
+    const visibile = xrAcceso;
     // tocco su un punto vuoto: posa lì quello che è scelto
     function posa(p) {
       const ang = verso(p), dx = V3n(Math.cos(ang), 0, -Math.sin(ang)), vis = ogg.filter(visibile);
@@ -2699,7 +2740,7 @@ const V3 = (() => { try {
         const wA = amp ? amp.userData.dim.x : 0, wC = cs.length ? cs[0].userData.dim.x : 0, sep = Math.max(0.6, wA / 2 + wC / 2 + 0.15);
         if (amp) mano.metti(amp, p, ang);
         if (cs.length === 1) mano.metti(cs[0], amp ? p.clone().addScaledVector(dx, sep) : p, ang);
-        if (cs.length === 2) { mano.metti(cs[0], p.clone().addScaledVector(dx, -sep), ang); mano.metti(cs[1], p.clone().addScaledVector(dx, sep), ang); }
+        else cs.forEach((o, i) => mano.metti(o, p.clone().addScaledVector(dx, (i % 2 ? 1 : -1) * (sep + (i >> 1) * (wC + 0.1))), ang)); // a coppie, sempre più esterne
       } else { const o = ogg.find(o => o.userData.id === xr.sel); if (o && visibile(o)) mano.metti(o, p, ang); }
     }
     // il dito arriva come raggio nella stanza: giù, trascina, su
@@ -2741,19 +2782,38 @@ const V3 = (() => { try {
     });
     window.__xr = () => xr;
   }
+  const xrAcceso = o => (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false && ID_CASSE.indexOf(o.userData.id) < quanteCasse());
+  // cambiato il numero durante l'AR: le casse nuove compaiono accanto alle altre, sullo stesso piano
+  function xrNumero() {
+    const M = xr.mano, posate = xr.ogg.filter(o => o.userData.posato && o.userData.tipo === 'casse' && xrAcceso(o));
+    if (posate.length) xr.ogg.filter(o => xrAcceso(o) && !o.userData.posato).forEach(o => {
+      const v = posate[0].userData, dx = V3n(Math.cos(v.ang), 0, -Math.sin(v.ang)), y = M.sotto(posate[0]);
+      for (let k = 1; k < 40; k++) { // prova a destra e a sinistra, sempre più lontano
+        const p = v.c.clone().addScaledVector(dx, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (o.userData.dim.x + 0.1)); p.y = y; M.metti(o, p, v.ang);
+        if (M.libero(o)) break;
+      }
+      posate.push(o);
+    });
+    if (xr.sel !== 'tutto' && !xrAcceso(xr.ogg.find(o => o.userData.id === xr.sel) || xr.ogg[0])) xr.sel = 'tutto';
+    aggiornaBarraXR();
+  }
   const xrScelto = () => xr && xr.sel !== 'tutto' ? xr.ogg.find(o => o.userData.id === xr.sel) : null;
   function aggiornaBarraXR() {
     if (!xr) return;
     const ov = $('arOverlay'); xr.scheda = xr.scheda || 'muovi';
+    const nQ = quanteCasse(), BR = id => id === 'amp' ? 'Ampli' : nQ === 1 ? 'Cassa' : nQ === 2 ? (id === 'cs' ? 'Cassa sx' : 'Cassa dx') : (nQ > 3 ? 'C' : 'Cassa ') + (ID_CASSE.indexOf(id) + 1);
+    $('arSelR').innerHTML = `<button type="button" data-arsel="tutto">Tutto</button>` + xr.ogg.filter(o => o.userData.tipo === 'amp' || ID_CASSE.indexOf(o.userData.id) < nQ).sort((a, b) => (a.userData.id === 'amp') - (b.userData.id === 'amp')).map(o => `<button type="button" data-arsel="${o.userData.id}">${BR(o.userData.id)}</button>`).join('');
+    const mx = AMPV && AMPV.sel ? AMPV.max : nQ; $('arNx').textContent = `${nQ} ${nQ === 1 ? 'cassa' : 'casse'} (max ${mx})`;
+    ov.querySelector('[data-arfai="meno"]').disabled = nQ <= 1; ov.querySelector('[data-arfai="piu"]').disabled = nQ >= mx;
     ov.querySelectorAll('[data-arscheda]').forEach(b => b.setAttribute('aria-pressed', b.dataset.arscheda === xr.scheda));
     ov.querySelectorAll('[data-arpan]').forEach(p => { p.hidden = p.dataset.arpan !== xr.scheda; });
     ov.querySelector('[data-arfai="esplodi"]').setAttribute('aria-pressed', !!S.arEspl); ov.querySelector('[data-arfai="esplodi"]').textContent = S.arEspl ? 'Esploso acceso' : 'Esploso spento';
     ov.querySelector('#arK').value = arK();
     ov.querySelectorAll('[data-arvis]').forEach(b => b.setAttribute('aria-pressed', S.vis[b.dataset.arvis] !== false));
-    ov.querySelectorAll('[data-arsel]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.arsel === xr.sel); b.hidden = b.dataset.arsel !== 'tutto' && !xr.ogg.some(o => o.userData.id === b.dataset.arsel); });
+    ov.querySelectorAll('[data-arsel]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.arsel === xr.sel); });
     ov.querySelector('[data-artog="casse"]').setAttribute('aria-pressed', S.arCasse !== false);
     ov.querySelector('[data-artog="amp"]').setAttribute('aria-pressed', S.arAmp !== false);
-    xr.ogg.forEach(o => { o.visible = o.userData.posato && (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false); });
+    xr.ogg.forEach(o => { o.visible = !!o.userData.posato && xrAcceso(o); });
     ov.querySelectorAll('[data-armodo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.armodo === xr.mano.modo));
     const os = ov.querySelector('[data-arfai="ostacoli"]'); os.setAttribute('aria-pressed', xr.mano.ostacoli && xr.veri !== false); os.disabled = xr.veri === false; os.textContent = xr.veri === false ? 'Muri: no' : 'Muri';
   }
@@ -2781,6 +2841,7 @@ const V3 = (() => { try {
     if (b.dataset.artog === 'casse') { S.arCasse = S.arCasse === false; salva(); }
     if (b.dataset.artog === 'amp') { S.arAmp = S.arAmp === false; salva(); }
     if (b.dataset.arfai === 'ruota') { const o = xrScelto(); (o ? [o] : xr.ogg).filter(q => q.visible).forEach(q => xr.mano.ruotaY(q, Math.PI / 12)); }
+    if (b.dataset.arfai === 'meno' || b.dataset.arfai === 'piu') { scegliCasse(quanteCasse() + (b.dataset.arfai === 'piu' ? 1 : -1)); xrNumero(); return; }
     if (b.dataset.arscheda) xr.scheda = b.dataset.arscheda;
     if (b.dataset.arfai === 'esplodi') { arAccendi(!S.arEspl); return; }
     if (b.dataset.arvis) { const k = b.dataset.arvis; S.vis = Object.assign({}, S.vis, { [k]: S.vis[k] === false }); salva(); aggiorna(); arMostra(); return; }
@@ -2811,10 +2872,10 @@ const V3 = (() => { try {
     const c = arOgg.find(o => o.userData.tipo === 'casse'), a = arOgg.find(o => o.userData.tipo === 'amp');
     const cm = v => Math.round(v * 100);
     const t = [];
-    if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : 'Casse (2)'}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)`); }
-    const NO = { cs: 'Cassa sinistra', cd: 'Cassa destra', c: 'Cassa', amp: 'Amplificatore' };
+    if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : `Casse (${quanteCasse()})`}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)`); }
+    const Nome = id => { const n = nomeOgg(id); return n[0].toUpperCase() + n.slice(1); };
     $('arPosto').innerHTML = arOgg.map(o => { const u = o.userData, sp = u.dim.z - MOB.P, b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`;
-      return `<div class="arRiga"><span>${NO[u.id]}${u.su === 'mobile' && sp > 0.005 ? `<small>sporge davanti di ${cm(sp)} cm</small>` : ''}</span><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div></div>`; }).join('');
+      return `<div class="arRiga"><span>${Nome(u.id)}${u.su === 'mobile' && sp > 0.005 ? `<small>sporge davanti di ${cm(sp)} cm</small>` : ''}</span><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div></div>`; }).join('');
     if (a) { const d = a.userData.dim, sel = AMPV && AMPV.sel && AMPV.sel.a; t.push(`Amplificatore${sel ? ' ' + sel.m + ' ' + sel.n : ''}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm${sel && !sel.dim ? ' (misure stimate: il negozio non le dà)' : ''}`); }
     else t.push('Nessun amplificatore scelto: sceglilo nella vista "Amplificatore" e comparirà qui.');
     t.push(`Mobile della stanza: ${cm(MOB.L)} × ${cm(MOB.H)} × ${cm(MOB.P)} cm.`);
@@ -2881,6 +2942,8 @@ try {
 
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
+  ampNumT: 'Quante casse uguali colleghi a questo amplificatore. Il massimo dipende dai canali e dall\'impedenza minima: due casse da 8 Ω in parallelo sullo stesso canale diventano 4 Ω, due da 4 Ω diventano 2 Ω. Sotto il minimo l\'amplificatore si scalda o va in protezione. Potenza per cassa, giudizio, cavi e spesa si aggiornano con il numero.',
+  arNumT: 'Quante casse mettere nella stanza e nell\'AR. È lo stesso numero della sezione Amplificatore, con il massimo che regge l\'amplificatore scelto. Nell\'AR lo cambi dalla scheda "Mostra".',
   arEspl: 'Apre la cassa nei suoi pezzi, a grandezza vera, sia nella stanza virtuale sia con la fotocamera. Il cursore "Esploso" sotto il 3D regola quanto si allontanano. I filtri qui accanto sono gli stessi della vista Cassa. Da aperta i pezzi occupano più spazio di quello reale: per controllare se ci sta, spegni l\'esploso.',
   arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco trascini casse e amplificatore con il dito. "Assi" mostra le frecce X, Y e Z per spostarli anche in altezza, "Gira" mostra gli anelli per ruotarli e inclinarli. Si fermano contro il pavimento, gli altri oggetti e, se il telefono misura la profondità, contro muri e mobili veri (tasto "Muri" per ignorarli).',
   arCasse: 'Mostra o nasconde le casse. Trascinale con il dito o il mouse: restano sul piano del mobile (o sul pavimento se sono troppo grandi) e non si sovrappongono agli altri oggetti.',
@@ -2981,6 +3044,8 @@ const NOVITA = [
   { k: 'impila', dove: '#impilaL', area: '#impilaL' },
   { k: 'bande', dove: '.compCard .bande', area: '.compCard .bande', prima: true },
   { k: 'ar', dove: '#vista3 button[data-v=ar]', area: '#vista3 button[data-v=ar]' },
+  { k: 'nCasse', dove: '#ampNumT', area: '#ampCasse' },
+  { k: 'nCasseAr', dove: '#arNumT', area: '#arNum' },
   { k: 'arEspl', dove: '#arEsplL', area: '#arEsplL' },
   { k: 'sigle', dove: '#sigleL', area: '#sigleL' },
   { k: 'verdetto', dove: '#ampDati .verdetto', area: '#ampDati .verdetto', uno: true }

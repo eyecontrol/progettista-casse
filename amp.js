@@ -125,6 +125,24 @@
     if (z >= 1.5) return a.p2 ? { w: a.p2, stima: false } : null;
     return a.p1 ? { w: a.p1, stima: false } : null;
   }
+  // quante casse: ogni canale ne regge in parallelo finché l'impedenza non scende sotto il suo minimo
+  // (4 Ω in casa e 2 Ω in auto quando il negozio non lo dichiara). bassi = usa il canale sub dei 2.1
+  function suCanale(a, z, k, bassi) {
+    if (bassi && a.psub && a.tipo !== 'sub') return z / k >= 3.4 ? { w: a.psub, stima: false } : null;
+    return potenzaSu(a, z / k);
+  }
+  const canali = (a, bassi) => (bassi && a.psub && a.tipo !== 'sub' ? 1 : a.ch || 1);
+  function maxCasse(a, z, bassi) {
+    if (a.tipo === 'pre' || a.tipo === 'dsp') return 0;
+    let k = 0; while (k < 4 && suCanale(a, z || 8, k + 1, bassi)) k++;
+    return Math.min(8, k * canali(a, bassi));
+  }
+  // potenza che arriva a ogni cassa quando sono n; null se l'amplificatore non le regge
+  function potenzaPerCassa(a, z, n, bassi) {
+    if (n > maxCasse(a, z, bassi)) return null;
+    const k = Math.ceil(n / canali(a, bassi)), r = suCanale(a, z || 8, k, bassi);
+    return r && { w: Math.round(r.w / k), stima: r.stima, k, canale: r.w };
+  }
   // 1) quanta potenza serve per il volume voluto
   //    SPL = sensibilità + 10·log(P) − 20·log(distanza) + guadagni (stanza, coppia di casse, abitacolo)
   function potenzaNecessaria(o) {
@@ -184,6 +202,6 @@
     const kit = KIT_AUTO.find(k => k.mm2 >= mm2 && (!k.fus || k.fus >= fus)) || KIT_AUTO[KIT_AUTO.length - 1];
     return { I: Math.round(I), fus, mm2, kit };
   }
-  const api = { AMP, LIVELLO, CAVI, KIT_AUTO, potenzaSu, potenzaNecessaria, intervallo, giudizio, volumeMassimo, cavo, alimentazioneAuto };
+  const api = { AMP, LIVELLO, CAVI, KIT_AUTO, potenzaSu, maxCasse, potenzaPerCassa, potenzaNecessaria, intervallo, giudizio, volumeMassimo, cavo, alimentazioneAuto };
   if (typeof module !== 'undefined') module.exports = api; else g.Amp = api;
 })(this);
