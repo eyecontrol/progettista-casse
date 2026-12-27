@@ -169,8 +169,12 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 #arOverlay{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;z-index:9999}
 #arOverlay[hidden]{display:none}
 #arOverlay .arAiuto{pointer-events:none;margin:14px;padding:10px 12px;border-radius:12px;background:rgba(20,18,15,.78);color:#fff;font-size:15px}
-#arOverlay .arBarra{pointer-events:auto;display:flex;flex-direction:column;gap:8px;padding:10px 10px calc(14px + env(safe-area-inset-bottom));background:rgba(20,18,15,.78)}
-#arOverlay button{font-size:15px;padding:10px 8px}
+/* staccata dal fondo: lì Chrome tiene il suo avviso "per uscire dallo schermo intero" */
+#arOverlay .arBarra{pointer-events:auto;display:flex;flex-direction:column;gap:6px;margin:0 8px calc(112px + env(safe-area-inset-bottom));padding:8px;border-radius:14px;background:rgba(20,18,15,.78)}
+#arOverlay .arBarra .seg{display:flex;gap:6px;flex-wrap:nowrap}#arOverlay .arBarra .seg button{flex:1 1 0;min-width:0;white-space:nowrap}
+#arOverlay button{font-size:14px;padding:9px 4px;min-height:42px}#arOverlay button:disabled{opacity:.5}
+#arOverlay .riduci{align-self:center;min-height:32px;padding:4px 16px;font-size:13px;background:transparent;border-color:transparent;color:#d8d3ca}
+#arOverlay.ridotto .seg{display:none}#arOverlay.ridotto .arBarra{align-self:center}
 #arOverlay button[aria-pressed=true]{background:var(--acc,#ff6a1a);color:#fff}
 .chartCard{background:#0d0d0f;border-color:#2a2a30;padding:10px}
 .chartVie{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
@@ -514,15 +518,17 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798398220"></script>
-<script src="drivers.js?v=1798398220"></script>
+<script src="calc.js?v=1798408083"></script>
+<script src="drivers.js?v=1798408083"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arsel="tutto">Tutto</button><button type="button" data-arsel="cs">Cassa sx</button><button type="button" data-arsel="cd">Cassa dx</button><button type="button" data-arsel="c">Cassa</button><button type="button" data-arsel="amp">Ampli</button></div>
- <div class="seg"><button type="button" data-artog="casse">Casse</button><button type="button" data-artog="amp">Ampli</button><button type="button" data-arfai="ruota">⟳ Ruota</button><button type="button" data-arfai="esci">✕ Esci</button></div>
+ <div class="seg"><button type="button" data-armodo="sposta">✥ Assi</button><button type="button" data-armodo="gira">⟲ Gira</button><button type="button" data-arfai="ruota">+15°</button><button type="button" data-arfai="dritta">Dritta</button></div>
+ <div class="seg"><button type="button" data-artog="casse">👁 Casse</button><button type="button" data-artog="amp">👁 Ampli</button><button type="button" data-arfai="ostacoli">Muri</button><button type="button" data-arfai="esci">✕ Esci</button></div>
+ <button type="button" class="riduci" data-arfai="riduci">▾ Nascondi comandi</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="amp.js?v=1798398220"></script>
-<script src="app.js?v=1798398220"></script>
+<script src="amp.js?v=1798408083"></script>
+<script src="app.js?v=1798408083"></script>
 </body>
 </html>

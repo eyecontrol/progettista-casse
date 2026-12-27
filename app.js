@@ -2416,6 +2416,190 @@ const V3 = (() => { try {
     const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.6, cam.aspect || 1)), d = Math.max(3, hw / Math.tan(hf) + 0.6);
     cam.position.set(0.12 * d, 0.9 + 0.12 * d, d); ctl.target.set(0, 0.75, 0.2); ctl.update(); }
 
+  // ---- Spostare gli oggetti a mano nell'AR: dito, assi X Y Z, giri e ostacoli ----
+  // Ogni oggetto ha centro c, giro q e mezze misure h; "sotto" è l'altezza del suo punto più basso.
+  const V3n = (x, y, z) => new T.Vector3(x, y, z);
+  const NOMI_AR = { cs: 'cassa sinistra', cd: 'cassa destra', c: 'cassa', amp: 'amplificatore' };
+  const assiDi = q => [V3n(1, 0, 0), V3n(0, 1, 0), V3n(0, 0, 1)].map(v => v.applyQuaternion(q));
+  const mezzaAlt = (h, q) => { const a = assiDi(q); return Math.abs(a[0].y) * h.x + Math.abs(a[1].y) * h.y + Math.abs(a[2].y) * h.z; };
+  // due scatole girate si toccano? (assi separatori)
+  function scatoleToccano(c1, q1, h1, c2, q2, h2) {
+    const A = assiDi(q1), B = assiDi(q2), H1 = h1.toArray(), H2 = h2.toArray(), d = c2.clone().sub(c1), L = [...A, ...B];
+    A.forEach(a => B.forEach(b => { const x = a.clone().cross(b); if (x.lengthSq() > 1e-6) L.push(x.normalize()); }));
+    return L.every(l => {
+      let r = 0; A.forEach((a, i) => { r += Math.abs(a.dot(l)) * H1[i]; }); B.forEach((b, i) => { r += Math.abs(b.dot(l)) * H2[i]; });
+      return Math.abs(d.dot(l)) < r - 0.002;
+    });
+  }
+  // punto dell'asse (p + t·v) più vicino al raggio
+  function sulAsse(ray, p, v) {
+    const w = ray.origin.clone().sub(p), b = v.dot(ray.direction), k = 1 - b * b;
+    return k < 0.01 ? null : (w.dot(v) - b * w.dot(ray.direction)) / k;
+  }
+  const COL_ASSI = [0xff4a3a, 0x5ccf4a, 0x3d8bff];
+  // maniglie disegnate sopra a tutto: tre frecce per spostare o tre anelli per girare
+  function creaManiglie() {
+    const g = new T.Group(), prese = [], gruppi = { sposta: new T.Group(), gira: new T.Group() };
+    const giri = [new T.Euler(0, 0, -Math.PI / 2), new T.Euler(0, 0, 0), new T.Euler(Math.PI / 2, 0, 0)];
+    const giriAnello = [new T.Euler(0, Math.PI / 2, 0), new T.Euler(Math.PI / 2, 0, 0), new T.Euler(0, 0, 0)];
+    COL_ASSI.forEach((col, i) => {
+      const mat = new T.MeshBasicMaterial({ color: col, depthTest: false, transparent: true }), nulla = new T.MeshBasicMaterial({ visible: false });
+      const f = new T.Group(); f.rotation.copy(giri[i]);
+      const asta = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.86, 12), mat); asta.position.y = 0.43;
+      const punta = new T.Mesh(new T.ConeGeometry(0.075, 0.2, 20), mat); punta.position.y = 0.95;
+      const presa = new T.Mesh(new T.CylinderGeometry(0.13, 0.13, 1, 8), nulla); presa.position.y = 0.62; presa.userData.presaAsse = { i, modo: 'sposta' };
+      const let1 = scritta('XYZ'[i], 0.16); let1.position.y = 1.18; let1.renderOrder = 21; f.add(asta, punta, presa, let1); gruppi.sposta.add(f);
+      const a = new T.Group(); a.rotation.copy(giriAnello[i]);
+      const an = new T.Mesh(new T.TorusGeometry(0.9, 0.022, 10, 72), mat), pr = new T.Mesh(new T.TorusGeometry(0.9, 0.12, 6, 40), nulla); pr.userData.presaAsse = { i, modo: 'gira' };
+      a.add(an, pr); gruppi.gira.add(a);
+      prese.push(presa, pr); [asta, punta, an].forEach(m => { m.renderOrder = 20; });
+    });
+    g.add(gruppi.sposta, gruppi.gira); g.visible = false;
+    return { g, prese, gruppi };
+  }
+  // tutto quello che serve per muovere; riceve solo raggi, così non dipende dalla fotocamera
+  function creaMano(sc, ogg) {
+    const man = creaManiglie(); sc.add(man.g);
+    const cornice = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial({ color: 0xff6a1a })); cornice.visible = false; sc.add(cornice);
+    const rc = new T.Raycaster();
+    const M = { modo: '', presa: null, punti: [], ostacoli: true, piano: -Infinity, appoggi: [], contro: '', man, cornice };
+    const stato = o => o.userData;
+    const sotto = (o, c, q) => (c || stato(o).c).y - mezzaAlt(stato(o).h, q || stato(o).q);
+    M.sotto = sotto;
+    M.applica = o => { const u = stato(o); o.quaternion.copy(u.q); o.position.copy(u.c).sub(V3n(0, u.h.y, 0).applyQuaternion(u.q)); };
+    ogg.forEach(o => { const u = stato(o); u.h = V3n(u.dim.x / 2, u.dim.y / 2, u.dim.z / 2); u.q = new T.Quaternion(); u.c = V3n(0, 0, 0); u.ang = 0; });
+    M.metti = (o, p, ang) => { const u = stato(o); u.ang = ang; u.q.setFromAxisAngle(V3n(0, 1, 0), ang); u.c.copy(p); u.c.y += u.h.y; u.posato = true; o.visible = true; M.applica(o); M.appoggio(p.y); };
+    M.appoggio = y => { M.piano = Math.min(M.piano === -Infinity ? y : M.piano, y); if (!M.appoggi.some(a => Math.abs(a - y) < 0.015)) M.appoggi.push(y); };
+    // quanti punti veri della stanza cadono dentro la scatola; il fondo è rialzato perché il pavimento non conti
+    function dentroVeri(o, c, q, punti) {
+      const h = stato(o).h, inv = q.clone().invert(), mg = Math.min(0.04, Math.min(h.x, h.y, h.z) * 0.4), y0 = sotto(o, c, q) + Math.min(0.06, h.y * 0.8), v = V3n(0, 0, 0);
+      let n = 0;
+      for (const p of punti || M.punti) { if (p.y < y0) continue; v.copy(p).sub(c).applyQuaternion(inv); if (Math.abs(v.x) < h.x - mg && Math.abs(v.y) < h.y - mg && Math.abs(v.z) < h.z - mg) n++; }
+      return n;
+    }
+    // cosa impedisce questa posizione? '' = libera. Se due oggetti si toccavano già, si possono allontanare.
+    function blocco(o, c, q, base) {
+      const u = stato(o);
+      if (sotto(o, c, q) < M.piano - 0.002) return 'il pavimento';
+      const b = ogg.find(b => b !== o && b.visible && !base.gia.includes(b) && scatoleToccano(c, q, u.h, stato(b).c, stato(b).q, stato(b).h));
+      if (b) return (b.userData.id === 'amp' ? 'l\'' : 'la ') + NOMI_AR[b.userData.id];
+      if (M.ostacoli && M.punti.length && dentroVeri(o, c, q, base.vicini) > base.veri) return 'un muro o un mobile vero';
+      return '';
+    }
+    const partenza = o => { const u = stato(o); return { gia: ogg.filter(b => b !== o && b.visible && scatoleToccano(u.c, u.q, u.h, stato(b).c, stato(b).q, stato(b).h)), veri: Math.max(8, dentroVeri(o, u.c, u.q) * 1.1) }; };
+    // va verso la meta a passi di 2 cm (o 3°) e si ferma appena prima di quello che incontra
+    function vai(o, c1, q1, base, appoggio) { // appoggio: altezza del punto più basso da tenere mentre gira
+      const u = stato(o), c0 = u.c.clone(), q0 = u.q.clone();
+      const n = Math.min(150, Math.max(1, Math.ceil(Math.max(c0.distanceTo(c1) / 0.02, q0.angleTo(q1) / 0.052))));
+      const rag = c0.distanceTo(c1) + u.h.length() + 0.1; base.vicini = M.punti.filter(p => p.distanceTo(c0) < rag); // solo i punti sul percorso
+      const a = t => { const c = c0.clone().lerp(c1, t), q = q0.clone().slerp(q1, t); if (appoggio !== undefined) c.y = appoggio + mezzaAlt(u.h, q); return [c, q]; };
+      let ok = 0, contro = '';
+      for (let i = 1; i <= n; i++) {
+        contro = blocco(o, ...a(i / n), base);
+        if (contro) { let x = ok, y = i / n; for (let k = 0; k < 5; k++) { const m = (x + y) / 2; if (blocco(o, ...a(m), base)) y = m; else x = m; } ok = x; break; }
+        ok = i / n;
+      }
+      const [c, q] = a(ok); u.c.copy(c); u.q.copy(q); M.applica(o); return contro;
+    }
+    M.gira = (o, asse, ang, base) => { // gira attorno al centro tenendo lo stesso appoggio
+      const u = stato(o), y = sotto(o), q = new T.Quaternion().setFromAxisAngle(asse, ang).multiply(u.q), c = u.c.clone(); c.y = y + mezzaAlt(u.h, q);
+      return vai(o, c, q, base || partenza(o), y);
+    };
+    M.raddrizza = o => { const u = stato(o), y = sotto(o), q = new T.Quaternion().setFromAxisAngle(V3n(0, 1, 0), u.ang), c = u.c.clone(); c.y = y + u.h.y; M.contro = vai(o, c, q, partenza(o), y); };
+    M.ruotaY = (o, a) => { const q0 = stato(o).q.clone(); M.contro = M.gira(o, V3n(0, 1, 0), a); stato(o).ang += Math.sign(a) * q0.angleTo(stato(o).q); };
+    // quale oggetto c'è sotto il dito
+    M.sotDito = ray => {
+      let best = null;
+      ogg.forEach(o => { if (!o.visible) return; const u = stato(o), inv = u.q.clone().invert();
+        const r = new T.Ray(ray.origin.clone().sub(u.c).applyQuaternion(inv), ray.direction.clone().applyQuaternion(inv)), p = V3n(0, 0, 0);
+        if (!r.intersectBox(new T.Box3(u.h.clone().negate(), u.h.clone()), p)) return;
+        const d = p.distanceTo(r.origin); if (!best || d < best.d) best = { o, d, p: p.applyQuaternion(u.q).add(u.c) }; });
+      return best;
+    };
+    const assiMan = o => assiDi(new T.Quaternion().setFromAxisAngle(V3n(0, 1, 0), stato(o).ang));
+    // dito giù: prima le maniglie dell'oggetto scelto, poi gli oggetti
+    M.giu = (ray, scelto) => {
+      M.contro = '';
+      if (M.modo && scelto && scelto.visible) {
+        M.aggiorna(scelto, ray.origin); man.g.updateMatrixWorld(true); rc.ray.copy(ray); rc.near = 0; rc.far = 50;
+        const hh = rc.intersectObjects(man.prese.filter(p => p.userData.presaAsse.modo === M.modo), false);
+        const h = M.modo === 'gira' && hh.find(x => x.object.userData.presaAsse.i === 1) || hh[0]; // dove gli anelli si incrociano vince il verde, il più usato
+        if (h) {
+          const u = stato(scelto), i = h.object.userData.presaAsse.i, v = assiMan(scelto)[i], base = partenza(scelto);
+          if (M.modo === 'sposta') { const t = sulAsse(ray, u.c, v); if (t === null) return null; M.presa = { tipo: 'asse', o: scelto, i, v, t0: t, c0: u.c.clone(), base }; }
+          else {
+            const r = h.point.clone().sub(u.c); r.addScaledVector(v, -r.dot(v)); const tg = v.clone().cross(r).normalize();
+            const piatto = Math.abs(v.dot(ray.direction)) > 0.35; // anello visto di taglio: si segue la tangente
+            M.presa = { tipo: 'giro', o: scelto, i, v, r0: r, tg, p0: u.c.clone().add(r), c: u.c.clone(), piatto, q0: u.q.clone(), ang0: u.ang, y0: sotto(scelto), base, gradi: 0 };
+          }
+          return scelto;
+        }
+      }
+      const s = M.sotDito(ray); if (!s) return null;
+      M.presa = { tipo: 'mano', o: s.o, p0: s.p, c0: stato(s.o).c.clone(), base: partenza(s.o) };
+      return s.o;
+    };
+    M.muovi = ray => {
+      const k = M.presa; if (!k) return; const o = k.o, u = stato(o); let contro = '';
+      if (k.tipo === 'mano') {
+        const pl = new T.Plane(V3n(0, 1, 0), -k.p0.y), p = V3n(0, 0, 0); if (!ray.intersectPlane(pl, p) || p.distanceTo(ray.origin) > 6) return;
+        const c = k.c0.clone().add(p).sub(k.p0); c.y = u.c.y;
+        contro = vai(o, c, u.q, k.base);
+        if (contro) ['x', 'z'].forEach(a => { const s = u.c.clone(); s[a] = c[a]; vai(o, s, u.q, k.base); }); // scivola lungo l'ostacolo
+      } else if (k.tipo === 'asse') {
+        const t = sulAsse(ray, k.c0, k.v); if (t === null || Math.abs(t - k.t0) > 8) return;
+        const c = k.c0.clone().addScaledVector(k.v, t - k.t0);
+        if (k.i === 1) { // in altezza si aggancia al pavimento, ai piani già usati e sopra gli altri oggetti
+          const m = mezzaAlt(u.h, u.q), y = c.y - m, piani = [...M.appoggi, ...ogg.filter(b => b !== o && b.visible).map(b => stato(b).c.y + mezzaAlt(stato(b).h, stato(b).q))];
+          const a = piani.find(a => Math.abs(a - y) < 0.025); if (a !== undefined) c.y = a + m;
+          c.y = Math.max(c.y, M.piano + m);
+        }
+        contro = vai(o, c, u.q, k.base);
+      } else {
+        let a;
+        if (k.piatto) { const p = V3n(0, 0, 0); if (!ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(k.v, k.c), p)) return; const r = p.sub(k.c); a = Math.atan2(k.r0.clone().cross(r).dot(k.v), k.r0.dot(r)); }
+        else { const t = sulAsse(ray, k.p0, k.tg); if (t === null) return; a = t / k.r0.length(); }
+        const g90 = Math.round(a / (Math.PI / 2)) * Math.PI / 2; if (Math.abs(a - g90) < 0.07) a = g90; // aggancio a 0°, 90°, 180°
+        let da = a - k.gradi; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+        const q0 = u.q.clone(); contro = M.gira(o, k.v, da, k.base);
+        const fatto = Math.sign(da) * q0.angleTo(u.q); k.gradi += fatto; if (k.i === 1) u.ang = k.ang0 + k.gradi;
+      }
+      M.contro = contro;
+    };
+    M.su = () => { M.presa = null; M.contro = ''; };
+    M.testo = () => {
+      const k = M.presa; if (!k) return ''; const u = stato(k.o), cm = v => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v * 100)) + ' cm';
+      const alt = M.piano > -Infinity ? `, a ${Math.max(0, Math.round((sotto(k.o) - M.piano) * 100))} cm da terra` : '';
+      const n = NOMI_AR[k.o.userData.id], N = n[0].toUpperCase() + n.slice(1);
+      const t = k.tipo === 'giro' ? `${N}: ${'XYZ'[k.i]} ${Math.round(k.gradi * 180 / Math.PI)}°` : k.tipo === 'asse' ? `${N}: ${'XYZ'[k.i]} ${cm(u.c.clone().sub(k.c0).dot(k.v))}${alt}` : `${N}: spostata di ${Math.round(u.c.distanceTo(k.c0) * 100)} cm`.replace(/^(Amplificatore.*)spostata/, '$1spostato');
+      return t + (M.contro ? `. Fermo: c'è ${M.contro}.` : '');
+    };
+    // cornice e maniglie seguono l'oggetto scelto; le maniglie restano grandi uguali sullo schermo
+    M.aggiorna = (o, occhio) => {
+      const si = !!(o && o.visible); cornice.visible = si; man.g.visible = si && !!M.modo; if (!si) return;
+      const u = stato(o); cornice.position.copy(u.c); cornice.quaternion.copy(u.q); cornice.scale.copy(u.h).multiplyScalar(2.02); cornice.material.color.set(M.contro ? 0xff2020 : 0xff6a1a);
+      man.gruppi.sposta.visible = M.modo === 'sposta'; man.gruppi.gira.visible = M.modo === 'gira';
+      man.g.position.copy(u.c); man.g.quaternion.setFromAxisAngle(V3n(0, 1, 0), u.ang); man.g.scale.setScalar(Math.max(0.12, Math.min(1.2, u.c.distanceTo(occhio) * 0.17)));
+    };
+    return M;
+  }
+  // memoria della stanza: cubetti di 5 cm visti dalla profondità della fotocamera (dove il telefono la dà).
+  // Contano quelli visti almeno 3 volte; si cancellano se ora la fotocamera ci vede attraverso.
+  function vediStanza(frame, vista, mappa) {
+    const di = frame.getDepthInformation(vista); if (!di) return null;
+    const P = vista.projectionMatrix, mt = new T.Matrix4().fromArray(vista.transform.matrix), inv = mt.clone().invert(), v = V3n(0, 0, 0);
+    mappa.forEach((q, k) => {
+      v.copy(q.p).applyMatrix4(inv); if (v.z > -0.2) return;
+      const x = (v.x * P[0] / -v.z - P[8] + 1) / 2, y = (1 - v.y * P[5] / -v.z + P[9]) / 2;
+      if (x > 0.02 && x < 0.98 && y > 0.02 && y < 0.98 && di.getDepthInMeters(x, y) > -v.z + 0.2 - v.z * 0.05) mappa.delete(k);
+    });
+    for (let i = 0; i < 36; i++) for (let j = 0; j < 56; j++) {
+      const x = (i + 0.5) / 36, y = (j + 0.5) / 56, d = di.getDepthInMeters(x, y); if (!(d > 0.2 && d < 5)) continue;
+      const p = V3n((x * 2 - 1 + P[8]) / P[0] * d, (1 - y * 2 + P[9]) / P[5] * d, -d).applyMatrix4(mt), k = [p.x, p.y, p.z].map(a => Math.round(a / 0.05)).join();
+      const q = mappa.get(k); if (q) { q.n++; q.p.lerp(p, 0.3); } else if (mappa.size < 15000) mappa.set(k, { p, n: 1 });
+    }
+    return [...mappa.values()].filter(q => q.n >= 3).map(q => q.p);
+  }
   // ---- AR vera con la fotocamera (WebXR, Chrome su Android) ----
   let xr = null;
   function arMsg(t) { const m = $('arMsg'); if (m) { m.textContent = t; m.hidden = !t; } }
@@ -2430,8 +2614,12 @@ const V3 = (() => { try {
     if (arSporco) arCostruisci();
     const ov = $('arOverlay'); ov.hidden = false;
     let s;
-    try { s = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov } }); }
-    catch (e) {
+    const base = { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: ov } };
+    try {
+      // con la profondità l'app riconosce muri e mobili; dove non c'è si riprova senza
+      try { s = await navigator.xr.requestSession('immersive-ar', Object.assign({}, base, { optionalFeatures: ['dom-overlay', 'depth-sensing'], depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32'] } })); }
+      catch (e) { if (e && e.name === 'NotAllowedError') throw e; s = await navigator.xr.requestSession('immersive-ar', base); }
+    } catch (e) {
       ov.hidden = true; if (ios) return quickLook();
       return arMsg('L\'AR non parte su questo telefono (' + (e && e.name || '') + ': ' + (e && e.message || e) + '). Cose da controllare: 1) apri l\'app in Chrome vero (dal menu ⋮ "Apri in Chrome", non dentro Claude o un\'altra app); 2) installa o aggiorna "Google Play Services per AR" dal Play Store; 3) dai a Chrome il permesso della fotocamera. Intanto puoi usare la stanza virtuale.'); }
     arMsg('');
@@ -2443,32 +2631,67 @@ const V3 = (() => { try {
     const ogg = arOgg.map(o => { const c = o.clone(true); c.userData = { id: o.userData.id, tipo: o.userData.tipo, dim: o.userData.dim, posato: false }; c.visible = false; sc.add(c); return c; });
     await rx.xr.setSession(s);
     const vs = await s.requestReferenceSpace('viewer'); const hs = await s.requestHitTestSource({ space: vs });
-    xr = { s, rx, sc, cx, ret, ogg, sel: 'tutto', hs };
+    let ht = null; try { ht = await s.requestHitTestSourceForTransientInput({ profile: 'generic-touchscreen' }); } catch (e) {}
+    const mano = creaMano(sc, ogg);
+    xr = { s, rx, sc, cx, ret, ogg, sel: 'tutto', hs, mano, veri: null };
     aggiornaBarraXR();
-    ov.querySelector('.arAiuto').textContent = 'Inquadra il pavimento o il mobile e muovi piano il telefono: quando compare il cerchio arancione tocca lo schermo per posare.';
-    s.addEventListener('select', () => {
-      if (!ret.visible) return;
-      const p = new T.Vector3().setFromMatrixPosition(ret.matrix), cp = new T.Vector3().setFromMatrixPosition(cx.matrixWorld);
-      const ang = Math.atan2(cp.x - p.x, cp.z - p.z), dx = new T.Vector3(Math.cos(ang), 0, -Math.sin(ang));
-      const vis = ogg.filter(o => o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false);
-      const metti = (o, q) => { o.position.copy(q); o.rotation.set(0, ang, 0); o.userData.posato = true; o.visible = true; };
+    const aiuto = t => { const el = ov.querySelector('.arAiuto'); if (el.textContent !== t) el.textContent = t; };
+    const INIZIO = 'Inquadra il pavimento o il mobile e muovi piano il telefono: quando compare il cerchio arancione tocca lo schermo per posare.';
+    aiuto(INIZIO);
+    const occhio = () => V3n(0, 0, 0).setFromMatrixPosition(cx.matrixWorld);
+    const verso = p => { const c = occhio(); return Math.atan2(c.x - p.x, c.z - p.z); };
+    const visibile = o => (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false);
+    // tocco su un punto vuoto: posa lì quello che è scelto
+    function posa(p) {
+      const ang = verso(p), dx = V3n(Math.cos(ang), 0, -Math.sin(ang)), vis = ogg.filter(visibile);
       if (xr.sel === 'tutto') { // casse ai lati e amplificatore in mezzo, come sul mobile
         const amp = vis.find(o => o.userData.tipo === 'amp'), cs = vis.filter(o => o.userData.tipo === 'casse');
         const wA = amp ? amp.userData.dim.x : 0, wC = cs.length ? cs[0].userData.dim.x : 0, sep = Math.max(0.6, wA / 2 + wC / 2 + 0.15);
-        if (amp) metti(amp, p);
-        if (cs.length === 1) metti(cs[0], amp ? p.clone().addScaledVector(dx, sep) : p);
-        if (cs.length === 2) { metti(cs[0], p.clone().addScaledVector(dx, -sep)); metti(cs[1], p.clone().addScaledVector(dx, sep)); }
-      } else { const o = ogg.find(o => o.userData.id === xr.sel); if (o) metti(o, p); }
-      ov.querySelector('.arAiuto').textContent = 'Scegli qui sotto cosa spostare e tocca il punto dove metterlo. "Ruota" gira l\'oggetto scelto.';
+        if (amp) mano.metti(amp, p, ang);
+        if (cs.length === 1) mano.metti(cs[0], amp ? p.clone().addScaledVector(dx, sep) : p, ang);
+        if (cs.length === 2) { mano.metti(cs[0], p.clone().addScaledVector(dx, -sep), ang); mano.metti(cs[1], p.clone().addScaledVector(dx, sep), ang); }
+      } else { const o = ogg.find(o => o.userData.id === xr.sel); if (o && visibile(o)) mano.metti(o, p, ang); }
+    }
+    // il dito arriva come raggio nella stanza: giù, trascina, su
+    let dito = null;
+    const raggio = (frame, src) => { const ps = frame.getPose(src.targetRaySpace, rx.xr.getReferenceSpace()); if (!ps) return null; const m = new T.Matrix4().fromArray(ps.transform.matrix); return new T.Ray(V3n(0, 0, 0).setFromMatrixPosition(m), V3n(0, 0, -1).transformDirection(m)); };
+    s.addEventListener('selectstart', e => {
+      if (dito) return; const ray = raggio(e.frame, e.inputSource); if (!ray) return;
+      dito = { src: e.inputSource, r0: ray, t0: performance.now(), mosso: false, colpo: null };
+      const o = mano.giu(ray, xrScelto()); if (o) { dito.o = o; if (xr.sel !== o.userData.id) { xr.sel = o.userData.id; aggiornaBarraXR(); } }
     });
-    s.addEventListener('end', () => { try { hs.cancel(); } catch (e) {} rx.setAnimationLoop(null); rx.dispose(); xr = null; ov.hidden = true; });
+    s.addEventListener('selectend', e => {
+      if (!dito || e.inputSource !== dito.src) return; const d = dito; dito = null; mano.su();
+      if (d.o || d.mosso || performance.now() - d.t0 > 700 || mano.modo) return; // con gli assi accesi un tocco a vuoto non sposta niente
+      const posati = ogg.some(o => o.userData.posato);
+      const p = posati && d.colpo ? d.colpo : ret.visible ? V3n(0, 0, 0).setFromMatrixPosition(ret.matrix) : null; if (p) posa(p);
+    });
+    s.addEventListener('end', () => { try { hs.cancel(); } catch (e) {} try { ht && ht.cancel(); } catch (e) {} rx.setAnimationLoop(null); rx.dispose(); xr = null; ov.hidden = true; });
+    // solo superfici orizzontali: un muro non regge una cassa
+    const suPiano = (hits, ref) => { for (const h of hits) { const ps = h.getPose(ref); if (ps && ps.transform.matrix[5] > 0.8) return ps.transform.matrix; } return null; };
+    let tVeri = 0; const mappa = new Map();
     rx.setAnimationLoop((t, frame) => {
-      if (!frame) return;
-      const ref = rx.xr.getReferenceSpace(), h = frame.getHitTestResults(hs);
-      if (h.length) { const pose = h[0].getPose(ref); ret.visible = true; ret.matrix.fromArray(pose.transform.matrix); } else ret.visible = false;
+      if (!frame || !xr) return;
+      const ref = rx.xr.getReferenceSpace(), m = suPiano(frame.getHitTestResults(hs), ref), posati = ogg.some(o => o.userData.posato);
+      if (m) { ret.matrix.fromArray(m); mano.appoggio(m[13]); }
+      ret.visible = !!m && !posati;
+      if (t - tVeri > 250 && xr.veri !== false && mano.ostacoli) { // mentre si inquadra, impara dove sono muri e mobili
+        tVeri = t;
+        try { const vp = frame.getViewerPose(ref), pt = vp && vediStanza(frame, vp.views[0], mappa); if (pt) { mano.punti = pt; xr.veri = true; } } catch (e) { xr.veri = false; mano.punti = []; aggiornaBarraXR(); }
+      }
+      if (dito) {
+        if (ht) frame.getHitTestResultsForTransientInput(ht).forEach(r => { if (r.inputSource !== dito.src) return; const q = suPiano(r.results, ref); dito.colpo = q ? V3n(q[12], q[13], q[14]) : null; });
+        const ray = raggio(frame, dito.src);
+        if (ray) { if (!dito.mosso && ray.direction.angleTo(dito.r0.direction) > 0.02) dito.mosso = true; if (dito.mosso) mano.muovi(ray); }
+      }
+      const sc1 = xrScelto(); mano.aggiorna(sc1, occhio());
+      if (!posati) aiuto(INIZIO);
+      else aiuto(dito && dito.mosso && mano.testo() || (mano.modo === 'sposta' ? 'Trascina una freccia: X destra e sinistra, Y su e giù, Z avanti e indietro.' : mano.modo === 'gira' ? 'Trascina un anello: verde gira su se stessa, rosso e blu la inclinano. Si aggancia a 90°.' : 'Trascina una cassa o l\'amplificatore con il dito. Per spostarli in altezza o inclinarli usa "Assi" e "Gira".') + (mano.contro ? ` Fermo: c'è ${mano.contro}.` : ''));
       rx.render(sc, cx);
     });
+    window.__xr = () => xr;
   }
+  const xrScelto = () => xr && xr.sel !== 'tutto' ? xr.ogg.find(o => o.userData.id === xr.sel) : null;
   function aggiornaBarraXR() {
     if (!xr) return;
     const ov = $('arOverlay');
@@ -2476,6 +2699,8 @@ const V3 = (() => { try {
     ov.querySelector('[data-artog="casse"]').setAttribute('aria-pressed', S.arCasse !== false);
     ov.querySelector('[data-artog="amp"]').setAttribute('aria-pressed', S.arAmp !== false);
     xr.ogg.forEach(o => { o.visible = o.userData.posato && (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false); });
+    ov.querySelectorAll('[data-armodo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.armodo === xr.mano.modo));
+    const os = ov.querySelector('[data-arfai="ostacoli"]'); os.setAttribute('aria-pressed', xr.mano.ostacoli && xr.veri !== false); os.disabled = xr.veri === false; os.textContent = xr.veri === false ? 'Muri: no' : 'Muri';
   }
   function inClaude() { try { return window.top !== window.self; } catch (e) { return true; } }
   // ---- iPhone e iPad: AR Quick Look con un file USDZ creato al volo ----
@@ -2494,13 +2719,20 @@ const V3 = (() => { try {
       arMsg('Se non si apre la fotocamera, apri l\'app pubblica in Safari (non dentro un\'altra app) e riprova.');
     } catch (e) { arMsg('Non riesco a creare il modello AR su questo dispositivo: ' + (e && e.message || e)); }
   }
-  $('arOverlay').addEventListener('beforexrselect', e => { if (e.target.closest('button')) e.preventDefault(); });
+  $('arOverlay').addEventListener('beforexrselect', e => { if (e.target.closest('.arBarra')) e.preventDefault(); });
   $('arOverlay').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !xr) return;
     if (b.dataset.arsel) xr.sel = b.dataset.arsel;
     if (b.dataset.artog === 'casse') { S.arCasse = S.arCasse === false; salva(); }
     if (b.dataset.artog === 'amp') { S.arAmp = S.arAmp === false; salva(); }
-    if (b.dataset.arfai === 'ruota') { const o = xr.sel === 'tutto' ? null : xr.ogg.find(o => o.userData.id === xr.sel); (o ? [o] : xr.ogg).forEach(q => { q.rotation.y += Math.PI / 12; }); }
+    if (b.dataset.arfai === 'ruota') { const o = xrScelto(); (o ? [o] : xr.ogg).filter(q => q.visible).forEach(q => xr.mano.ruotaY(q, Math.PI / 12)); }
+    if (b.dataset.arfai === 'dritta') { const o = xrScelto(); (o ? [o] : xr.ogg).filter(q => q.visible).forEach(q => xr.mano.raddrizza(q)); }
+    if (b.dataset.arfai === 'ostacoli') { xr.mano.ostacoli = !xr.mano.ostacoli; }
+    if (b.dataset.arfai === 'riduci') { const c = $('arOverlay').classList.toggle('ridotto'); b.textContent = c ? '▴ Mostra comandi' : '▾ Nascondi comandi'; return; }
+    if (b.dataset.armodo) { // gli assi servono a un oggetto preciso: con "Tutto" si prende il primo visibile
+      xr.mano.modo = xr.mano.modo === b.dataset.armodo ? '' : b.dataset.armodo; xr.mano.contro = '';
+      if (xr.mano.modo && !xrScelto()) { const o = xr.ogg.find(o => o.visible); if (o) xr.sel = o.userData.id; }
+    }
     if (b.dataset.arfai === 'esci') { xr.s.end(); return; }
     aggiornaBarraXR();
   });
@@ -2584,7 +2816,7 @@ try {
 
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
-  arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco puoi scegliere cosa spostare (Cassa sx, Cassa dx, Ampli), girarlo e spegnere casse o amplificatore.',
+  arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco trascini casse e amplificatore con il dito. "Assi" mostra le frecce X, Y e Z per spostarli anche in altezza, "Gira" mostra gli anelli per ruotarli e inclinarli. Si fermano contro il pavimento, gli altri oggetti e, se il telefono misura la profondità, contro muri e mobili veri (tasto "Muri" per ignorarli).',
   arCasse: 'Mostra o nasconde le casse. Trascinale con il dito o il mouse: restano sul piano del mobile (o sul pavimento se sono troppo grandi) e non si sovrappongono agli altri oggetti.',
   arAmp: 'Mostra o nasconde l\'amplificatore scelto, con le misure vere prese dalla scheda del negozio o del produttore (dove mancano sono stimate e lo trovi scritto). Si trascina come le casse.',
   visSigle: 'Scrive su ogni pannello del 3D la sua sigla (A, B, C…; con più pezzi uguali A1, A2…). Le stesse sigle sono nella lista di taglio e sulle lastre, così riconosci ogni pezzo tagliato.',
