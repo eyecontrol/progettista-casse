@@ -1973,7 +1973,7 @@ const V3 = (() => { try {
     cam.position.set(diag * 1.55, diag * 0.75 + hModV, diag * 1.9); ctl.target.set(0, hModV, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
-  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
+  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; arMsg(''); azioni(null); az.hidden = true; azK = ''; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
   $('esploso').addEventListener('input', e => { if (S.vista3 === 'ar') { arSetK(e.target.value); return; } if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
@@ -2296,10 +2296,10 @@ const V3 = (() => { try {
     stFatta = chiaveSt();
     const d = Stanze.dati(S.arSt), M = stM = Stanze.misure(S.arSt, S.arMis), lib = M.sL / 2 - M.mL / 2 - 0.02;
     Object.assign(MOB, { L: M.mL, P: M.mP, H: M.mH, x: Math.max(-lib, Math.min(lib, +(S.arMis || {}).mX || 0)), z: -0.28 + M.mP / 2 }); Object.assign(STANZA, { x0: -M.sL / 2 + 0.01, x1: M.sL / 2 - 0.01, z1: ZF - 0.01 + M.sP, H: M.sH });
-    bordiMob();
+    MOB.via = !!(S.arMis || {}).mVia; bordiMob();
     if (!grpSt) { grpSt = new T.Group(); scAR.add(grpSt); }
     if (grpFisso) { grpSt.remove(grpFisso); Stanze.butta(grpFisso); }
-    grpFisso = new T.Group(); mobG = Stanze.mobile(d, M); mobG.position.set(MOB.x, 0, MOB.z); mobG.userData = { id: 'mobile', tipo: 'mobile', su: 'pavimento', base: [MOB.L, MOB.H, MOB.P], dim: V3n(MOB.L, MOB.H, MOB.P), r: 0 };
+    grpFisso = new T.Group(); mobG = Stanze.mobile(d, M); mobG.position.set(MOB.x, 0, MOB.z); mobG.userData = { id: 'mobile', tipo: 'mobile', su: 'pavimento', base: [MOB.L, MOB.H, MOB.P], dim: V3n(MOB.L, MOB.H, MOB.P), r: 0 }; mobG.visible = !MOB.via;
     grpFisso.add(Stanze.guscio(d, M), mobG); grpSt.add(grpFisso);
     sole.color.set(d.luce[0]); sole.intensity = d.luce[1]; cielo.intensity = d.luce[2];
     const R = Math.max(2.6, M.sL / 2, M.sP / 2) + 0.4, zc = ZF + M.sP / 2; sole.target.position.set(0, 0, zc); sole.position.set(-0.45 * R, 1.3 * R, zc + 0.75 * R);
@@ -2347,11 +2347,11 @@ const V3 = (() => { try {
     cambiaIt(id, { x: p.x, z: p.z, r }); salva(); arMsg(''); sistemaArredi(); render();
   }
   // nuovo arredo o copia: nel posto libero più vicino al centro (le sedie vicino al tavolo)
-  function aggiungiArredo(t, da) {
+  function aggiungiArredo(t, da, mis) {
     if (Object.keys(arIt()).length > 60) { arMsg('La stanza è piena: togli prima qualche arredo.'); return; }
     if (!da && DI_SERIE.includes(t) && !inVista(t)) { cambiaIt(t, { via: false }); sistemaArredi(); return finito(t); }
     let n = 1; while (arIt()['a' + n]) n++; const id = 'a' + n, src = da && ARR.find(o => o.userData.id === da), T0 = Stanze.TIPI[t], prima = S.arIt;
-    const c = Object.assign({ t }, da ? Object.assign({}, arIt()[da], { t, via: false }) : {}); if (da) mmDi(da).forEach((v, i) => { c['LPH'[i]] = v; });
+    const c = Object.assign({ t }, da ? Object.assign({}, arIt()[da], { t, via: false }) : {}); if (da) mmDi(da).forEach((v, i) => { c['LPH'[i]] = v; }); if (mis) Object.assign(c, mis);
     if (T0.muro) { if (src) Object.assign(c, { w: src.userData.w, u: src.userData.u, y: Math.round(src.userData.y * 1000) }); else Object.assign(c, { w: t === 'porta' || t === 'finestra' ? 'dx' : 'fondo', u: t === 'pensile' || t === 'mensola' ? MOB.x : 0 }); }
     else { const vic = src || (t === 'sedia' && ARR.find(o => o.userData.t === 'tavolo' && o.visible)); Object.assign(c, vic ? { x: vic.position.x + (src ? 0.1 : 0), z: vic.position.z + (src ? 0.1 : vic.userData.dim.z / 2 + 0.35), r: src ? src.userData.r : 180 } : { x: MOB.x, z: ZF + stM.sP * 0.6, r: 0 }); }
     S.arIt = Object.assign({}, arIt(), { [id]: c }); sistemaArredi();
@@ -2366,15 +2366,21 @@ const V3 = (() => { try {
 
   // ---- Oggetto scelto: contorno, quote toccabili e pannello delle misure dentro il 3D ----
   const selG = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial({ color: 0xff6a2b, depthTest: false, transparent: true })); selG.renderOrder = 9; selG.visible = false; scAR.add(selG);
-  const pan = document.createElement('div'); pan.id = 'arPan'; pan.className = 'arPan spazio'; pan.hidden = true; box.after(pan); // subito sotto il 3D, così non copre la stanza
+  const pan = document.createElement('div'); pan.id = 'arPan'; pan.className = 'arPan spazio'; pan.hidden = true; box.after(pan); box.after($('arMsg')); // subito sotto il 3D, così non copre la stanza
   const quote = ['L', 'P', 'H'].map(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quota'; b.dataset.q = k; b.hidden = true; box.append(b); return b; });
-  const cercaOgg = id => id === 'mobile' ? mobG : arOgg.concat(ARR).find(o => o.userData.id === id);
+  const eSup = id => id === 'stanza' || id === 'pavimento' || id === 'soffitto' || /^parete-/.test(id);
+  function faccia(id) {
+    const zc = ZF + stM.sP / 2, L = stM.sL, P = stM.sP, A = stM.sH, w = id.slice(7);
+    const [base, pos, r] = id === 'stanza' ? [[L, A, P], [0, 0, zc], 0] : id === 'pavimento' ? [[L, 0, P], [0, 0.004, zc], 0] : id === 'soffitto' ? [[L, 0, P], [0, A - 0.004, zc], 0] : w === 'fondo' ? [[L, A, 0], [0, 0, ZF + 0.004], 0] : w === 'davanti' ? [[L, A, 0], [0, 0, ZF + P - 0.004], Math.PI] : [[P, A, 0], [(w === 'sx' ? -1 : 1) * (L / 2 - 0.004), 0, zc], (w === 'sx' ? 1 : -1) * Math.PI / 2];
+    return { visible: true, position: V3n(...pos), rotation: { y: r }, userData: { id, tipo: 'sup', base } };
+  }
+  const cercaOgg = id => eSup(id) ? faccia(id) : id === 'mobile' ? (MOB.via ? null : mobG) : arOgg.concat(ARR).find(o => o.userData.id === id);
   const baseDi = o => o.userData.base || [o.userData.dim.x, o.userData.dim.y, o.userData.dim.z];
-  function mettiSel() { const o = arSel && arSel !== 'stanza' && cercaOgg(arSel); selG.visible = !!(o && o.visible); if (!selG.visible) return; const [L, H, P] = baseDi(o); selG.scale.set(L + 0.01, Math.max(0.02, H + 0.01), P + 0.01); selG.position.copy(o.position); selG.position.y += H / 2; selG.rotation.y = o.rotation.y; }
-  function arSeleziona(id, soloAgg) { arSel = id && (id === 'stanza' || cercaOgg(id)) ? id : ''; mettiSel(); if (!soloAgg) arInfo(); render(); }
+  function mettiSel() { const o = arSel && cercaOgg(arSel); selG.visible = !!(o && o.visible); if (!selG.visible) return; const [L, H, P] = baseDi(o); const m = o.userData.tipo === 'sup' ? -0.02 : 0.01; selG.scale.set(L + m, Math.max(0.004, H + m), Math.max(0.004, P + m)); selG.position.copy(o.position); selG.position.y += H / 2; selG.rotation.y = o.rotation.y; }
+  function arSeleziona(id, soloAgg) { arSel = id && cercaOgg(id) ? id : ''; mettiSel(); if (!soloAgg) arInfo(); render(); }
   // se l'oggetto scelto dalla lista è fuori dall'inquadratura, la vista gli va davanti
   function inquadra(id) {
-    const o = id && id !== 'stanza' && cercaOgg(id); if (!o || !o.visible) return; const [L, H] = baseDi(o), c = o.position.clone(); c.y += H / 2; cam.updateMatrixWorld();
+    const o = id && !eSup(id) && cercaOgg(id); if (!o || !o.visible) return; const [L, H] = baseDi(o), c = o.position.clone(); c.y += H / 2; cam.updateMatrixWorld();
     const v = c.clone().project(cam), dietro = o.userData.corpo && !o.userData.corpo.visible; if (!dietro && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85) return;
     const a = o.userData.w ? o.rotation.y : 0, d = Math.max(3.2, 1.5 + 1.9 * Math.max(L, H)); cam.position.set(c.x + Math.sin(a) * d + Math.cos(a) * 0.4, c.y + (o.userData.w ? 0.5 : d * 0.85), c.z + Math.cos(a) * d - Math.sin(a) * 0.4); ctl.target.copy(c); ctl.update();
   }
@@ -2382,68 +2388,110 @@ const V3 = (() => { try {
   function arFotogramma() {
     cam.updateMatrixWorld();
     const p = cam.position; ARR.forEach(o => { const w = o.userData.w; if (w) o.userData.corpo.visible = w === 'fondo' ? p.z > ZF : w === 'davanti' ? p.z < ZF + stM.sP : w === 'sx' ? p.x > -stM.sL / 2 : p.x < stM.sL / 2; });
-    const o = arSel && arSel !== 'stanza' && S.vista3 === 'ar' && cercaOgg(arSel); if (!o || !o.visible) { quote.forEach(b => { b.hidden = true; }); return; }
+    const o = arSel && S.vista3 === 'ar' && cercaOgg(arSel); azioni(o); if (!o || !o.visible) { quote.forEach(b => { b.hidden = true; }); return; }
     const [L, H, P] = baseDi(o), r = o.rotation.y, W = box.clientWidth, A = box.clientHeight, giu = A, mond = (x, y, z) => V3n(o.position.x + x * Math.cos(r) + z * Math.sin(r), o.position.y + y, o.position.z - x * Math.sin(r) + z * Math.cos(r));
-    const vic = (a, b) => a.distanceTo(p) < b.distanceTo(p) ? a : b, sot = p.y > o.position.y + H && H > 0.02 ? H : 0;
-    const pt = [vic(mond(0, sot, P / 2), mond(0, sot, -P / 2)), vic(mond(L / 2, sot, 0), mond(-L / 2, sot, 0)), [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => mond(a * L / 2, H / 2, b * P / 2)).sort((a, b) => a.clone().project(cam).x - b.clone().project(cam).x)[0]];
-    const messe = []; quote.forEach((b, i) => { const m = [L, P, H][i], v = pt[i].project(cam), piatto = (i === 1 && P < 0.06 && o.userData.w) || (i === 2 && H < 0.015); b.hidden = piatto || v.z > 1; if (b.hidden) return; b.textContent = Math.round(m * 1000);
+    const dentroV = q => { const v = q.clone().project(cam); return v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92; }, vic = (a, b) => dentroV(a) !== dentroV(b) ? (dentroV(a) ? a : b) : a.distanceTo(p) < b.distanceTo(p) ? a : b, sot = p.y > o.position.y + H && H > 0.02 ? H : 0;
+    const pt = [vic(mond(0, sot, P / 2), mond(0, sot, -P / 2)), vic(mond(L / 2, sot, 0), mond(-L / 2, sot, 0)), [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => mond(a * L / 2, H / 2, b * P / 2)).sort((a, b) => dentroV(b) - dentroV(a) || a.clone().project(cam).x - b.clone().project(cam).x)[0]];
+    const messe = az.hidden ? [] : [[W - 40, 28], [W - 90, 28]]; quote.forEach((b, i) => { const m = [L, P, H][i], v = pt[i].project(cam), piatto = (i === 1 && P < 0.06 && (o.userData.w || o.userData.tipo === 'sup')) || (i === 2 && H < 0.015); b.hidden = piatto || v.z > 1; if (b.hidden) return; b.textContent = Math.round(m * 1000);
       let x = Math.max(28, Math.min(W - 28, (v.x + 1) / 2 * W)), y = Math.max(16, Math.min(giu - 16, (1 - v.y) / 2 * A)); for (let g = 0; g < 4; g++) messe.forEach(q => { if (Math.abs(q[0] - x) < 54 && Math.abs(q[1] - y) < 30) y = q[1] - 31 > 14 ? q[1] - 31 : q[1] + 31; }); messe.push([x, y]); b.style.left = x + 'px'; b.style.top = y + 'px'; b.setAttribute('aria-label', ['Larghezza', 'Profondità', 'Altezza'][i] + ' ' + b.textContent + ' mm'); });
   }
   // campi modificabili di un oggetto: [chiave, nome, valore, min, max]
   function campiDi(id) {
+    if (eSup(id) && id !== 'stanza') { const C = (k, n) => [k, n, stM[k] * 1000, ...Stanze.MISURE[k]]; if (id === 'pavimento') return [C('sL', 'Larghezza'), C('sP', 'Profondità')]; if (id === 'soffitto') return [C('sL', 'Larghezza'), C('sP', 'Profondità'), C('sH', 'Altezza')]; return [C(id === 'parete-fondo' || id === 'parete-davanti' ? 'sL' : 'sP', 'Larghezza'), C('sH', 'Altezza')]; }
     if (id === 'stanza' || id === 'mobile') { const k = id[0], N = ['Larghezza', 'Profondità', 'Altezza'].map((n, i) => [k + 'LPH'[i], n, stM[k + 'LPH'[i]] * 1000, ...Stanze.MISURE[k + 'LPH'[i]]]); if (k === 'm') N.push(['mX', 'Da sinistra', (MOB_X0 + stM.sL / 2) * 1000, 0, Math.max(0, (stM.sL - MOB.L) * 1000)]); return N; }
     const o = cercaOgg(id); if (!o || o.userData.tipo !== 'arredo') return []; const u = o.userData, T0 = Stanze.TIPI[u.t], mm = mmDi(id), piatta = ['porta', 'finestra', 'quadro'].includes(u.t), f = [];
     ['Larghezza', 'Profondità', 'Altezza'].forEach((n, i) => { if (i === 1 && piatta || i === 2 && T0.piatto) return; f.push(['LPH'[i], u.t === 'mensola' && i === 2 ? 'Spessore' : n, mm[i], T0.min[i], T0.max[i]]); });
     if (T0.muro) { if (!T0.aterra) f.push(['y', 'Da terra', u.y * 1000, 0, Math.max(0, (stM.sH - u.base[1]) * 1000 - 10)]); f.push(['u', u.w === 'fondo' || u.w === 'davanti' ? 'Da sinistra' : 'Dal fondo', (u.u + lungP(u.w) / 2 - u.base[0] / 2) * 1000, 0, Math.max(0, (lungP(u.w) - u.base[0]) * 1000)]); }
     return f;
   }
+  const CESTINO = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>', DOPPIO = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M8 8h12v12H8zM16 8V4H4v12h4"/></svg>';
+  const tastiAz = id => `<button type="button" data-arcopia="${id}">${DOPPIO} Duplica</button><button type="button" class="cestino" data-artogli="${id}">${CESTINO} Cancella</button>`;
+  // Duplica e cestino in alto a destra nel 3D quando un oggetto è scelto; dopo aver cancellato, Annulla
+  let annulla = null, annT = 0;
+  const az = document.createElement('div'); az.className = 'arAz'; az.hidden = true; box.append(az); let azK = '';
+  function azioni(o) {
+    const id = o && o.visible && o.userData.tipo !== 'sup' ? arSel : '', k = id ? 'o' + id : annulla ? 'annulla' : ''; if (k === azK) return; azK = k; az.hidden = !k;
+    az.innerHTML = id ? `<button type="button" data-arcopia="${id}" aria-label="Duplica" title="Duplica">${DOPPIO}</button><button type="button" class="cestino" data-artogli="${id}" aria-label="Cancella" title="Cancella">${CESTINO}</button>` : k ? `<button type="button" data-arannulla="1">↩ Annulla: ${esc(annulla.n)}</button>` : '';
+  }
+  const copiaDi = o => o ? JSON.parse(JSON.stringify(o)) : o;
+  function cancella(id) {
+    const o = cercaOgg(id); if (!o) return; const u = o.userData, n = nomeSel(id);
+    annulla = { n: n.toLowerCase(), arIt: copiaDi(S.arIt), arMis: copiaDi(S.arMis), arSu: copiaDi(S.arSu), arCasse: S.arCasse, arAmp: S.arAmp, nCasse: u.tipo === 'casse' ? quanteCasse() : 0 };
+    clearTimeout(annT); annT = setTimeout(() => { annulla = null; render(); }, 12000); arMsg('');
+    if (u.tipo === 'arredo') { togliArredo(id); return; }
+    if (u.tipo === 'casse') { if (quanteCasse() > 1) { arSel = ''; arPos = {}; scegliCasse(quanteCasse() - 1); } else S.arCasse = false; }
+    if (u.tipo === 'amp') S.arAmp = false;
+    if (u.tipo === 'mobile') S.arMis = Object.assign({}, S.arMis, { mVia: true });
+    salva(); arSel = ''; arCostruisci(); arSeleziona('');
+  }
+  function annullaOra() { const q = annulla; if (!q) return; annulla = null; clearTimeout(annT); ['arIt', 'arMis', 'arSu', 'arCasse', 'arAmp'].forEach(k => { S[k] = q[k]; }); if (q.nCasse && q.nCasse !== quanteCasse()) scegliCasse(q.nCasse); salva(); arMsg(''); arCostruisci(); arSeleziona(arSel); }
+  function duplica(id) {
+    const o = cercaOgg(id); if (!o) return; const u = o.userData;
+    if (u.tipo === 'arredo') { aggiungiArredo(u.t, id); return; }
+    if (u.tipo === 'mobile') { aggiungiArredo('credenza', null, { L: Math.round(MOB.L * 1000), P: Math.round(MOB.P * 1000), H: Math.round(MOB.H * 1000) }); return; }
+    if (u.tipo === 'amp') { arMsg('L\'impianto usa un solo amplificatore. Per averne di più scegli "Un finale per via" nella vista Amplificatore.'); return; }
+    const n = quanteCasse(); scegliCasse(n + 1); if (quanteCasse() === n) { arMsg(`Questo amplificatore regge al massimo ${n} ${n === 1 ? 'cassa' : 'casse'}: per averne di più scegline uno più capace nella vista Amplificatore.`); return; } arMsg(''); arCostruisci(); arSeleziona(ID_CASSE[n]);
+  }
   function editor(id) { // stesso contenuto nel 3D e nella lista
     const o = cercaOgg(id), u = o && o.userData, d = Stanze.dati(S.arSt), op = (m, v) => Object.entries(m).map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
     const num = campiDi(id).map(([k, n, , a, b]) => `<label><span>${n}</span><input type="number" inputmode="numeric" step="10" min="${Math.round(a)}" max="${Math.round(b)}" data-cam="${k}"></label>`), col = (k, n, v) => `<label><span>${n}</span><input type="color" data-cam="${k}" value="${v}"></label>`;
-    if (id === 'stanza') { const p = stM.par || d.par, v = stM.pav || d.pav; num.push(`<label><span>Pareti</span><select data-cam="parT">${op(Stanze.MURI, p[0])}</select></label>`, col('parC', 'Colore', p[1]), `<label><span>Pavimento</span><select data-cam="pavT">${op(Stanze.PAVIMENTI, v[0])}</select></label>`, col('pavC', 'Colore', v[1])); }
+    const pavi = () => { const v = stM.pav || d.pav; return [`<label><span>Materiale</span><select data-cam="pavT">${op(Stanze.PAVIMENTI, v[0])}</select></label>`, col('pavC', 'Colore', v[1])]; };
+    if (id === 'pavimento') return `<div class="g3">${num.concat(pavi()).join('')}</div>`;
+    if (id === 'soffitto') return `<div class="g3">${num.concat(col('sofC', 'Colore', stM.sofC || d.sof)).join('')}</div>`;
+    if (eSup(id) && id !== 'stanza') { const w = id.slice(7), v = stM.muri[w] || (w === 'fondo' ? stM.par || d.par : stM.lati || d.lati); return `<div class="g3">${num.join('')}<label><span>Materiale</span><select data-cam="wT">${op(Stanze.MURI, v[0])}</select></label>${col('wC', 'Colore', v[1])}</div><p class="mut">Materiale e colore valgono solo per questa parete. Per cambiarle tutte tocca "Stanza" nella lista.</p>`; }
+    if (id === 'stanza') { const p = stM.par || d.par, v = stM.pav || d.pav, mis = [[3000, 3000], [4000, 3500], [5000, 4000], [6000, 5000], [8000, 6000]];
+      return `<div class="g3">${num.join('')}</div><div class="seg arDim">${mis.map(([l, q]) => `<button type="button" data-ardim="${l}x${q}" aria-pressed="${Math.round(stM.sL * 1000) === l && Math.round(stM.sP * 1000) === q}">${l / 1000}×${n1(q / 1000).replace(/,0$/, '')} m</button>`).join('')}</div><div class="g2">` + [`<label><span>Pareti</span><select data-cam="parT">${op(Stanze.MURI, p[0])}</select></label>`, col('parC', 'Colore', p[1]), `<label><span>Pavimento</span><select data-cam="pavT">${op(Stanze.PAVIMENTI, v[0])}</select></label>`, col('pavC', 'Colore', v[1])].join('') + '</div>'; }
     else if (id === 'mobile') num.push(col('mC', 'Colore', stM.mC || d.mob.col));
     else if (u.tipo === 'arredo') { if (u.w) num.splice(campiDi(id).filter(q => 'LPH'.includes(q[0])).length, 0, `<label><span>Parete</span><select data-cam="w">${op(Stanze.PARETI, u.w)}</select></label>`); num.push(col('col', 'Colore', (arIt()[id] || {}).col || Stanze.colPredef(u.t, d))); }
-    else { const b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`; return `<p class="mut">Misure esterne: ${misTxt(id)}. ${u.tipo === 'amp' ? 'Vengono dall\'apparecchio scelto in "Amplificatore".' : 'Si cambiano in "Cassa e altoparlanti", passo 3.'}</p><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div>`; }
-    const tasti = u && u.tipo === 'arredo' ? `<div class="seg">${u.w ? '' : `<button type="button" data-argira="${id}">Gira 45°</button>`}<button type="button" data-arcopia="${id}">Copia</button><button type="button" data-artogli="${id}">Togli</button></div>` : '';
+    else { const b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`; return `<p class="mut">Misure esterne: ${misTxt(id)}. ${u.tipo === 'amp' ? 'Vengono dall\'apparecchio scelto in "Amplificatore".' : 'Si cambiano in "Cassa e altoparlanti", passo 3.'}</p><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div><div class="seg">${tastiAz(id)}</div>`; }
+    const tasti = u && u.tipo === 'arredo' ? `<div class="seg">${u.w ? '' : `<button type="button" data-argira="${id}">Gira 45°</button>`}${tastiAz(id)}</div>` : id === 'mobile' ? `<div class="seg">${tastiAz(id)}</div>` : '';
     return `<div class="g3">${num.join('')}</div>${tasti}`;
   }
-  const nomeSel = id => id === 'stanza' ? 'Stanza' : id === 'mobile' ? 'Mobile dell\'impianto' : ARR.some(o => o.userData.id === id) ? nomeArr(id) : (n => n[0].toUpperCase() + n.slice(1))(nomeOgg(id));
+  const nomeSel = id => id === 'stanza' ? 'Stanza' : id === 'pavimento' ? 'Pavimento' : id === 'soffitto' ? 'Soffitto' : eSup(id) ? { fondo: 'Parete di fondo', sx: 'Parete sinistra', dx: 'Parete destra', davanti: 'Parete davanti' }[id.slice(7)] : id === 'mobile' ? 'Mobile dell\'impianto' : ARR.some(o => o.userData.id === id) ? nomeArr(id) : (n => n[0].toUpperCase() + n.slice(1))(nomeOgg(id));
   function misTxt(id) { if (id === 'stanza') return [stM.sL, stM.sP, stM.sH].map(v => Math.round(v * 1000)).join(' × ') + ' mm'; const o = cercaOgg(id), t = o.userData.t, b = baseDi(o).map(v => Math.round(v * 1000)); return (['porta', 'finestra', 'quadro'].includes(t) ? [b[0], b[1]] : t === 'tappeto' ? [b[0], b[2]] : [b[0], b[2], b[1]]).join(' × ') + ' mm'; }
   let panK = '', lisK = '';
   function stanzaUI() {
-    const st = Stanze.S[S.arSt] ? S.arSt : 'anni60'; if (arSel && arSel !== 'stanza' && !cercaOgg(arSel)) { arSel = ''; mettiSel(); }
+    const st = Stanze.S[S.arSt] ? S.arSt : 'anni60'; if (arSel && !cercaOgg(arSel)) { arSel = ''; mettiSel(); }
     const h = Object.keys(Stanze.S).map(k => `<button type="button" data-arst="${k}" aria-pressed="${k === st}">${esc(Stanze.S[k].nome)}</button>`).join(''); if ($('arStili').dataset.k !== st) { $('arStili').innerHTML = h; $('arStili').dataset.k = st; }
-    if (!$('arAgg').children.length) $('arAgg').innerHTML = Object.entries(Stanze.TIPI).map(([k, t]) => `<button type="button" data-aragg="${k}">+ ${t.n}</button>`).join('');
-    const ids = ['stanza', 'mobile', ...ARR.map(o => o.userData.id), ...arOgg.map(o => o.userData.id)], so = arSel && cercaOgg(arSel), kk = [st, arSel, so && so.userData.w, so && so.userData.su].join('|');
+    if (!$('arAgg').children.length) $('arAgg').innerHTML = '<button type="button" data-aragg="mobile">+ Mobile dell\'impianto</button>' + Object.entries(Stanze.TIPI).map(([k, t]) => `<button type="button" data-aragg="${k}">+ ${t.n}</button>`).join('');
+    $('arAgg').firstChild.hidden = !MOB.via;
+    const pid = arSel || 'stanza', ids = ['stanza', ...(MOB.via ? [] : ['mobile']), ...ARR.map(o => o.userData.id), ...arOgg.map(o => o.userData.id)], so = arSel && cercaOgg(arSel), kk = [st, arSel, so && so.userData.w, so && so.userData.su].join('|');
     const avv = id => { const o = cercaOgg(id); if (!o || id === 'mobile') return ''; if (o.userData.nonEntra) return 'Non c\'è posto in questa stanza.'; if (o.userData.t === 'porta') { const q = davantiPorta(o); return q.length ? `Non si apre bene: davanti c'è ${q.join(', ').toLowerCase()}.` : ''; } return ''; };
     const lk = kk + ids.map(id => nomeSel(id)).join();
     if (lk !== lisK) { lisK = lk; $('arLista').innerHTML = ids.map(id => `<div class="arVoce"><button type="button" data-arsel3="${id}" aria-expanded="${id === arSel}"><b>${esc(nomeSel(id))}</b><span data-mt="${id}"></span></button><small class="arAvv" data-av="${id}" hidden></small>${id === arSel ? `<div class="arEd" data-ed="${id}">${editor(id)}</div>` : ''}</div>`).join(''); }
     ids.forEach(id => { const m = $('arLista').querySelector(`[data-mt="${id}"]`), a = $('arLista').querySelector(`[data-av="${id}"]`), t = avv(id); if (m) m.textContent = misTxt(id); if (a) { a.textContent = t; a.hidden = !t; } });
-    if (kk !== panK) { panK = kk; pan.hidden = !arSel; pan.innerHTML = arSel ? `<div class="arPanT"><b>${esc(nomeSel(arSel))}</b><small>mm</small><button type="button" data-arsel3="" aria-label="Chiudi">✕</button></div><div class="arEd" data-ed="${arSel}">${editor(arSel)}</div>` : ''; }
-    else if (arSel && pan.querySelector('.arPanT b')) pan.querySelector('.arPanT b').textContent = nomeSel(arSel);
-    if (arSel) campiDi(arSel).forEach(([k, , v, a, b]) => document.querySelectorAll(`.arEd [data-cam="${k}"]`).forEach(el => { el.min = Math.round(a); el.max = Math.round(b); if (el !== document.activeElement) el.value = Math.round(v); }));
+    pan.hidden = S.vista3 !== 'ar';
+    if (kk !== panK) { panK = kk; pan.innerHTML = `<div class="arPanT"><b>${esc(pid === 'stanza' ? 'Dimensioni della stanza' : nomeSel(pid))}</b><small>mm</small>${arSel ? '<button type="button" data-arsel3="" aria-label="Chiudi">✕</button>' : ''}</div><div class="arEd" data-ed="${pid}">${editor(pid)}</div>`; }
+    else if (pid !== 'stanza') pan.querySelector('.arPanT b').textContent = nomeSel(pid);
+    document.querySelectorAll('[data-ardim]').forEach(b => { const [l, p] = b.dataset.ardim.split('x').map(Number); b.setAttribute('aria-pressed', Math.round(stM.sL * 1000) === l && Math.round(stM.sP * 1000) === p); });
+    document.querySelectorAll('.arEd').forEach(ed => campiDi(ed.dataset.ed).forEach(([k, , v, x, y]) => { const el = ed.querySelector(`[data-cam="${k}"]`); if (!el) return; el.min = Math.round(x); el.max = Math.round(y); if (el !== document.activeElement) el.value = Math.round(v); }));
   }
   // scrive il valore di un campo; fuori limite: null finché si scrive, corretto quando si conferma
   function scriviCampo(id, k, val, conferma) {
-    const c = campiDi(id).find(q => q[0] === k), sm = id === 'stanza' || id === 'mobile'; let v = val;
+    const c = campiDi(id).find(q => q[0] === k), sm = eSup(id) || id === 'mobile'; let v = val;
     if (c) { if (String(val).trim() === '') { if (!conferma) return; v = null; } else { v = +val; const a = Math.round(c[3]), b = Math.round(c[4]); if (!(v >= a && v <= b)) { if (!conferma) return; v = Math.max(a, Math.min(b, v || a)); arMsg(`${nomeSel(id)}, ${c[1].toLowerCase()}: si può andare da ${a} a ${b} mm.`); } else arMsg(''); if (Math.round(c[2]) === Math.round(v)) return; } }
     if (k === 'mX' && v != null) v = v / 1000 + MOB.L / 2 - stM.sL / 2;
-    if (sm) { const m = Object.assign({}, S.arMis); if (v == null) delete m[k]; else m[k] = v; if (k === 'parT') delete m.parC; if (k === 'pavT') delete m.pavC; S.arMis = m; }
+    if (k === 'wT' || k === 'wC') { const w = id.slice(7), q = Object.assign({}, ((S.arMis || {}).muri || {})[w]); q[k[1]] = v; if (k === 'wT') delete q.C; S.arMis = Object.assign({}, S.arMis, { muri: Object.assign({}, (S.arMis || {}).muri, { [w]: q }) }); }
+    else if (sm) { const m = Object.assign({}, S.arMis); if (v == null) delete m[k]; else m[k] = v; if (k === 'parT' || k === 'parC') delete m.muri; if (k === 'parT') delete m.parC; if (k === 'pavT') delete m.pavC; S.arMis = m; }
     else { const o = cercaOgg(id), c2 = {}; if (k === 'u') c2.u = v == null ? 0 : v / 1000 + o.userData.base[0] / 2 - lungP(o.userData.w) / 2; else c2[k] = v;
       if (o.userData.w && k !== 'col') { if (k !== 'u' && k !== 'w') c2.u = o.userData.u; if (k !== 'y') c2.y = Math.round(o.userData.y * 1000); if (k !== 'w') c2.w = o.userData.w; }
       if (k === 'w') c2.u = Math.max(-lungP(v) / 2, Math.min(lungP(v) / 2, o.userData.u)); cambiaIt(id, c2); }
-    salva(); if (sm) arCostruisci(); else sistemaArredi(); arInfo(); if (k === 'sL' || k === 'sP' || k === 'sH') vistaAR(true); mettiSel(); render();
+    salva(); if (sm) arCostruisci(); else sistemaArredi(); arInfo(); if (id === 'stanza' && 'sLsPsH'.includes(k)) vistaAR(true); if (k.endsWith('T')) panK = lisK = ''; if (!panK) stanzaUI(); mettiSel(); render();
   }
   let camRaf = 0;
-  const suCampo = e => { const k = e.target.dataset.cam, ed = e.target.closest('.arEd'); if (!k || !ed) return; const id = ed.dataset.ed, conf = e.type === 'change'; cancelAnimationFrame(camRaf); if (conf) { scriviCampo(id, k, e.target.value, true); const c = arSel === id && campiDi(id).find(q => q[0] === k); if (c) e.target.value = Math.round(c[2]); } else if (e.target.type === 'number') camRaf = requestAnimationFrame(() => scriviCampo(id, k, e.target.value, false)); };
+  const suCampo = e => { const k = e.target.dataset.cam, ed = e.target.closest('.arEd'); if (!k || !ed) return; const id = ed.dataset.ed, conf = e.type === 'change'; cancelAnimationFrame(camRaf); if (conf) { scriviCampo(id, k, e.target.value, true); const c = campiDi(id).find(q => q[0] === k); if (c) e.target.value = Math.round(c[2]); } else if (e.target.type === 'number') camRaf = requestAnimationFrame(() => scriviCampo(id, k, e.target.value, false)); };
+  const chiaveQuota = (id, q) => id === 'mobile' ? 'm' + q : !eSup(id) ? q : q === 'L' && /-(sx|dx)$/.test(id) ? 'sP' : 's' + q;
   function suTasto(e) { const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
     if (q.arsel3 != null) { arMsg(''); arSeleziona(q.arsel3 === arSel ? '' : q.arsel3); inquadra(arSel); if (arSel && !box.contains(b) && !pan.contains(b)) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     if (q.argira) { giraArredo(q.argira); arInfo(); }
-    if (q.arcopia) { aggiungiArredo(tipoDi(q.arcopia), q.arcopia); arInfo(); }
-    if (q.artogli) togliArredo(q.artogli);
+    if (q.arcopia) { duplica(q.arcopia); arInfo(); inquadra(arSel); render(); }
+    if (q.artogli) cancella(q.artogli);
+    if (q.arannulla) annullaOra();
+    if (q.ardim) { const [l, p] = q.ardim.split('x').map(Number); S.arMis = Object.assign({}, S.arMis, { sL: l, sP: p }); salva(); arMsg(''); arCostruisci(); arInfo(); vistaAR(true); render(); }
+    if (q.aragg === 'mobile') { S.arMis = Object.assign({}, S.arMis, { mVia: false }); S.arSu = {}; salva(); arMsg(''); arCostruisci(); arSeleziona('mobile'); inquadra(arSel); return; }
     if (q.aragg) { aggiungiArredo(q.aragg); arInfo(); inquadra(arSel); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     if (q.arsu) arMettiSu(q.di, q.arsu);
-    if (q.q) { const el = pan.querySelector(`[data-cam="${arSel === 'mobile' ? 'm' + q.q : q.q}"]`); if (el) { el.focus(); el.select(); } else arMsg(''); } }
+    if (q.q) { const el = pan.querySelector(`[data-cam="${chiaveQuota(arSel, q.q)}"]`); if (el) { el.focus(); el.select(); } else arMsg(''); } }
   pan.addEventListener('input', suCampo); pan.addEventListener('change', suCampo); pan.addEventListener('click', suTasto); box.addEventListener('click', suTasto);
   const grpAR = new T.Group(); scAR.add(grpAR);
   // copia montata (esploso a zero) senza sigle, viti e scritte
@@ -2515,7 +2563,7 @@ const V3 = (() => { try {
       const d = o.userData.dim, id = o.userData.id;
       o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : ID_CASSE.indexOf(id) < casseSu ? 'mobile' : 'pavimento';
       const scelto = (S.arSu || {})[id]; if (scelto) o.userData.su = scelto;
-      if (o.userData.su === 'mobile' && MOB.H + d.y > STANZA.H) o.userData.su = 'pavimento';
+      if (o.userData.su === 'mobile' && (MOB.via || MOB.H + d.y > STANZA.H)) o.userData.su = 'pavimento';
       const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = MOB.x, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
       if (o.userData.su === 'mobile') {
         if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.03) + 0.04 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 - f : MOB_X0 + f; }
@@ -2546,6 +2594,7 @@ const V3 = (() => { try {
   // sposta un oggetto sul mobile o a terra, scelto a mano
   function arMettiSu(id, su) {
     const o = arOgg.find(o => o.userData.id === id); if (!o || o.userData.su === su) return;
+    if (su === 'mobile' && MOB.via) { arMsg('Il mobile dell\'impianto non c\'è: rimettilo da "Aggiungi alla stanza".'); return; }
     if (su === 'mobile' && MOB.H + o.userData.dim.y > STANZA.H) { arMsg('Sul mobile toccherebbe il soffitto: abbassa il mobile o alza la stanza.'); return; }
     const prima = o.userData.su, pos = o.position.clone(); ARR.forEach(q => { q.visible = false; });
     o.userData.su = su; o.position.y = su === 'mobile' ? MOB.H : 0;
@@ -2578,7 +2627,7 @@ const V3 = (() => { try {
   function libero(o, p) {
     if (piatto(o)) return true;
     const A = pezzi(o, p), su = o.userData.su === 'mobile';
-    if (!su && A.some(a => urta(a, [MOB_X0, MOB_X1, 0, MOB.H, MOB_Z0 - 0.02, MOB_Z1]))) return false;
+    if (!su && !MOB.via && A.some(a => urta(a, [MOB_X0, MOB_X1, 0, MOB.H, MOB_Z0 - 0.02, MOB_Z1]))) return false;
     return !arOgg.concat(ARR).some(b => b !== o && b.visible && !piatto(b) && pezzi(b, b.position).some(q => A.some(a => urta(a, q))));
   }
   const rayAR = new T.Raycaster(), ptr = new T.Vector2();
@@ -2588,6 +2637,8 @@ const V3 = (() => { try {
     const h = rayAR.intersectObjects(arOgg.concat(ARR, mobG).filter(o => o && o.visible && !(o.userData.corpo && !o.userData.corpo.visible)), true).find(h => h.object.isMesh && h.object.visible); if (!h) return null;
     let o = h.object; while (o && !arOgg.includes(o) && !ARR.includes(o) && o !== mobG) o = o.parent; if (o) o.userData.presa = h.point.y; return o;
   }
+  // parete, pavimento o soffitto sotto il dito (dopo suOggetto, che punta già il raggio)
+  function suFaccia() { const h = grpFisso && rayAR.intersectObject(grpFisso.children[0], true).find(h => h.object.isMesh); return (h && h.object.userData.faccia) || ''; }
   function puntoPiano(y) { const pl = new T.Plane(new T.Vector3(0, 1, 0), -y), v = new T.Vector3(); return rayAR.ray.intersectPlane(pl, v) ? v : null; }
   let tocco = null;
   // un arredo appeso scorre sulla sua parete, in orizzontale e in altezza
@@ -2608,7 +2659,7 @@ const V3 = (() => { try {
   box.addEventListener('pointerdown', e => {
     if (S.vista3 !== 'ar' || e.target !== ren.domElement) return;
     if (document.activeElement && pan.contains(document.activeElement)) document.activeElement.blur();
-    const o = suOggetto(e); tocco = { id: o ? o.userData.id : '', x: e.clientX, y: e.clientY, p: e.pointerId }; if (!e.isPrimary) { tocco = null; return; } if (!o) return;
+    const o = suOggetto(e); tocco = { id: o ? o.userData.id : suFaccia(), x: e.clientX, y: e.clientY, p: e.pointerId }; if (!e.isPrimary) { tocco = null; return; } if (!o) return;
     // casse e amplificatore si trascinano subito; gli arredi dopo averli toccati, così la stanza si gira anche col dito sul divano
     if ((o.userData.tipo === 'arredo' || o.userData.tipo === 'mobile') && arSel !== o.userData.id) return;
     const y = o.userData.presa, p = puntoPiano(y); if (!p) return;
@@ -2638,7 +2689,7 @@ const V3 = (() => { try {
     mettiSel(); if (o.userData.tipo === 'arredo') cambiaIt(o.userData.id, { x: o.position.x, z: o.position.z, r: o.userData.r }); else arPos[o.userData.id] = { x: o.position.x, z: o.position.z, su: o.userData.su };
     render(); e.stopPropagation();
   }, true);
-  const fine = e => { if (S.vista3 === 'ar' && tocco && e.type === 'pointerup' && tocco.p === e.pointerId) { const id = tocco.id; arMsg(''); if (id !== arSel) arSeleziona(id); else if (!id) arSeleziona(''); } const mosso = !tocco; tocco = null; if (!arDrag) return; if (mosso) { salva(); arInfo(); } arDrag = null; ctl.enabled = true; box.style.cursor = ''; e.stopPropagation(); };
+  const fine = e => { if (S.vista3 === 'ar' && tocco && e.type === 'pointerup' && tocco.p === e.pointerId) { const id = tocco.id; arMsg(''); if (id !== arSel) arSeleziona(id); else if (eSup(id)) arSeleziona(''); } const mosso = !tocco; tocco = null; if (!arDrag) return; if (mosso) { salva(); arInfo(); } arDrag = null; ctl.enabled = true; box.style.cursor = ''; e.stopPropagation(); };
   box.addEventListener('pointerup', fine, true); box.addEventListener('pointercancel', fine, true);
   function vistaAR(tutta) {
     // abbastanza lontano da vedere il mobile e tutti gli oggetti (o tutta la stanza), sopra lo schienale del divano
@@ -3030,7 +3081,7 @@ const V3 = (() => { try {
     $('arCasse').checked = S.arCasse !== false; $('arAmp').checked = S.arAmp !== false; arComandi();
   }
   function arDopo() { arSporco = true; if (S.vista3 === 'ar') { arCostruisci(); arInfo(); render(); } }
-  window.__ar = () => ({ ogg: arOgg, arr: ARR, STANZA, sel: arSel, pezzi, libero, urta, mobG, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
+  window.__ar = () => ({ ogg: arOgg, arr: ARR, STANZA, sel: arSel, suFaccia, pezzi, libero, urta, mobG, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
   window.__parti = () => parti;
   window.__partiXo = () => partiXo;
   return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); arDopo(); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
@@ -3091,8 +3142,8 @@ try {
 const INFO = {
   ampNumT: 'Quante casse uguali colleghi a questo amplificatore. Il massimo dipende dai canali e dall\'impedenza minima: due casse da 8 Ω in parallelo sullo stesso canale diventano 4 Ω, due da 4 Ω diventano 2 Ω. Sotto il minimo l\'amplificatore si scalda o va in protezione. Potenza per cassa, giudizio, cavi e spesa si aggiornano con il numero.',
   arStT: 'Cambia tutta la stanza con un tocco: pareti, pavimento, luci, quadro, mobile, tappeto, divano, poltrona e pianta. Casse e amplificatore restano i tuoi. Le misure che hai scritto a mano restano anche cambiando stile; le altre seguono lo stile.',
-  arLisT: 'Tocca un oggetto nel 3D, o una riga di questa lista: si accende il contorno con le quote in millimetri e si apre il riquadro delle misure. Tocca una quota per cambiarla. Poi trascina l\'oggetto per spostarlo: porta, finestra, quadri, pensili e mensole scorrono sulla parete, il resto sul pavimento. Niente attraversa muri, mobili o casse; una sedia può andare sotto il tavolo. Gli arredi sono solo nella stanza virtuale: con la fotocamera vedi la tua stanza vera.',
-  arAggT: 'Tocca un nome per aggiungere un altro oggetto alla stanza, nel posto libero più vicino. Poi trascinalo e scrivi le sue misure. "Copia" ne fa uno uguale, "Togli" lo elimina.',
+  arLisT: 'Tocca un oggetto, una parete, il pavimento o il soffitto nel 3D, o una riga di questa lista: si accende il contorno con le quote in millimetri e si apre il riquadro delle misure. Tocca una quota per cambiarla. Poi trascina l\'oggetto per spostarlo: porta, finestra, quadri, pensili e mensole scorrono sulla parete, il resto sul pavimento. Niente attraversa muri, mobili o casse; una sedia può andare sotto il tavolo. Gli arredi sono solo nella stanza virtuale: con la fotocamera vedi la tua stanza vera.',
+  arAggT: 'Tocca un nome per aggiungere un altro oggetto alla stanza, nel posto libero più vicino. Poi trascinalo e scrivi le sue misure. "Duplica" ne fa uno uguale, il cestino rosso lo cancella e per qualche secondo puoi annullare.',
   arNumT: 'Quante casse mettere nella stanza e nell\'AR. È lo stesso numero della sezione Amplificatore, con il massimo che regge l\'amplificatore scelto. Nell\'AR lo cambi dalla scheda "Mostra".',
   arEspl: 'Apre la cassa nei suoi pezzi, a grandezza vera, sia nella stanza virtuale sia con la fotocamera. Il cursore "Esploso" sotto il 3D regola quanto si allontanano. I filtri qui accanto sono gli stessi della vista Cassa. Da aperta i pezzi occupano più spazio di quello reale: per controllare se ci sta, spegni l\'esploso.',
   arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco trascini casse e amplificatore con il dito. "Assi" mostra le frecce X, Y e Z per spostarli anche in altezza, "Gira" mostra gli anelli per ruotarli e inclinarli. Si fermano contro il pavimento, gli altri oggetti e, se il telefono misura la profondità, contro muri e mobili veri (tasto "Muri" per ignorarli).',
@@ -3197,6 +3248,7 @@ const NOVITA = [
   { k: 'nCasse', dove: '#ampNumT', area: '#ampCasse' },
   { k: 'nCasseAr', dove: '#arNumT', area: '#arNum' },
   { k: 'arStanza', dove: '#arStT', area: '#arStili' },
+  { k: 'arDim', dove: '#arPan .arPanT b', area: '#arPan', ar: true },
   { k: 'arLista', dove: '#arLisT', area: '#arLista, #v3d' },
   { k: 'arAgg', dove: '#arAggT', area: '#arAgg' },
   { k: 'arEspl', dove: '#arEsplL', area: '#arEsplL' },

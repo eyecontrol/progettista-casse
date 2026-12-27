@@ -103,11 +103,11 @@ const Stanze = (() => {
 
   function guscio(d, M) { // pavimento, pareti e soffitto: i muri si vedono solo dall'interno
     const g = new T.Group(), Z0 = -0.3, W = M.sL, D = M.sP, H = M.sH, zc = Z0 + D / 2;
-    const pv = piano(W, D, M.pav || d.pav); pv.rotation.x = -Math.PI / 2; pv.position.set(0, 0, zc); g.add(pv);
-    const pf = piano(W, H, M.par || d.par); pf.position.set(0, H / 2, Z0); g.add(pf);
-    [[-1, Math.PI / 2], [1, -Math.PI / 2]].forEach(([s, a]) => { const p = piano(D, H, M.lati || d.lati); p.rotation.y = a; p.position.set(s * W / 2, H / 2, zc); g.add(p); });
-    const fr = piano(W, H, M.lati || d.lati); fr.rotation.y = Math.PI; fr.position.set(0, H / 2, Z0 + D); g.add(fr);
-    const sf = new T.Mesh(new T.PlaneGeometry(W, D), mat(d.sof, 0.95)); sf.rotation.x = Math.PI / 2; sf.position.set(0, H, zc); g.add(sf);
+    const pv = piano(W, D, M.pav || d.pav); pv.userData.faccia = 'pavimento'; pv.rotation.x = -Math.PI / 2; pv.position.set(0, 0, zc); g.add(pv);
+    const pf = piano(W, H, M.muri.fondo || M.par || d.par); pf.userData.faccia = 'parete-fondo'; pf.position.set(0, H / 2, Z0); g.add(pf);
+    [[-1, Math.PI / 2], [1, -Math.PI / 2]].forEach(([s, a]) => { const w = s < 0 ? 'sx' : 'dx', p = piano(D, H, M.muri[w] || M.lati || d.lati); p.userData.faccia = 'parete-' + w; p.rotation.y = a; p.position.set(s * W / 2, H / 2, zc); g.add(p); });
+    const fr = piano(W, H, M.muri.davanti || M.lati || d.lati); fr.userData.faccia = 'parete-davanti'; fr.rotation.y = Math.PI; fr.position.set(0, H / 2, Z0 + D); g.add(fr);
+    const sf = new T.Mesh(new T.PlaneGeometry(W, D), mat(M.sofC || d.sof, 0.95)); sf.userData.faccia = 'soffitto'; sf.rotation.x = Math.PI / 2; sf.position.set(0, H, zc); g.add(sf);
     const zoc = (w, x, z, a) => { const p = new T.Mesh(new T.PlaneGeometry(w, 0.07), mat(d.zoc)); p.position.set(x, 0.035, z); p.rotation.y = a; g.add(p); };
     zoc(W, 0, Z0 + 0.004, 0); zoc(D, -W / 2 + 0.004, zc, Math.PI / 2); zoc(D, W / 2 - 0.004, zc, -Math.PI / 2);
     lampada(g, d.lampada, H, Math.min(zc, 1.7), W);
@@ -246,7 +246,8 @@ const Stanze = (() => {
   // misure in metri: quelle scritte dall'utente (mm), se no quelle dello stile; più colori e superfici scelti
   function misure(k, mie) { const d = dati(k), m = mie || {}, o = {}; Object.keys(MISURE).forEach(q => { const [a, b] = MISURE[q], v = +m[q]; o[q] = (v > 0 ? Math.max(a, Math.min(b, v)) : d.mis[q]) / 1000; });
     o.mL = Math.min(o.mL, o.sL - 0.1); o.mP = Math.min(o.mP, o.sP - 1); o.mH = Math.min(o.mH, o.sH - 0.6); o.mC = m.mC || null;
-    const sup = (t, c, base) => t || c ? [t || base[0], c || (t && t !== base[0] ? COLORI[t] : base[1])] : null; o.par = sup(m.parT, m.parC, d.par); o.lati = m.parT || m.parC ? o.par : null; o.pav = sup(m.pavT, m.pavC, d.pav); return o; }
+    const sup = (t, c, base) => t || c ? [t || base[0], c || (t && t !== base[0] ? COLORI[t] : base[1])] : null; o.par = sup(m.parT, m.parC, d.par); o.lati = m.parT || m.parC ? o.par : null; o.pav = sup(m.pavT, m.pavC, d.pav); o.sofC = m.sofC || null;
+    o.muri = {}; Object.entries(m.muri || {}).forEach(([w, q]) => { const base = o.par || (w === 'fondo' ? d.par : d.lati); if (q && (q.T || q.C)) o.muri[w] = sup(q.T, q.C, base); }); return o; }
   const COLORI = { intonaco: '#e4e0d8', mattoni: '#8f4a35', boiserie: '#4f6350', pannelli: '#2b3040', doghe: '#b98a5a', cemento: '#8e8a84', assi: '#c99f6b', spina: '#a06a3c', tatami: '#c9bd86', moquette: '#6d6a72' };
   function avvia(three, texLegno) { T = three; legno = texLegno; }
   function butta(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
