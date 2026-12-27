@@ -185,6 +185,10 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 .viaNota{grid-column:1/-1;color:#bdb8ae!important;font-size:13px;margin:0}
 #arOverlay [data-arpan]{display:flex;flex-direction:column;gap:6px}#arOverlay [data-arpan][hidden]{display:none}#arOverlay.ridotto [data-arpan]{display:none}
 #arOverlay .arEsplR{align-items:center}#arOverlay .arEsplR input{flex:1.4 1 0;min-width:0;height:42px;accent-color:var(--acc)}
+.arBl{margin:14px 0}.arBl .seg{margin-top:6px}#arAgg button{flex:0 1 auto;font-size:14.5px;padding:8px 10px}
+.arVoce{border-bottom:1px solid var(--line)}.arVoce>button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;width:100%;background:none;border:0;border-radius:6px;padding:10px 4px;text-align:left}.arVoce>button span{font-weight:400;color:var(--mut);font-variant-numeric:tabular-nums}.arVoce>button[aria-expanded=true] b{color:var(--acc)}.arAvv{display:block;padding:0 4px 8px;color:#c4561f}.arEd label span{display:block;font-size:13px;margin-bottom:2px}.arEd .g3{align-items:end}.arEd input[type=color]{width:100%;height:44px;padding:3px;border-radius:8px;border:1px solid var(--line);background:var(--pan)}.arEd .seg{margin-top:8px}.arVoce .arEd{padding:2px 4px 14px}
+.arPan{padding:8px 12px 12px;margin-top:8px;border:1px solid #d9480f}.arPan[hidden],.quota[hidden]{display:none}.arPanT{display:flex;align-items:center;gap:8px}.arPanT b{flex:1}.arPanT small{color:#bdb5a8}.arPan .arPanT button{min-height:36px;min-width:40px;padding:4px}.arPan .g3{gap:6px 8px}.arPan label span{font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.arPan input,.arPan select{min-height:40px!important;height:40px;padding:4px 6px!important}.arPan .seg{margin-top:6px}.arPan .seg button{min-height:38px;padding:4px 8px}
+.quota{position:absolute;transform:translate(-50%,-50%);min-height:28px;padding:2px 8px;border-radius:14px;border:2px solid #fff;background:#d9480f;color:#fff;font-size:13.5px;font-weight:700;line-height:1.2;z-index:3;font-variant-numeric:tabular-nums}
 .arPosto{margin:10px 0}.arRiga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}.arRiga small{display:block;color:var(--mut)}.arRiga .seg{flex:none}
 #arFlags{margin-top:8px}
 .nCasse{margin:10px 0}.nCasse .seg{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px}.nCasse .seg button{flex:0 1 48px;min-width:44px}.nCasse p.mut{font-size:13.5px;margin:4px 0 0}
@@ -222,7 +226,12 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
      </div>
     <div id="ampVista" class="xoVista" hidden><h3 class="passo">L'amplificatore</h3><p class="mut">Tocca un amplificatore nella lista per vederlo nel 3D; con "Esploso" togli il coperchio e vedi dentro. L'aspetto è indicativo, le misure e i dati sono quelli dei negozi.</p><div id="ampPosto"></div></div>
     <div id="arVista" class="xoVista" hidden><h3 class="passo">AR: l'impianto a grandezza vera</h3>
-     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, su un mobile basso in una stanza. Trascinali con il dito o il mouse: non si sovrappongono. Per ognuno scegli se sta sul mobile o a terra. Ruota la stanza con un dito, avvicinati con due.</p>
+     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, in una stanza che puoi cambiare. Trascina con il dito o il mouse casse, amplificatore, e arredi: non si sovrappongono. Tocca un oggetto per vederne e cambiarne le misure in millimetri. Per ognuno scegli se sta sul mobile o a terra. Ruota la stanza con un dito, avvicinati con due.</p>
+     <div class="arBl"><b id="arStT">Tipo di stanza</b><div class="seg" id="arStili"></div></div>
+     <p id="arMsg" class="arMsg" role="status" hidden></p>
+     <div class="arBl"><b id="arLisT">Misure degli oggetti</b><div id="arLista"></div></div>
+     <div class="arBl"><b id="arAggT">Aggiungi alla stanza</b><div class="seg" id="arAgg"></div></div>
+     <div class="arBl"><button type="button" id="arIniz">Stanza come all'inizio</button></div>
      <div class="flags"><label class="chk"><input type="checkbox" id="arCasse" checked> Casse</label><label class="chk"><input type="checkbox" id="arAmp" checked> Amplificatore</label></div>
      <div id="arNum" class="nCasse"><b id="arNumT">Numero di casse</b><div class="seg"></div><p class="mut"></p></div>
      <div id="arPosto" class="arPosto"></div>
@@ -230,7 +239,6 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
       <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label><label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label><label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label><label class="chk"><input type="checkbox" data-vis="viti"> Viti</label><label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label><label class="chk"><input type="checkbox" data-vis="sigle"> Sigle pannelli</label></div>
      <ul id="arDati" class="arDati"></ul>
      <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR con la fotocamera</button><button type="button" id="arPosti">Rimetti a posto</button></div>
-     <p id="arMsg" class="arMsg" hidden></p>
     </div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Cassa e altoparlanti".</p><div id="xoPosto"></div></div>
     <div class="spazio" id="sezioneBox">
@@ -529,8 +537,8 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798409195"></script>
-<script src="drivers.js?v=1798409195"></script>
+<script src="calc.js?v=1798410303"></script>
+<script src="drivers.js?v=1798410303"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -550,7 +558,8 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="amp.js?v=1798409195"></script>
-<script src="app.js?v=1798409195"></script>
+<script src="amp.js?v=1798410303"></script>
+<script src="stanze.js?v=1798410303"></script>
+<script src="app.js?v=1798410303"></script>
 </body>
 </html>

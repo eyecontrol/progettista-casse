@@ -1973,7 +1973,7 @@ const V3 = (() => { try {
     cam.position.set(diag * 1.55, diag * 0.75 + hModV, diag * 1.9); ctl.target.set(0, hModV, diag * 0.05); ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
-  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
+  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
   ctl.addEventListener('change', render);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
   $('esploso').addEventListener('input', e => { if (S.vista3 === 'ar') { arSetK(e.target.value); return; } if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
@@ -2276,68 +2276,175 @@ const V3 = (() => { try {
   const scAR = new T.Scene(); scAR.background = new T.Color(0xd9d3c8);
   const camAR = new T.PerspectiveCamera(40, 1, 0.02, 40);
   let arSporco = true, arOgg = [], arPos = {}, arDrag = null, arPrimo = true;
-  const MOB = { L: 1.8, P: 0.45, H: 0.62, z: -0.055 };            // mobile basso in noce, come nella foto
-  const MOB_X0 = -MOB.L / 2, MOB_X1 = MOB.L / 2, MOB_Z0 = MOB.z - MOB.P / 2, MOB_Z1 = MOB.z + MOB.P / 2;
-  const STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6 };
-  function texCanvas(w, h, f) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; f(cv.getContext('2d'), w, h); const t = new T.CanvasTexture(cv); t.anisotropy = 4; return t; }
-  const pianta = new T.Group(), poltrona = new T.Group();
+  // ---- Stanza virtuale: stile, misure, muri e arredi (disegnati in stanze.js) ----
+  const MOB = { L: 1.8, P: 0.45, H: 0.62, x: 0, z: -0.055 }, STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6, H: 2.8 };
+  let MOB_X0 = 0, MOB_X1 = 0, MOB_Z0 = 0, MOB_Z1 = 0, ARR = [], grpSt = null, grpFisso = null, mobG = null, stFatta = '', stM = null, arSel = '';
+  Stanze.avvia(T, texFinitura);
+  const cielo = new T.HemisphereLight(0xffffff, 0x7a746c, 0.62), sole = new T.DirectionalLight(0xffffff, 0.62), luce2 = new T.DirectionalLight(0xffe0c0, 0.22);
+  sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048); sole.shadow.bias = -0.0008; luce2.position.set(2, 1.5, 3); scAR.add(cielo, sole, sole.target, luce2);
+  const ZF = -0.3, chiaveSt = () => S.arSt + JSON.stringify(S.arMis || {});
+  // Arredi: S.arIt tiene solo quello che l'utente ha cambiato. { t, L, P, H, col, x, z, r } a terra, { w, u, y } sui muri (u = centro lungo la parete), via = tolto.
+  const DI_SERIE = ['porta', 'finestra', 'divano', 'poltrona', 'pianta', 'quadro', 'tappeto'];
+  const arIt = () => S.arIt || {};
+  const idArredi = () => { const mie = Object.keys(arIt()).filter(id => !DI_SERIE.includes(id) && Stanze.TIPI[arIt()[id].t]); return ['porta', 'finestra', 'divano', 'poltrona', ...mie, 'pianta', 'quadro', 'tappeto']; };
+  const tipoDi = id => (arIt()[id] && arIt()[id].t) || id;
+  const inVista = id => { const o = arIt()[id] || {}; return o.via == null ? !(id === 'finestra' && !Stanze.dati(S.arSt).finestra) : !o.via; };
+  function mmDi(id) { const t = tipoDi(id), T0 = Stanze.TIPI[t], o = arIt()[id] || {}, p = Stanze.predef(t, Stanze.dati(S.arSt), stM); return ['L', 'P', 'H'].map((k, i) => Math.max(T0.min[i], Math.min(T0.max[i], +o[k] || p[i]))); }
+  function cambiaIt(id, c) { S.arIt = Object.assign({}, arIt(), { [id]: Object.assign({}, arIt()[id], c) }); }
+  const nomeArr = id => { const t = tipoDi(id), n = t === 'quadro' && Stanze.dati(S.arSt).quadro === 'schermo' ? 'Schermo' : Stanze.TIPI[t].n, uguali = idArredi().filter(q => tipoDi(q) === t && inVista(q)); return uguali.length > 1 ? `${n} ${uguali.indexOf(id) + 1}` : n; };
   function stanza() {
-    const g = new T.Group(), r = rnd(11);
-    scAR.add(new T.HemisphereLight(0xffffff, 0x7a746c, 0.62));
-    const sole = new T.DirectionalLight(0xfffaf2, 0.62); sole.position.set(-1.6, 3, 2.4); sole.castShadow = true;
-    sole.shadow.mapSize.set(1024, 1024); Object.assign(sole.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -1, near: 0.5, far: 8 }); sole.shadow.bias = -0.0008; scAR.add(sole);
-    const luce2 = new T.DirectionalLight(0xffe0c0, 0.25); luce2.position.set(2, 1.5, 3); scAR.add(luce2);
-    // pavimento in cemento
-    const texCem = texCanvas(512, 512, (c, w, h) => { c.fillStyle = '#8e8a84'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 120 + r() * 50 | 0; c.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.06 + r() * 0.1})`; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); } });
-    texCem.wrapS = texCem.wrapT = T.RepeatWrapping; texCem.repeat.set(3, 3);
-    const pav = new T.Mesh(new T.PlaneGeometry(6, 4), new T.MeshStandardMaterial({ map: texCem, roughness: 0.9 })); pav.rotation.x = -Math.PI / 2; pav.position.set(0, 0, 1.7); pav.receiveShadow = true; g.add(pav);
-    // parete bianco sporco
-    const par = new T.Mesh(new T.PlaneGeometry(6, 2.8), new T.MeshStandardMaterial({ color: 0xd9d6d0, roughness: 0.95 })); par.position.set(0, 1.4, -0.3); par.receiveShadow = true; g.add(par);
-    const zoc = new T.Mesh(new T.BoxGeometry(6, 0.06, 0.012), new T.MeshStandardMaterial({ color: 0xe2dccf })); zoc.position.set(0, 0.03, -0.294); g.add(zoc);
-    // quadro astratto a strisce
-    const texQ = texCanvas(360, 440, (c, w, h) => { c.fillStyle = '#efe7d6'; c.fillRect(0, 0, w, h);
-      const col = ['#e0662a', '#1f1f1f', '#3f7a52', '#2f5f9e', '#f0a03a', '#d64a2a', '#1f1f1f', '#4f8f6a'];
-      for (let i = 0; i < 16; i++) { c.fillStyle = col[i % col.length]; c.save(); c.translate(w * (0.15 + r() * 0.7), h * (0.1 + r() * 0.8)); c.rotate((r() - 0.5) * 0.6); c.fillRect(-w * (0.1 + r() * 0.3), -6 - r() * 18, w * (0.2 + r() * 0.5), 12 + r() * 30); c.restore(); } });
-    const qd = new T.Group(); qd.position.set(0.15, 1.62, -0.28);
-    qd.add(new T.Mesh(new T.BoxGeometry(0.84, 1.04, 0.03), new T.MeshStandardMaterial({ color: 0x2a241e, roughness: 0.6 })));
-    const tela = new T.Mesh(new T.PlaneGeometry(0.8, 1.0), new T.MeshStandardMaterial({ map: texQ, roughness: 0.85 })); tela.position.z = 0.016; qd.add(tela); g.add(qd);
-    // tappeto in juta
-    const texJ = texCanvas(256, 256, (c, w, h) => { c.fillStyle = '#9c8763'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { c.fillStyle = ((x + y) / 4) % 2 ? 'rgba(90,70,40,0.18)' : 'rgba(255,240,200,0.12)'; c.fillRect(x, y, 4, 4); } });
-    texJ.wrapS = texJ.wrapT = T.RepeatWrapping; texJ.repeat.set(6, 4);
-    const tap = new T.Mesh(new T.BoxGeometry(2.6, 0.008, 1.7), new T.MeshStandardMaterial({ map: texJ, roughness: 1 })); tap.position.set(0.2, 0.004, 1.35); tap.receiveShadow = true; g.add(tap);
-    // mobile basso in noce su gambe affusolate
-    const noce = new T.MeshStandardMaterial({ map: texFinitura('noce', '#7a4b2a'), roughness: 0.55 });
-    const noceS = new T.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.7 });
-    const mob = new T.Group(); mob.position.set(0, 0, MOB.z); g.add(mob);
-    const corpo = new T.Mesh(new T.BoxGeometry(MOB.L, 0.40, MOB.P), noce); corpo.position.y = 0.40; corpo.castShadow = corpo.receiveShadow = true; mob.add(corpo);
-    const piano = new T.Mesh(new T.BoxGeometry(MOB.L + 0.01, 0.02, MOB.P + 0.01), noce); piano.position.y = MOB.H - 0.01; piano.castShadow = piano.receiveShadow = true; mob.add(piano);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { const gm = new T.Mesh(new T.CylinderGeometry(0.018, 0.009, 0.21, 12), noceS); gm.position.set(sx * (MOB.L / 2 - 0.08), 0.1, sz * (MOB.P / 2 - 0.06)); gm.rotation.z = sx * 0.12; gm.rotation.x = -sz * 0.08; gm.castShadow = true; mob.add(gm); });
-    const fz = MOB.P / 2 + 0.002, ott = new T.MeshStandardMaterial({ color: 0xc9a85a, metalness: 0.8, roughness: 0.3 });
-    for (let i = 0; i < 3; i++) { // cassetti a sinistra
-      const c = new T.Mesh(new T.BoxGeometry(0.54, 0.118, 0.01), noce); c.position.set(-0.62, 0.26 + i * 0.128, fz); mob.add(c);
-      const m = new T.Mesh(new T.BoxGeometry(0.12, 0.012, 0.012), ott); m.position.set(-0.62, 0.30 + i * 0.128, fz + 0.01); mob.add(m); }
-    [[-0.13, 0], [0.19, 0.012]].forEach(([x, dz]) => { // ante scorrevoli
-      const a = new T.Mesh(new T.BoxGeometry(0.34, 0.37, 0.01), noce); a.position.set(x, 0.40, fz + dz); mob.add(a);
-      const m = new T.Mesh(new T.BoxGeometry(0.012, 0.09, 0.01), noceS); m.position.set(x + (x < 0 ? 0.14 : -0.14), 0.40, fz + dz + 0.008); mob.add(m); });
-    const vano = new T.Mesh(new T.BoxGeometry(0.5, 0.36, 0.02), noceS); vano.position.set(0.62, 0.40, MOB.P / 2 - 0.009); mob.add(vano);
-    const mens = new T.Mesh(new T.BoxGeometry(0.5, 0.015, 0.03), noce); mens.position.set(0.62, 0.40, MOB.P / 2 - 0.01); mob.add(mens);
-    for (let i = 0; i < 30; i++) { // CD sullo scaffale aperto, due file
-      const cd = new T.Mesh(new T.BoxGeometry(0.01, 0.125, 0.02), new T.MeshStandardMaterial({ color: new T.Color().setHSL(r(), 0.35, 0.25 + r() * 0.5), roughness: 0.4 }));
-      cd.position.set(0.39 + (i % 15) * 0.0105, i < 15 ? 0.285 : 0.475, MOB.P / 2 - 0.006); mob.add(cd); }
-    // pianta a sinistra
-    g.add(pianta);
-    const vaso = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.34, 24), new T.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.8 })); vaso.position.set(-1.35, 0.17, -0.02); vaso.castShadow = true; pianta.add(vaso);
-    const foglia = new T.MeshStandardMaterial({ color: 0x3d6b35, roughness: 0.7, side: T.DoubleSide });
-    for (let i = 0; i < 16; i++) { const f = new T.Mesh(new T.SphereGeometry(0.1, 10, 6), foglia); f.scale.set(0.35, 1.6 + r(), 0.08);
-      const a = r() * 6.28, inc = 0.25 + r() * 0.5; f.position.set(-1.35 + Math.cos(a) * 0.08, 0.55 + r() * 0.35, -0.02 + Math.sin(a) * 0.08); f.rotation.set(Math.sin(a) * inc, a, -Math.cos(a) * inc); f.castShadow = true; pianta.add(f); }
-    // poltrona di lato
-    const stoffa = new T.MeshStandardMaterial({ color: 0xcdc3b2, roughness: 1 });
-    const pol = poltrona; pol.position.set(1.75, 0, 1.35); pol.rotation.y = -0.6; g.add(pol);
-    [[0.75, 0.2, 0.75, 0, 0.3, 0], [0.75, 0.55, 0.16, 0, 0.62, -0.3], [0.14, 0.32, 0.75, -0.31, 0.5, 0], [0.14, 0.32, 0.75, 0.31, 0.5, 0]].forEach(([w, h, d, x, y, z]) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), stoffa); b.position.set(x, y, z); b.castShadow = true; pol.add(b); });
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { const gm = new T.Mesh(new T.CylinderGeometry(0.015, 0.01, 0.2, 8), noceS); gm.position.set(sx * 0.32, 0.1, sz * 0.32); pol.add(gm); });
-    scAR.add(g);
+    stFatta = chiaveSt();
+    const d = Stanze.dati(S.arSt), M = stM = Stanze.misure(S.arSt, S.arMis), lib = M.sL / 2 - M.mL / 2 - 0.02;
+    Object.assign(MOB, { L: M.mL, P: M.mP, H: M.mH, x: Math.max(-lib, Math.min(lib, +(S.arMis || {}).mX || 0)), z: -0.28 + M.mP / 2 }); Object.assign(STANZA, { x0: -M.sL / 2 + 0.01, x1: M.sL / 2 - 0.01, z1: ZF - 0.01 + M.sP, H: M.sH });
+    bordiMob();
+    if (!grpSt) { grpSt = new T.Group(); scAR.add(grpSt); }
+    if (grpFisso) { grpSt.remove(grpFisso); Stanze.butta(grpFisso); }
+    grpFisso = new T.Group(); mobG = Stanze.mobile(d, M); mobG.position.set(MOB.x, 0, MOB.z); mobG.userData = { id: 'mobile', tipo: 'mobile', su: 'pavimento', base: [MOB.L, MOB.H, MOB.P], dim: V3n(MOB.L, MOB.H, MOB.P), r: 0 };
+    grpFisso.add(Stanze.guscio(d, M), mobG); grpSt.add(grpFisso);
+    sole.color.set(d.luce[0]); sole.intensity = d.luce[1]; cielo.intensity = d.luce[2];
+    const R = Math.max(2.6, M.sL / 2, M.sP / 2) + 0.4, zc = ZF + M.sP / 2; sole.target.position.set(0, 0, zc); sole.position.set(-0.45 * R, 1.3 * R, zc + 0.75 * R);
+    Object.assign(sole.shadow.camera, { left: -R, right: R, top: R * 1.2, bottom: -R * 1.2, near: 0.1, far: R * 4 }); sole.shadow.camera.updateProjectionMatrix();
   }
-  stanza();
+  function bordiMob() { MOB_X0 = MOB.x - MOB.L / 2; MOB_X1 = MOB.x + MOB.L / 2; MOB_Z0 = MOB.z - MOB.P / 2; MOB_Z1 = MOB.z + MOB.P / 2; }
+  // ridisegna solo gli arredi cambiati
+  function creaArredi() {
+    const d = Stanze.dati(S.arSt), vecchi = ARR; ARR = [];
+    idArredi().forEach(id => { if (!inVista(id)) return; const t = tipoDi(id), mm = mmDi(id), col = (arIt()[id] || {}).col, k = [S.arSt, t, mm, col].join();
+      let o = vecchi.find(q => q.userData.id === id && q.userData.k === k); if (!o) { o = Stanze.arredo(id, t, d, mm, col); o.userData.k = k; grpSt.add(o); } ARR.push(o); });
+    vecchi.forEach(o => { if (!ARR.includes(o)) { grpSt.remove(o); Stanze.butta(o); } });
+  }
+  // pareti: lunghezza, e dove sta un arredo appeso (u lungo la parete dal centro, da sinistra a destra guardando dalla poltrona o dal fondo verso di te)
+  const GIRO = { fondo: 0, sx: 90, dx: 270, davanti: 180 }, lungP = w => w === 'fondo' || w === 'davanti' ? stM.sL : stM.sP;
+  function puntoMuro(w, u, y, P) { const zc = ZF + stM.sP / 2, a = stM.sL / 2 - P / 2, b = stM.sP / 2 - P / 2; return w === 'fondo' ? V3n(u, y, zc - b) : w === 'davanti' ? V3n(u, y, zc + b) : V3n(w === 'sx' ? -a : a, y, zc + u); }
+  function nelMuro(o, w, u, y) { const [L, H] = o.userData.base, m = lungP(w) / 2 - L / 2 - 0.02; o.userData.w = w; o.userData.u = m < 0 ? 0 : Math.max(-m, Math.min(m, u)); o.userData.y = Stanze.TIPI[o.userData.t].aterra ? 0 : Math.max(0, Math.min(stM.sH - H - 0.01, y)); return puntoMuro(w, o.userData.u, o.userData.y, o.userData.base[2]); }
+  // posto di partenza degli arredi dello stile
+  function postoArredo(id, [L, H, P]) {
+    const q = arIt()[id] || {}, t = tipoDi(id), T0 = Stanze.TIPI[t];
+    if (T0.muro) { const w = q.w || (id === 'porta' ? 'dx' : id === 'finestra' ? 'sx' : 'fondo'); return { w, u: q.u != null ? q.u : id === 'porta' ? lungP(w) / 2 - L / 2 - 0.25 : id === 'finestra' ? Math.min(0.2, 0) : id === 'quadro' ? MOB.x : 0, y: q.y != null ? q.y / 1000 : id === 'quadro' ? Math.max(MOB.H + 0.14, 1.6 - H / 2) : id === 'finestra' ? Math.min(0.9, Math.max(0, stM.sH - H - 0.3)) : T0.y / 1000 }; }
+    if (q.x != null) return { x: q.x, z: q.z, r: q.r || 0 };
+    if (id === 'divano') return { x: MOB.x, z: Math.min(STANZA.z1 - P / 2 - 0.05, MOB_Z1 + 2.3 + P / 2), r: 180 };
+    if (id === 'poltrona') return { x: Math.min(STANZA.x1 - 0.62, Math.max(1.75, MOB_X1 + 0.3)), z: Math.min(STANZA.z1 - 0.6, MOB_Z1 + 1.1), r: 225 };
+    if (id === 'tappeto') return { x: MOB.x, z: MOB_Z1 + 0.35 + P / 2, r: 0 };
+    return { x: Math.max(STANZA.x0 + L / 2 + 0.03, MOB_X0 - 0.19 - L / 2), z: STANZA.z0 + 0.04 + P / 2, r: 0 };
+  }
+  const entraInStanza = o => { const u = o.userData, d = u.dim, y = u.w ? 0 : u.su === 'mobile' ? MOB.H : 0; return d.x <= STANZA.x1 - STANZA.x0 + 0.02 && d.z <= STANZA.z1 - STANZA.z0 + 0.015 && y + d.y <= STANZA.H; };
+  // mette gli arredi al loro posto; se una cassa occupa quel posto si spostano nel più vicino libero
+  function sistemaArredi() {
+    creaArredi(); ARR.forEach(o => { o.visible = false; });
+    ARR.forEach(o => { const u = o.userData, p = postoArredo(u.id, u.base); u.r = p.w ? GIRO[p.w] : p.r; u.dim = Stanze.ingombro(u.base, u.r); o.rotation.y = u.r * Math.PI / 180; u.nonEntra = false; u.w = p.w || '';
+      if (p.w) o.position.copy(nelMuro(o, p.w, p.u, p.y)); else o.position.copy(dentro(o, V3n(p.x, 0, p.z)));
+      if (!entraInStanza(o)) u.nonEntra = true; else if (!libero(o, o.position)) { const q = p.w ? muroLibero(o) : postoLibero(o); if (q) o.position.copy(q); else u.nonEntra = true; }
+      o.visible = !u.nonEntra; });
+    mettiSel();
+  }
+  function muroLibero(o) { const u = o.userData, u0 = u.u, y0 = u.y, m = lungP(u.w) / 2, terra = Stanze.TIPI[u.t].aterra; let best = null;
+    for (let a = -m; a <= m; a += 0.05) for (let y = terra ? 0 : 0.02; y <= (terra ? 0 : stM.sH); y += 0.08) { const p = nelMuro(o, u.w, a, y), d = Math.hypot(u.u - u0, u.y - y0); if ((!best || d < best.d) && libero(o, p)) best = { p, d, u: u.u, y: u.y }; }
+    if (best) { u.u = best.u; u.y = best.y; } return best && best.p; }
+  function giraArredo(id) {
+    const o = ARR.find(o => o.userData.id === id); if (!o || !o.visible || o.userData.w) return; const u = o.userData, r = (u.r + 45) % 360, prima = [u.dim, u.r]; u.dim = Stanze.ingombro(u.base, r); u.r = r;
+    let p = dentro(o, o.position); if (!entraInStanza(o)) p = null; else if (!libero(o, p)) p = postoLibero(o);
+    if (!p) { [u.dim, u.r] = prima; arMsg('Qui non c\'è spazio per girarlo: spostalo prima in un punto più libero.'); return; }
+    cambiaIt(id, { x: p.x, z: p.z, r }); salva(); arMsg(''); sistemaArredi(); render();
+  }
+  // nuovo arredo o copia: nel posto libero più vicino al centro (le sedie vicino al tavolo)
+  function aggiungiArredo(t, da) {
+    if (Object.keys(arIt()).length > 60) { arMsg('La stanza è piena: togli prima qualche arredo.'); return; }
+    if (!da && DI_SERIE.includes(t) && !inVista(t)) { cambiaIt(t, { via: false }); sistemaArredi(); return finito(t); }
+    let n = 1; while (arIt()['a' + n]) n++; const id = 'a' + n, src = da && ARR.find(o => o.userData.id === da), T0 = Stanze.TIPI[t], prima = S.arIt;
+    const c = Object.assign({ t }, da ? Object.assign({}, arIt()[da], { t, via: false }) : {}); if (da) mmDi(da).forEach((v, i) => { c['LPH'[i]] = v; });
+    if (T0.muro) { if (src) Object.assign(c, { w: src.userData.w, u: src.userData.u, y: Math.round(src.userData.y * 1000) }); else Object.assign(c, { w: t === 'porta' || t === 'finestra' ? 'dx' : 'fondo', u: t === 'pensile' || t === 'mensola' ? MOB.x : 0 }); }
+    else { const vic = src || (t === 'sedia' && ARR.find(o => o.userData.t === 'tavolo' && o.visible)); Object.assign(c, vic ? { x: vic.position.x + (src ? 0.1 : 0), z: vic.position.z + (src ? 0.1 : vic.userData.dim.z / 2 + 0.35), r: src ? src.userData.r : 180 } : { x: MOB.x, z: ZF + stM.sP * 0.6, r: 0 }); }
+    S.arIt = Object.assign({}, arIt(), { [id]: c }); sistemaArredi();
+    const o = ARR.find(o => o.userData.id === id); if (o.userData.nonEntra) { S.arIt = prima; sistemaArredi(); salva(); arMsg(`Non c'è posto per aggiungere: ${T0.n.toLowerCase()}. Sposta o togli qualcosa, oppure ingrandisci la stanza.`); return; }
+    if (T0.muro) cambiaIt(id, { u: o.userData.u, y: Math.round(o.userData.y * 1000) }); else cambiaIt(id, { x: o.position.x, z: o.position.z }); finito(id);
+    function finito(k) { salva(); arMsg(''); arSeleziona(k); }
+  }
+  function togliArredo(id) { if (DI_SERIE.includes(id)) cambiaIt(id, { via: true }); else { const q = Object.assign({}, arIt()); delete q[id]; S.arIt = q; } salva(); sistemaArredi(); arSeleziona(''); }
+  // cosa c'è davanti alla porta (serve lo spazio per aprirla)
+  function davantiPorta(o) { const [L] = o.userData.base, w = o.userData.w, p = o.position, s = L > 1.25 ? L / 2 : L, a = w === 'fondo' || w === 'davanti' ? [p.x - L / 2, p.x + L / 2, w === 'fondo' ? p.z : p.z - s, w === 'fondo' ? p.z + s : p.z] : [w === 'sx' ? p.x : p.x - s, w === 'sx' ? p.x + s : p.x, p.z - L / 2, p.z + L / 2];
+    const q = [...arOgg, ...ARR, mobG].filter(b => b.visible && !(b.userData.t && Stanze.TIPI[b.userData.t].piatto) && !b.userData.w && b.userData.su !== 'mobile' && tocca(a, scatola(b.position, b.userData.dim))); return q.map(b => b.userData.tipo === 'arredo' ? nomeArr(b.userData.id) : b.userData.tipo === 'mobile' ? 'Mobile dell\'impianto' : nomeOgg(b.userData.id)); }
+
+  // ---- Oggetto scelto: contorno, quote toccabili e pannello delle misure dentro il 3D ----
+  const selG = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial({ color: 0xff6a2b, depthTest: false, transparent: true })); selG.renderOrder = 9; selG.visible = false; scAR.add(selG);
+  const pan = document.createElement('div'); pan.id = 'arPan'; pan.className = 'arPan spazio'; pan.hidden = true; box.after(pan); // subito sotto il 3D, così non copre la stanza
+  const quote = ['L', 'P', 'H'].map(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quota'; b.dataset.q = k; b.hidden = true; box.append(b); return b; });
+  const cercaOgg = id => id === 'mobile' ? mobG : arOgg.concat(ARR).find(o => o.userData.id === id);
+  const baseDi = o => o.userData.base || [o.userData.dim.x, o.userData.dim.y, o.userData.dim.z];
+  function mettiSel() { const o = arSel && arSel !== 'stanza' && cercaOgg(arSel); selG.visible = !!(o && o.visible); if (!selG.visible) return; const [L, H, P] = baseDi(o); selG.scale.set(L + 0.01, Math.max(0.02, H + 0.01), P + 0.01); selG.position.copy(o.position); selG.position.y += H / 2; selG.rotation.y = o.rotation.y; }
+  function arSeleziona(id, soloAgg) { arSel = id && (id === 'stanza' || cercaOgg(id)) ? id : ''; mettiSel(); if (!soloAgg) arInfo(); render(); }
+  // se l'oggetto scelto dalla lista è fuori dall'inquadratura, la vista gli va davanti
+  function inquadra(id) {
+    const o = id && id !== 'stanza' && cercaOgg(id); if (!o || !o.visible) return; const [L, H] = baseDi(o), c = o.position.clone(); c.y += H / 2; cam.updateMatrixWorld();
+    const v = c.clone().project(cam), dietro = o.userData.corpo && !o.userData.corpo.visible; if (!dietro && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85) return;
+    const a = o.userData.w ? o.rotation.y : 0, d = Math.max(3.2, 1.5 + 1.9 * Math.max(L, H)); cam.position.set(c.x + Math.sin(a) * d + Math.cos(a) * 0.4, c.y + (o.userData.w ? 0.5 : d * 0.85), c.z + Math.cos(a) * d - Math.sin(a) * 0.4); ctl.target.copy(c); ctl.update();
+  }
+  // chiamata a ogni fotogramma: quote accanto agli spigoli e arredi appesi nascosti se il muro è di spalle
+  function arFotogramma() {
+    cam.updateMatrixWorld();
+    const p = cam.position; ARR.forEach(o => { const w = o.userData.w; if (w) o.userData.corpo.visible = w === 'fondo' ? p.z > ZF : w === 'davanti' ? p.z < ZF + stM.sP : w === 'sx' ? p.x > -stM.sL / 2 : p.x < stM.sL / 2; });
+    const o = arSel && arSel !== 'stanza' && S.vista3 === 'ar' && cercaOgg(arSel); if (!o || !o.visible) { quote.forEach(b => { b.hidden = true; }); return; }
+    const [L, H, P] = baseDi(o), r = o.rotation.y, W = box.clientWidth, A = box.clientHeight, giu = A, mond = (x, y, z) => V3n(o.position.x + x * Math.cos(r) + z * Math.sin(r), o.position.y + y, o.position.z - x * Math.sin(r) + z * Math.cos(r));
+    const vic = (a, b) => a.distanceTo(p) < b.distanceTo(p) ? a : b, sot = p.y > o.position.y + H && H > 0.02 ? H : 0;
+    const pt = [vic(mond(0, sot, P / 2), mond(0, sot, -P / 2)), vic(mond(L / 2, sot, 0), mond(-L / 2, sot, 0)), [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => mond(a * L / 2, H / 2, b * P / 2)).sort((a, b) => a.clone().project(cam).x - b.clone().project(cam).x)[0]];
+    const messe = []; quote.forEach((b, i) => { const m = [L, P, H][i], v = pt[i].project(cam), piatto = (i === 1 && P < 0.06 && o.userData.w) || (i === 2 && H < 0.015); b.hidden = piatto || v.z > 1; if (b.hidden) return; b.textContent = Math.round(m * 1000);
+      let x = Math.max(28, Math.min(W - 28, (v.x + 1) / 2 * W)), y = Math.max(16, Math.min(giu - 16, (1 - v.y) / 2 * A)); for (let g = 0; g < 4; g++) messe.forEach(q => { if (Math.abs(q[0] - x) < 54 && Math.abs(q[1] - y) < 30) y = q[1] - 31 > 14 ? q[1] - 31 : q[1] + 31; }); messe.push([x, y]); b.style.left = x + 'px'; b.style.top = y + 'px'; b.setAttribute('aria-label', ['Larghezza', 'Profondità', 'Altezza'][i] + ' ' + b.textContent + ' mm'); });
+  }
+  // campi modificabili di un oggetto: [chiave, nome, valore, min, max]
+  function campiDi(id) {
+    if (id === 'stanza' || id === 'mobile') { const k = id[0], N = ['Larghezza', 'Profondità', 'Altezza'].map((n, i) => [k + 'LPH'[i], n, stM[k + 'LPH'[i]] * 1000, ...Stanze.MISURE[k + 'LPH'[i]]]); if (k === 'm') N.push(['mX', 'Da sinistra', (MOB_X0 + stM.sL / 2) * 1000, 0, Math.max(0, (stM.sL - MOB.L) * 1000)]); return N; }
+    const o = cercaOgg(id); if (!o || o.userData.tipo !== 'arredo') return []; const u = o.userData, T0 = Stanze.TIPI[u.t], mm = mmDi(id), piatta = ['porta', 'finestra', 'quadro'].includes(u.t), f = [];
+    ['Larghezza', 'Profondità', 'Altezza'].forEach((n, i) => { if (i === 1 && piatta || i === 2 && T0.piatto) return; f.push(['LPH'[i], u.t === 'mensola' && i === 2 ? 'Spessore' : n, mm[i], T0.min[i], T0.max[i]]); });
+    if (T0.muro) { if (!T0.aterra) f.push(['y', 'Da terra', u.y * 1000, 0, Math.max(0, (stM.sH - u.base[1]) * 1000 - 10)]); f.push(['u', u.w === 'fondo' || u.w === 'davanti' ? 'Da sinistra' : 'Dal fondo', (u.u + lungP(u.w) / 2 - u.base[0] / 2) * 1000, 0, Math.max(0, (lungP(u.w) - u.base[0]) * 1000)]); }
+    return f;
+  }
+  function editor(id) { // stesso contenuto nel 3D e nella lista
+    const o = cercaOgg(id), u = o && o.userData, d = Stanze.dati(S.arSt), op = (m, v) => Object.entries(m).map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
+    const num = campiDi(id).map(([k, n, , a, b]) => `<label><span>${n}</span><input type="number" inputmode="numeric" step="10" min="${Math.round(a)}" max="${Math.round(b)}" data-cam="${k}"></label>`), col = (k, n, v) => `<label><span>${n}</span><input type="color" data-cam="${k}" value="${v}"></label>`;
+    if (id === 'stanza') { const p = stM.par || d.par, v = stM.pav || d.pav; num.push(`<label><span>Pareti</span><select data-cam="parT">${op(Stanze.MURI, p[0])}</select></label>`, col('parC', 'Colore', p[1]), `<label><span>Pavimento</span><select data-cam="pavT">${op(Stanze.PAVIMENTI, v[0])}</select></label>`, col('pavC', 'Colore', v[1])); }
+    else if (id === 'mobile') num.push(col('mC', 'Colore', stM.mC || d.mob.col));
+    else if (u.tipo === 'arredo') { if (u.w) num.splice(campiDi(id).filter(q => 'LPH'.includes(q[0])).length, 0, `<label><span>Parete</span><select data-cam="w">${op(Stanze.PARETI, u.w)}</select></label>`); num.push(col('col', 'Colore', (arIt()[id] || {}).col || Stanze.colPredef(u.t, d))); }
+    else { const b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`; return `<p class="mut">Misure esterne: ${misTxt(id)}. ${u.tipo === 'amp' ? 'Vengono dall\'apparecchio scelto in "Amplificatore".' : 'Si cambiano in "Cassa e altoparlanti", passo 3.'}</p><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div>`; }
+    const tasti = u && u.tipo === 'arredo' ? `<div class="seg">${u.w ? '' : `<button type="button" data-argira="${id}">Gira 45°</button>`}<button type="button" data-arcopia="${id}">Copia</button><button type="button" data-artogli="${id}">Togli</button></div>` : '';
+    return `<div class="g3">${num.join('')}</div>${tasti}`;
+  }
+  const nomeSel = id => id === 'stanza' ? 'Stanza' : id === 'mobile' ? 'Mobile dell\'impianto' : ARR.some(o => o.userData.id === id) ? nomeArr(id) : (n => n[0].toUpperCase() + n.slice(1))(nomeOgg(id));
+  function misTxt(id) { if (id === 'stanza') return [stM.sL, stM.sP, stM.sH].map(v => Math.round(v * 1000)).join(' × ') + ' mm'; const o = cercaOgg(id), t = o.userData.t, b = baseDi(o).map(v => Math.round(v * 1000)); return (['porta', 'finestra', 'quadro'].includes(t) ? [b[0], b[1]] : t === 'tappeto' ? [b[0], b[2]] : [b[0], b[2], b[1]]).join(' × ') + ' mm'; }
+  let panK = '', lisK = '';
+  function stanzaUI() {
+    const st = Stanze.S[S.arSt] ? S.arSt : 'anni60'; if (arSel && arSel !== 'stanza' && !cercaOgg(arSel)) { arSel = ''; mettiSel(); }
+    const h = Object.keys(Stanze.S).map(k => `<button type="button" data-arst="${k}" aria-pressed="${k === st}">${esc(Stanze.S[k].nome)}</button>`).join(''); if ($('arStili').dataset.k !== st) { $('arStili').innerHTML = h; $('arStili').dataset.k = st; }
+    if (!$('arAgg').children.length) $('arAgg').innerHTML = Object.entries(Stanze.TIPI).map(([k, t]) => `<button type="button" data-aragg="${k}">+ ${t.n}</button>`).join('');
+    const ids = ['stanza', 'mobile', ...ARR.map(o => o.userData.id), ...arOgg.map(o => o.userData.id)], so = arSel && cercaOgg(arSel), kk = [st, arSel, so && so.userData.w, so && so.userData.su].join('|');
+    const avv = id => { const o = cercaOgg(id); if (!o || id === 'mobile') return ''; if (o.userData.nonEntra) return 'Non c\'è posto in questa stanza.'; if (o.userData.t === 'porta') { const q = davantiPorta(o); return q.length ? `Non si apre bene: davanti c'è ${q.join(', ').toLowerCase()}.` : ''; } return ''; };
+    const lk = kk + ids.map(id => nomeSel(id)).join();
+    if (lk !== lisK) { lisK = lk; $('arLista').innerHTML = ids.map(id => `<div class="arVoce"><button type="button" data-arsel3="${id}" aria-expanded="${id === arSel}"><b>${esc(nomeSel(id))}</b><span data-mt="${id}"></span></button><small class="arAvv" data-av="${id}" hidden></small>${id === arSel ? `<div class="arEd" data-ed="${id}">${editor(id)}</div>` : ''}</div>`).join(''); }
+    ids.forEach(id => { const m = $('arLista').querySelector(`[data-mt="${id}"]`), a = $('arLista').querySelector(`[data-av="${id}"]`), t = avv(id); if (m) m.textContent = misTxt(id); if (a) { a.textContent = t; a.hidden = !t; } });
+    if (kk !== panK) { panK = kk; pan.hidden = !arSel; pan.innerHTML = arSel ? `<div class="arPanT"><b>${esc(nomeSel(arSel))}</b><small>mm</small><button type="button" data-arsel3="" aria-label="Chiudi">✕</button></div><div class="arEd" data-ed="${arSel}">${editor(arSel)}</div>` : ''; }
+    else if (arSel && pan.querySelector('.arPanT b')) pan.querySelector('.arPanT b').textContent = nomeSel(arSel);
+    if (arSel) campiDi(arSel).forEach(([k, , v, a, b]) => document.querySelectorAll(`.arEd [data-cam="${k}"]`).forEach(el => { el.min = Math.round(a); el.max = Math.round(b); if (el !== document.activeElement) el.value = Math.round(v); }));
+  }
+  // scrive il valore di un campo; fuori limite: null finché si scrive, corretto quando si conferma
+  function scriviCampo(id, k, val, conferma) {
+    const c = campiDi(id).find(q => q[0] === k), sm = id === 'stanza' || id === 'mobile'; let v = val;
+    if (c) { if (String(val).trim() === '') { if (!conferma) return; v = null; } else { v = +val; const a = Math.round(c[3]), b = Math.round(c[4]); if (!(v >= a && v <= b)) { if (!conferma) return; v = Math.max(a, Math.min(b, v || a)); arMsg(`${nomeSel(id)}, ${c[1].toLowerCase()}: si può andare da ${a} a ${b} mm.`); } else arMsg(''); if (Math.round(c[2]) === Math.round(v)) return; } }
+    if (k === 'mX' && v != null) v = v / 1000 + MOB.L / 2 - stM.sL / 2;
+    if (sm) { const m = Object.assign({}, S.arMis); if (v == null) delete m[k]; else m[k] = v; if (k === 'parT') delete m.parC; if (k === 'pavT') delete m.pavC; S.arMis = m; }
+    else { const o = cercaOgg(id), c2 = {}; if (k === 'u') c2.u = v == null ? 0 : v / 1000 + o.userData.base[0] / 2 - lungP(o.userData.w) / 2; else c2[k] = v;
+      if (o.userData.w && k !== 'col') { if (k !== 'u' && k !== 'w') c2.u = o.userData.u; if (k !== 'y') c2.y = Math.round(o.userData.y * 1000); if (k !== 'w') c2.w = o.userData.w; }
+      if (k === 'w') c2.u = Math.max(-lungP(v) / 2, Math.min(lungP(v) / 2, o.userData.u)); cambiaIt(id, c2); }
+    salva(); if (sm) arCostruisci(); else sistemaArredi(); arInfo(); if (k === 'sL' || k === 'sP' || k === 'sH') vistaAR(true); mettiSel(); render();
+  }
+  let camRaf = 0;
+  const suCampo = e => { const k = e.target.dataset.cam, ed = e.target.closest('.arEd'); if (!k || !ed) return; const id = ed.dataset.ed, conf = e.type === 'change'; cancelAnimationFrame(camRaf); if (conf) { scriviCampo(id, k, e.target.value, true); const c = arSel === id && campiDi(id).find(q => q[0] === k); if (c) e.target.value = Math.round(c[2]); } else if (e.target.type === 'number') camRaf = requestAnimationFrame(() => scriviCampo(id, k, e.target.value, false)); };
+  function suTasto(e) { const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
+    if (q.arsel3 != null) { arMsg(''); arSeleziona(q.arsel3 === arSel ? '' : q.arsel3); inquadra(arSel); if (arSel && !box.contains(b) && !pan.contains(b)) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (q.argira) { giraArredo(q.argira); arInfo(); }
+    if (q.arcopia) { aggiungiArredo(tipoDi(q.arcopia), q.arcopia); arInfo(); }
+    if (q.artogli) togliArredo(q.artogli);
+    if (q.aragg) { aggiungiArredo(q.aragg); arInfo(); inquadra(arSel); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (q.arsu) arMettiSu(q.di, q.arsu);
+    if (q.q) { const el = pan.querySelector(`[data-cam="${arSel === 'mobile' ? 'm' + q.q : q.q}"]`); if (el) { el.focus(); el.select(); } else arMsg(''); } }
+  pan.addEventListener('input', suCampo); pan.addEventListener('change', suCampo); pan.addEventListener('click', suTasto); box.addEventListener('click', suTasto);
   const grpAR = new T.Group(); scAR.add(grpAR);
   // copia montata (esploso a zero) senza sigle, viti e scritte
   function copiaCassa() {
@@ -2392,7 +2499,8 @@ const V3 = (() => { try {
   const ID_CASSE = ['cs', 'cd', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']; // la prima sta a sinistra, la seconda a destra
   const nomeOgg = id => { const n = quanteCasse(); return id === 'amp' ? 'amplificatore' : n === 1 ? 'cassa' : n === 2 ? (id === 'cs' ? 'cassa sinistra' : 'cassa destra') : 'cassa ' + (ID_CASSE.indexOf(id) + 1); };
   function arCostruisci() {
-    arSporco = false;
+    arSporco = false; if (stFatta !== chiaveSt()) stanza();
+    ARR.forEach(o => { o.visible = false; });
     while (grpAR.children.length) grpAR.remove(grpAR.children[0]);
     arOgg = [];
     const cassa = copiaCassa(), amp = copiaAmp();
@@ -2407,7 +2515,8 @@ const V3 = (() => { try {
       const d = o.userData.dim, id = o.userData.id;
       o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : ID_CASSE.indexOf(id) < casseSu ? 'mobile' : 'pavimento';
       const scelto = (S.arSu || {})[id]; if (scelto) o.userData.su = scelto;
-      const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = 0, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
+      if (o.userData.su === 'mobile' && MOB.H + d.y > STANZA.H) o.userData.su = 'pavimento';
+      const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = MOB.x, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
       if (o.userData.su === 'mobile') {
         if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.03) + 0.04 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 - f : MOB_X0 + f; }
         if (id === 'amp' && nQ === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2;
@@ -2421,6 +2530,7 @@ const V3 = (() => { try {
       if (prima && prima.su === o.userData.su) { o.position.x = prima.x; o.position.z = prima.z; if (!libero(o, o.position)) o.position.set(x, y, z); }
       o.position.copy(dentro(o, o.position));
       if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else if (o.userData.su === 'mobile') { o.userData.su = 'pavimento'; o.position.y = 0; const t = postoLibero(o); if (t) o.position.copy(t); if (scelto) delete S.arSu[id]; } }
+      o.userData.nonEntra = !entraInStanza(o) || !libero(o, o.position); o.visible = !o.userData.nonEntra;
       grpAR.add(o);
     });
     arEsplodi(arOgg);
@@ -2436,17 +2546,16 @@ const V3 = (() => { try {
   // sposta un oggetto sul mobile o a terra, scelto a mano
   function arMettiSu(id, su) {
     const o = arOgg.find(o => o.userData.id === id); if (!o || o.userData.su === su) return;
-    const prima = o.userData.su, pos = o.position.clone();
+    if (su === 'mobile' && MOB.H + o.userData.dim.y > STANZA.H) { arMsg('Sul mobile toccherebbe il soffitto: abbassa il mobile o alza la stanza.'); return; }
+    const prima = o.userData.su, pos = o.position.clone(); ARR.forEach(q => { q.visible = false; });
     o.userData.su = su; o.position.y = su === 'mobile' ? MOB.H : 0;
     if (su === 'mobile') o.position.copy(dentro(o, o.position)); else o.position.z = Math.max(o.position.z, MOB_Z1 + 0.05 + o.userData.dim.z / 2);
+    if (o.userData.nonEntra) { S.arSu = Object.assign({}, S.arSu, { [id]: su }); salva(); arCostruisci(); arInfo(); render(); return; }
     if (su === 'mobile' && o.userData.dim.x > MOB.L) arMsg('È più larga del mobile: sporge dai lati.'); else arMsg('');
-    if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else { o.userData.su = prima; o.position.copy(pos); arMsg('Sul mobile non c\'è posto accanto agli altri oggetti: spostane prima uno a terra.'); arInfo(); return; } }
-    S.arSu = Object.assign({}, S.arSu, { [id]: su }); arPos[id] = { x: o.position.x, z: o.position.z, su }; salva(); spostaPianta(); arInfo(); render();
+    if (!libero(o, o.position)) { const q = postoLibero(o); if (q) o.position.copy(q); else { o.userData.su = prima; o.position.copy(pos); arMsg('Sul mobile non c\'è posto accanto agli altri oggetti: spostane prima uno a terra.'); sistemaArredi(); arInfo(); render(); return; } }
+    S.arSu = Object.assign({}, S.arSu, { [id]: su }); arPos[id] = { x: o.position.x, z: o.position.z, su }; salva(); sistemaArredi(); arInfo(); render();
   }
-  // la pianta si fa da parte se una cassa a terra prende il suo posto
-  function spostaPianta() { pianta.position.x = arOgg.some(o => o.visible && o.userData.su === 'pavimento' && tocca(scatola(o.position, o.userData.dim), [-1.55, -1.15, -0.22, 0.18])) ? -1.1 : 0;
-    poltrona.position.x = arOgg.some(o => o.visible && o.userData.su === 'pavimento' && o.position.x > 1.6) ? 2.9 : 1.75; }
-  function arVisibili() { arOgg.forEach(o => { o.visible = o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false; }); spostaPianta(); }
+  function arVisibili() { arOgg.forEach(o => { o.visible = !o.userData.nonEntra && (o.userData.tipo === 'amp' ? S.arAmp !== false : S.arCasse !== false); }); sistemaArredi(); }
   // vincoli: dentro il piano del mobile (o nella stanza) e senza toccare gli altri oggetti
   function dentro(o, p) {
     const d = o.userData.dim, q = p.clone();
@@ -2458,22 +2567,50 @@ const V3 = (() => { try {
   }
   const scatola = (p, d) => [p.x - d.x / 2, p.x + d.x / 2, p.z - d.z / 2, p.z + d.z / 2];
   const tocca = (a, b) => a[0] < b[1] - 0.001 && a[1] > b[0] + 0.001 && a[2] < b[3] - 0.001 && a[3] > b[2] + 0.001;
+  // pezzi solidi di un oggetto messo in p, in coordinate della stanza
+  function pezzi(o, p) {
+    const u = o.userData; if (u.tipo !== 'arredo' || u.r % 90 || u.w) return [[p.x - u.dim.x / 2, p.x + u.dim.x / 2, p.y, p.y + u.dim.y, p.z - u.dim.z / 2, p.z + u.dim.z / 2]];
+    const c = Math.round(Math.cos(u.r * Math.PI / 180)), s = Math.round(Math.sin(u.r * Math.PI / 180));
+    return Stanze.solidi(u.t, u.base).map(([a, b, y0, y1, d, e]) => { const x = [a * c + d * s, b * c + e * s], z = [-a * s + d * c, -b * s + e * c]; return [p.x + Math.min(...x), p.x + Math.max(...x), p.y + y0, p.y + y1, p.z + Math.min(...z), p.z + Math.max(...z)]; });
+  }
+  const urta = (a, b) => a[0] < b[1] - 0.001 && a[1] > b[0] + 0.001 && a[2] < b[3] - 0.001 && a[3] > b[2] + 0.001 && a[4] < b[5] - 0.001 && a[5] > b[4] + 0.001;
+  const piatto = o => o.userData.t && Stanze.TIPI[o.userData.t].piatto;
   function libero(o, p) {
-    const a = scatola(p, o.userData.dim);
-    if (o.userData.su === 'pavimento' && tocca(a, [MOB_X0 - 0.02, MOB_X1 + 0.02, MOB_Z0 - 0.02, MOB_Z1 + 0.02])) return false;
-    return !arOgg.some(b => b !== o && b.visible && b.userData.su === o.userData.su && tocca(a, scatola(b.position, b.userData.dim)));
+    if (piatto(o)) return true;
+    const A = pezzi(o, p), su = o.userData.su === 'mobile';
+    if (!su && A.some(a => urta(a, [MOB_X0, MOB_X1, 0, MOB.H, MOB_Z0 - 0.02, MOB_Z1]))) return false;
+    return !arOgg.concat(ARR).some(b => b !== o && b.visible && !piatto(b) && pezzi(b, b.position).some(q => A.some(a => urta(a, q))));
   }
   const rayAR = new T.Raycaster(), ptr = new T.Vector2();
   function suOggetto(e) {
     const r = ren.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     rayAR.setFromCamera(ptr, cam);
-    const h = rayAR.intersectObjects(arOgg.filter(o => o.visible), true).find(h => h.object.isMesh && h.object.visible); if (!h) return null;
-    let o = h.object; while (o && !arOgg.includes(o)) o = o.parent; if (o) o.userData.presa = h.point.y; return o;
+    const h = rayAR.intersectObjects(arOgg.concat(ARR, mobG).filter(o => o && o.visible && !(o.userData.corpo && !o.userData.corpo.visible)), true).find(h => h.object.isMesh && h.object.visible); if (!h) return null;
+    let o = h.object; while (o && !arOgg.includes(o) && !ARR.includes(o) && o !== mobG) o = o.parent; if (o) o.userData.presa = h.point.y; return o;
   }
   function puntoPiano(y) { const pl = new T.Plane(new T.Vector3(0, 1, 0), -y), v = new T.Vector3(); return rayAR.ray.intersectPlane(pl, v) ? v : null; }
+  let tocco = null;
+  // un arredo appeso scorre sulla sua parete, in orizzontale e in altezza
+  function trascinaMuro(dg) {
+    const o = dg.o, u = o.userData, w = u.w, n = w === 'fondo' ? V3n(0, 0, 1) : w === 'davanti' ? V3n(0, 0, -1) : w === 'sx' ? V3n(1, 0, 0) : V3n(-1, 0, 0), h = rayAR.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n, o.position), V3n(0, 0, 0)); if (!h) return;
+    const a = w === 'fondo' || w === 'davanti' ? h.x : h.z - (ZF + stM.sP / 2); if (!dg.m) dg.m = [u.u - a, u.y - h.y];
+    const prima = [u.u, u.y], v = [a + dg.m[0], h.y + dg.m[1]]; for (const [x, y] of [v, [v[0], prima[1]], [prima[0], v[1]], prima]) { const p = nelMuro(o, w, x, y); if (libero(o, p) || (x === prima[0] && y === prima[1])) { o.position.copy(p); break; } }
+    cambiaIt(u.id, { w, u: u.u, y: Math.round(u.y * 1000) }); mettiSel(); render();
+  }
+  // il mobile scorre lungo il muro di fondo e porta con sé quello che ha sopra
+  function trascinaMobile(x) {
+    const l = stM.sL / 2 - MOB.L / 2 - 0.02, x1 = Math.max(-l, Math.min(l, x)), a = [x1 - MOB.L / 2, x1 + MOB.L / 2, 0, MOB.H, MOB_Z0, MOB_Z1], dx = x1 - MOB.x; if (!dx) return;
+    const sopra = arOgg.filter(o => o.userData.su === 'mobile' && o.visible); if (arOgg.concat(ARR).some(b => b.visible && !piatto(b) && !sopra.includes(b) && pezzi(b, b.position).some(q => urta(a, q)))) return;
+    if (sopra.some(o => { const p = o.position.clone(); p.x += dx; return pezzi(o, p).some(q => arOgg.concat(ARR).some(b => b.visible && !piatto(b) && !sopra.includes(b) && pezzi(b, b.position).some(k => urta(q, k)))); })) return;
+    MOB.x = x1; bordiMob(); mobG.position.x = x1; sopra.forEach(o => { o.position.x += dx; }); Object.values(arPos).forEach(q => { if (q.su === 'mobile') q.x += dx; });
+    S.arMis = Object.assign({}, S.arMis, { mX: x1 }); stFatta = chiaveSt(); mettiSel(); render();
+  }
   box.addEventListener('pointerdown', e => {
-    if (S.vista3 !== 'ar') return;
-    const o = suOggetto(e); if (!o) return;
+    if (S.vista3 !== 'ar' || e.target !== ren.domElement) return;
+    if (document.activeElement && pan.contains(document.activeElement)) document.activeElement.blur();
+    const o = suOggetto(e); tocco = { id: o ? o.userData.id : '', x: e.clientX, y: e.clientY, p: e.pointerId }; if (!e.isPrimary) { tocco = null; return; } if (!o) return;
+    // casse e amplificatore si trascinano subito; gli arredi dopo averli toccati, così la stanza si gira anche col dito sul divano
+    if ((o.userData.tipo === 'arredo' || o.userData.tipo === 'mobile') && arSel !== o.userData.id) return;
     const y = o.userData.presa, p = puntoPiano(y); if (!p) return;
     arDrag = { o, off: o.position.clone().sub(p), y, id: e.pointerId }; ctl.enabled = false; e.stopPropagation();
     try { ren.domElement.setPointerCapture(e.pointerId); } catch (er) {}
@@ -2481,9 +2618,14 @@ const V3 = (() => { try {
   }, true);
   box.addEventListener('pointermove', e => {
     if (S.vista3 !== 'ar') return;
-    if (!arDrag) { box.style.cursor = suOggetto(e) ? 'grab' : ''; return; }
+    if (!arDrag && e.target !== ren.domElement) return;
+    if (tocco && Math.hypot(e.clientX - tocco.x, e.clientY - tocco.y) > 7) tocco = null;
+    if (!arDrag) { if (e.pointerType === 'mouse' && !e.buttons) box.style.cursor = suOggetto(e) ? 'grab' : ''; return; }
+    if (tocco) { e.stopPropagation(); return; }
     const r = ren.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rayAR.setFromCamera(ptr, cam);
+    if (arDrag.o.userData.w) { trascinaMuro(arDrag); e.stopPropagation(); return; }
     const p = puntoPiano(arDrag.y); if (!p) return;
+    if (arDrag.o === mobG) { trascinaMobile(p.x + arDrag.off.x); e.stopPropagation(); return; }
     const o = arDrag.o, n = dentro(o, p.add(arDrag.off)); n.y = o.position.y;
     // scivola lungo l'altro oggetto invece di fermarsi del tutto
     if (libero(o, n)) o.position.copy(n);
@@ -2493,16 +2635,18 @@ const V3 = (() => { try {
       // avvicina fino a toccare l'altro oggetto
       let a = 0, b = 1; const p0 = o.position.clone(); for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (libero(o, p0.clone().lerp(n, m))) a = m; else b = m; } o.position.copy(p0.lerp(n, a));
     }
-    arPos[o.userData.id] = { x: o.position.x, z: o.position.z, su: o.userData.su };
+    mettiSel(); if (o.userData.tipo === 'arredo') cambiaIt(o.userData.id, { x: o.position.x, z: o.position.z, r: o.userData.r }); else arPos[o.userData.id] = { x: o.position.x, z: o.position.z, su: o.userData.su };
     render(); e.stopPropagation();
   }, true);
-  const fine = e => { if (!arDrag) return; arDrag = null; ctl.enabled = true; box.style.cursor = ''; e.stopPropagation(); };
+  const fine = e => { if (S.vista3 === 'ar' && tocco && e.type === 'pointerup' && tocco.p === e.pointerId) { const id = tocco.id; arMsg(''); if (id !== arSel) arSeleziona(id); else if (!id) arSeleziona(''); } const mosso = !tocco; tocco = null; if (!arDrag) return; if (mosso) { salva(); arInfo(); } arDrag = null; ctl.enabled = true; box.style.cursor = ''; e.stopPropagation(); };
   box.addEventListener('pointerup', fine, true); box.addEventListener('pointercancel', fine, true);
-  function vistaAR() {
-    // abbastanza lontano da vedere il mobile e tutti gli oggetti
-    let hw = MOB.L / 2 + 0.25; arOgg.forEach(o => { if (o.visible) hw = Math.max(hw, Math.abs(o.position.x) + o.userData.dim.x / 2 + 0.2); });
-    const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.6, cam.aspect || 1)), d = Math.max(3, hw / Math.tan(hf) + 0.6);
-    cam.position.set(0.12 * d, 0.9 + 0.12 * d, d); ctl.target.set(0, 0.75, 0.2); ctl.update(); }
+  function vistaAR(tutta) {
+    // abbastanza lontano da vedere il mobile e tutti gli oggetti (o tutta la stanza), sopra lo schienale del divano
+    let hw = MOB.L / 2 + 0.25; arOgg.forEach(o => { if (o.visible) hw = Math.max(hw, Math.abs(o.position.x - MOB.x) + o.userData.dim.x / 2 + 0.2); }); if (tutta) hw = Math.max(hw, STANZA.x1 + 0.05);
+    const hf = Math.atan(Math.tan(cam.fov * Math.PI / 360) * Math.min(1.6, cam.aspect || 1)); let d = Math.max(3, hw / Math.tan(hf) + (tutta ? 0 : 0.6)), y = 0.9 + 0.12 * d;
+    ARR.forEach(o => { if (!o.visible || o.position.z < 1) return; const u = o.userData.dim; if (o.userData.w || piatto(o)) return; if (Math.abs(o.position.x - MOB.x) > 1.6) return; d = Math.max(d, o.position.z + u.z / 2 + 1.9); y = Math.max(y, 1.25 + 0.17 * d); });
+    if (d < STANZA.z1) y = Math.min(y, STANZA.H - 0.15);
+    cam.position.set(MOB.x * (tutta ? 0 : 1) + 0.12 * d, y, d); ctl.target.set(MOB.x * (tutta ? 0 : 1), Math.min(1, 0.55 + MOB.H * 0.3), 0.2); ctl.update(); }
 
   // ---- Spostare gli oggetti a mano nell'AR: dito, assi X Y Z, giri e ostacoli ----
   // Ogni oggetto ha centro c, giro q e mezze misure h; "sotto" è l'altezza del suo punto più basso.
@@ -2859,9 +3003,12 @@ const V3 = (() => { try {
   $('arVista').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'arAvvia') avviaAR();
-    if (b.id === 'arPosti') { arPos = {}; S.arSu = {}; salva(); arMsg(''); arCostruisci(); arInfo(); render(); }
-    if (b.dataset.arsu) arMettiSu(b.dataset.di, b.dataset.arsu);
+    if (b.dataset.arst) { S.arSt = b.dataset.arst; salva(); arMsg(''); arCostruisci(); arInfo(); vistaAR(true); render(); return; }
+    if (b.id === 'arIniz') { S.arIt = {}; S.arMis = {}; arPos = {}; S.arSu = {}; salva(); arMsg(''); arSel = ''; arCostruisci(); arInfo(); vistaAR(true); render(); return; }
+    suTasto(e);
+    if (b.id === 'arPosti') { arPos = {}; S.arSu = {}; const q = {}; Object.entries(arIt()).forEach(([k, v]) => { q[k] = Object.assign({}, v); if (DI_SERIE.includes(k)) ['x', 'z', 'r', 'w', 'u', 'y'].forEach(c => delete q[k][c]); }); S.arIt = q; if (S.arMis) { S.arMis = Object.assign({}, S.arMis); delete S.arMis.mX; } salva(); arMsg(''); arCostruisci(); arInfo(); render(); }
   });
+  $('arVista').addEventListener('input', suCampo); $('arVista').addEventListener('change', suCampo);
   $('arVista').addEventListener('change', e => {
     if (e.target.id === 'arEspl') { arAccendi(e.target.checked); return; }
     if (e.target.dataset.vis) { S.vis = Object.assign({}, S.vis, { [e.target.dataset.vis]: e.target.checked }); salva(); aggiorna(); arMostra(); return; }
@@ -2875,15 +3022,15 @@ const V3 = (() => { try {
     if (c) { const d = c.userData.dim; t.push(`${quanteCasse() === 1 ? 'Cassa' : `Casse (${quanteCasse()})`}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm (L × A × P)`); }
     const Nome = id => { const n = nomeOgg(id); return n[0].toUpperCase() + n.slice(1); };
     $('arPosto').innerHTML = arOgg.map(o => { const u = o.userData, sp = u.dim.z - MOB.P, b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`;
-      return `<div class="arRiga"><span>${Nome(u.id)}${u.su === 'mobile' && sp > 0.005 ? `<small>sporge davanti di ${cm(sp)} cm</small>` : ''}</span><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div></div>`; }).join('');
+      return `<div class="arRiga"><span>${Nome(u.id)}${u.su === 'mobile' && sp > 0.005 ? `<small>sporge davanti di ${cm(sp)} cm</small>` : ''}${u.nonEntra ? '<small>non c\'è posto in questa stanza</small>' : ''}</span><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div></div>`; }).join('');
     if (a) { const d = a.userData.dim, sel = AMPV && AMPV.sel && AMPV.sel.a; t.push(`Amplificatore${sel ? ' ' + sel.m + ' ' + sel.n : ''}: ${cm(d.x)} × ${cm(d.y)} × ${cm(d.z)} cm${sel && !sel.dim ? ' (misure stimate: il negozio non le dà)' : ''}`); }
     else t.push('Nessun amplificatore scelto: sceglilo nella vista "Amplificatore" e comparirà qui.');
-    t.push(`Mobile della stanza: ${cm(MOB.L)} × ${cm(MOB.H)} × ${cm(MOB.P)} cm.`);
+    stanzaUI();
     $('arDati').innerHTML = t.map(x => `<li>${esc(x)}</li>`).join('');
     $('arCasse').checked = S.arCasse !== false; $('arAmp').checked = S.arAmp !== false; arComandi();
   }
   function arDopo() { arSporco = true; if (S.vista3 === 'ar') { arCostruisci(); arInfo(); render(); } }
-  window.__ar = () => ({ ogg: arOgg, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
+  window.__ar = () => ({ ogg: arOgg, arr: ARR, STANZA, sel: arSel, pezzi, libero, urta, mobG, cam, MOB, ren, scAR, pick: (x, y) => { const o = suOggetto({ clientX: x, clientY: y }); return o && o.userData.id; } });
   window.__parti = () => parti;
   window.__partiXo = () => partiXo;
   return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); arDopo(); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
@@ -2943,6 +3090,9 @@ try {
 // ---------- Spiegazioni "i" accanto a ogni funzione ----------
 const INFO = {
   ampNumT: 'Quante casse uguali colleghi a questo amplificatore. Il massimo dipende dai canali e dall\'impedenza minima: due casse da 8 Ω in parallelo sullo stesso canale diventano 4 Ω, due da 4 Ω diventano 2 Ω. Sotto il minimo l\'amplificatore si scalda o va in protezione. Potenza per cassa, giudizio, cavi e spesa si aggiornano con il numero.',
+  arStT: 'Cambia tutta la stanza con un tocco: pareti, pavimento, luci, quadro, mobile, tappeto, divano, poltrona e pianta. Casse e amplificatore restano i tuoi. Le misure che hai scritto a mano restano anche cambiando stile; le altre seguono lo stile.',
+  arLisT: 'Tocca un oggetto nel 3D, o una riga di questa lista: si accende il contorno con le quote in millimetri e si apre il riquadro delle misure. Tocca una quota per cambiarla. Poi trascina l\'oggetto per spostarlo: porta, finestra, quadri, pensili e mensole scorrono sulla parete, il resto sul pavimento. Niente attraversa muri, mobili o casse; una sedia può andare sotto il tavolo. Gli arredi sono solo nella stanza virtuale: con la fotocamera vedi la tua stanza vera.',
+  arAggT: 'Tocca un nome per aggiungere un altro oggetto alla stanza, nel posto libero più vicino. Poi trascinalo e scrivi le sue misure. "Copia" ne fa uno uguale, "Togli" lo elimina.',
   arNumT: 'Quante casse mettere nella stanza e nell\'AR. È lo stesso numero della sezione Amplificatore, con il massimo che regge l\'amplificatore scelto. Nell\'AR lo cambi dalla scheda "Mostra".',
   arEspl: 'Apre la cassa nei suoi pezzi, a grandezza vera, sia nella stanza virtuale sia con la fotocamera. Il cursore "Esploso" sotto il 3D regola quanto si allontanano. I filtri qui accanto sono gli stessi della vista Cassa. Da aperta i pezzi occupano più spazio di quello reale: per controllare se ci sta, spegni l\'esploso.',
   arAvvia: 'Apre la fotocamera e mette casse e amplificatore a grandezza vera nella tua stanza. Funziona nell\'app pubblica con Chrome su Android (serve "Google Play Services per AR") e con Safari su iPhone e iPad (AR Quick Look). Dentro Claude la fotocamera di solito è bloccata. Dopo il primo tocco trascini casse e amplificatore con il dito. "Assi" mostra le frecce X, Y e Z per spostarli anche in altezza, "Gira" mostra gli anelli per ruotarli e inclinarli. Si fermano contro il pavimento, gli altri oggetti e, se il telefono misura la profondità, contro muri e mobili veri (tasto "Muri" per ignorarli).',
@@ -3046,6 +3196,9 @@ const NOVITA = [
   { k: 'ar', dove: '#vista3 button[data-v=ar]', area: '#vista3 button[data-v=ar]' },
   { k: 'nCasse', dove: '#ampNumT', area: '#ampCasse' },
   { k: 'nCasseAr', dove: '#arNumT', area: '#arNum' },
+  { k: 'arStanza', dove: '#arStT', area: '#arStili' },
+  { k: 'arLista', dove: '#arLisT', area: '#arLista, #v3d' },
+  { k: 'arAgg', dove: '#arAggT', area: '#arAgg' },
   { k: 'arEspl', dove: '#arEsplL', area: '#arEsplL' },
   { k: 'sigle', dove: '#sigleL', area: '#sigleL' },
   { k: 'verdetto', dove: '#ampDati .verdetto', area: '#ampDati .verdetto', uno: true }
