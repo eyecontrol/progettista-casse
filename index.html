@@ -524,7 +524,8 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
  <div class="row" style="margin-bottom:12px"><button type="button" id="copiaAcq">Copia lista</button></div>
  <div class="scroll"><table class="stack" id="tabAcq"></table></div>
  <p class="mut" style="font-size:14px">Prezzi indicativi per l'Italia a fine 2026, da verificare in negozio.</p>
- <h3 style="margin-top:20px">Dove comprare intorno a Imola</h3>
+ <h3 style="margin-top:20px" id="negoziTitolo">Dove comprare vicino a te</h3>
+ <label style="display:block;max-width:320px;margin-bottom:12px"><span>La tua città o zona</span><input type="text" id="zona" maxlength="60" autocomplete="address-level2" placeholder="Es. Bologna"></label>
  <div class="panels" id="negozi"></div>
 </div></section>
 
@@ -558,10 +559,10 @@ table.amp tr.sel td{background:rgba(255,90,31,.12)}table.amp tr{cursor:pointer}.
  </div>
  <button type="button" class="riduci" data-arfai="riduci">▾ Nascondi comandi</button>
 </div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
 <script src="amp.js?v=1798410884"></script>
 <script src="stanze.js?v=1798410884"></script>
-<script src="app.js?v=1798410884"></script>
+<script src="app.js?v=1798632600"></script>
 </body>
 </html>

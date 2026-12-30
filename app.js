@@ -1410,15 +1410,25 @@ function acquisti() {
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
   if (AMPV && AMPV.n > 1) $('tabAcq').tBodies[0].insertAdjacentHTML('beforeend', `<tr><td><b>Per ${AMPV.n} casse uguali</b><br><span class="mut">materiali × ${AMPV.n}, ${AMPV.sel ? 'amplificatore e cavi una volta sola' : 'senza amplificatore'}</span></td><td></td><td></td><td class="n"><b>${eur((tot - comune) * AMPV.n + comune)}</b></td></tr>`);
   acquisti.lista = it;
-  const maps = q => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
+  negozi();
+}
+
+// Zona dei negozi: la sceglie chi usa l'app e resta solo nel suo browser
+let zona = '';
+try { zona = localStorage.getItem(LS + '-zona') || ''; } catch (e) {}
+function negozi() {
+  const maps = q => 'https://www.google.com/maps/search/' + encodeURIComponent(q + ' ' + (zona || 'vicino a me'));
+  $('negoziTitolo').textContent = zona ? 'Dove comprare: ' + zona : 'Dove comprare vicino a te';
   $('negozi').innerHTML = [
-    ['Legno tagliato a misura', 'Rivendite di legname e falegnamerie della zona tagliano l\'MDF con la sezionatrice, al millimetro. Porta la lista di taglio stampata o il DXF su chiavetta, e chiedi bordi a 90° puliti.', maps('rivendita legname taglio pannelli MDF Imola'), 'Cerca su Maps'],
-    ['Fai da te', 'Per colla, viti, guarnizioni, stucco e vernici: le catene con volantini attivi su Imola includono OBI, Brico io e Bricofer. Alcuni punti vendita tagliano anche i pannelli: chiedi prima.', 'https://www.doveconviene.it/imola/bricolage', 'Negozi bricolage a Imola'],
-    ['Ferramenta', 'Inserti filettati a T, bulloni M6, viti nere per il driver e capicorda si trovano in ogni ferramenta di zona.', maps('ferramenta Imola'), 'Cerca su Maps'],
-    ['Componenti audio', 'Per tubi reflex, morsettiere, fonoassorbenti e componenti del crossover: negozi di elettronica della zona di Bologna, oppure online (SoundImports spedisce in Italia).', 'https://www.soundimports.eu/it/', 'SoundImports'],
-    ['Elettronica vicino a te', 'Condensatori, resistenze, stagno e cavo si trovano anche nei negozi di componenti elettronici.', maps('negozio componenti elettronici Imola'), 'Cerca su Maps']
+    ['Legno tagliato a misura', 'Rivendite di legname e falegnamerie della zona tagliano l\'MDF con la sezionatrice, al millimetro. Porta la lista di taglio stampata o il DXF su chiavetta, e chiedi bordi a 90° puliti.', maps('rivendita legname taglio pannelli MDF'), 'Cerca su Maps'],
+    ['Fai da te', 'Per colla, viti, guarnizioni, stucco e vernici: vanno bene catene come OBI, Brico io e Bricofer. Alcuni punti vendita tagliano anche i pannelli: chiedi prima.', maps('negozio bricolage fai da te'), 'Cerca su Maps'],
+    ['Ferramenta', 'Inserti filettati a T, bulloni M6, viti nere per il driver e capicorda si trovano in ogni ferramenta di zona.', maps('ferramenta'), 'Cerca su Maps'],
+    ['Componenti audio', 'Per tubi reflex, morsettiere, fonoassorbenti e componenti del crossover: negozi di elettronica della tua zona, oppure online (SoundImports spedisce in Italia).', 'https://www.soundimports.eu/it/', 'SoundImports'],
+    ['Elettronica vicino a te', 'Condensatori, resistenze, stagno e cavo si trovano anche nei negozi di componenti elettronici.', maps('negozio componenti elettronici'), 'Cerca su Maps']
   ].map(([t, d, u, l]) => `<figure><figcaption>${t}</figcaption><p style="margin:0 0 8px">${d}</p><a href="${u}" target="_blank" rel="noopener">${l}</a></figure>`).join('');
 }
+$('zona').value = zona;
+$('zona').addEventListener('input', e => { zona = e.target.value.trim(); try { localStorage.setItem(LS + '-zona', zona); } catch (er) {} negozi(); });
 
 // ---------- Montaggio ----------
 function montaggio() {
@@ -3019,8 +3029,8 @@ const V3 = (() => { try {
     if (arSporco) arCostruisci();
     arMsg('Preparo il modello per AR Quick Look…');
     try {
-      await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js');
-      await carica('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/USDZExporter.js');
+      await carica('lib/fflate.min.js');
+      await carica('lib/USDZExporter.js');
       const g = new T.Group(); // la disposizione della stanza virtuale, senza la stanza
       arOgg.filter(o => o.visible).forEach(o => { const c = o.clone(true); c.position.y = 0; c.position.x = o.position.x; c.position.z = o.position.z - MOB.z; const via = []; c.traverse(q => { if (!q.visible) via.push(q); }); via.forEach(q => q.parent && q.parent.remove(q)); g.add(c); });
       const usdz = await new T.USDZExporter().parse(g);

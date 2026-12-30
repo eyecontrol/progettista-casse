@@ -11,7 +11,7 @@ Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parame
 - Configurazioni: subwoofer, full range, 2 vie e 3 vie (woofer + mid in camera chiusa + tweeter) con crossover calcolato
 - Lista di taglio, DXF, disegni quotati, crossover, morsetti, lista della spesa e montaggio
 
-Si apre con `index.html`: è tutto statico (three.js da CDN), va bene su GitHub Pages.
+Si apre con `index.html`: è tutto statico (three.js r128 nella cartella `lib`, licenza MIT), va bene su GitHub Pages.
 La ricerca automatica dei dati per modello funziona solo dentro Claude; qui si inseriscono i parametri a mano o incollando la scheda tecnica.
 
 ## Fonte dei dati
