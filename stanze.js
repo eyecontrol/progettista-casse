@@ -25,6 +25,10 @@ const Stanze = (() => {
   const PAVIMENTI = { cemento: 'Cemento', assi: 'Parquet a tavole', spina: 'Parquet a spina', tatami: 'Tatami', moquette: 'Moquette' };
   const MURI = { intonaco: 'Intonaco', mattoni: 'Mattoni', boiserie: 'Boiserie', pannelli: 'Pannelli', doghe: 'Doghe di legno', cemento: 'Cemento' };
   const S = {
+    salotto: { nome: 'Salotto', mis: { mL: 1900, mP: 450, mH: 620, sL: 5400, sP: 4600, sH: 2700 }, div: [2200, 920, 800],
+      par: ['intonaco', '#5f7466'], lati: ['intonaco', '#5f7466'], pav: ['assi', '#7d4a2a'], zoc: '#efe9dc', sof: '#d9d6cc', luce: ['#fff1dc', 0.62, 0.62],
+      mob: { eff: 'noce', col: '#84502c', scuro: '#4a2a17', gambe: 'metallo', man: '#c9a85a', metallo: true, moduli: ['vano', 'vano', 'anta'] },
+      quadro: 'trittico', tappeto: ['cornice', '#9c4122', 'rett'], divano: ['imbottito', '#8c4320'], poltrona: '#d08f3a', pianta: ['foglie', '#f2efe8'], lampada: ['cono', '#f3dfc6'], finestra: 'giorno' },
     anni60: { nome: 'Anni \'60', mis: { mL: 1800, mP: 450, mH: 620, sL: 5200, sP: 4200, sH: 2800 }, div: [2100, 880, 800],
       par: ['intonaco', '#d9d6d0'], lati: ['intonaco', '#d9d6d0'], pav: ['cemento', '#8e8a84'], zoc: '#e2dccf', sof: '#efece6', luce: ['#fffaf2', 0.62, 0.62],
       mob: { eff: 'noce', col: '#7a4b2a', scuro: '#3a2416', gambe: 'coniche', man: '#c9a85a', metallo: true, moduli: ['cassetti', 'anta', 'anta', 'vano'] },
@@ -50,7 +54,7 @@ const Stanze = (() => {
       mob: { eff: 'rovere', col: '#c79a66', scuro: '#5a3d26', gambe: 'zoccolo', man: '#5a3d26', moduli: ['doghe', 'vano', 'doghe'] },
       quadro: 'sole', tappeto: ['juta', '#b7a67c', 'tondo'], divano: ['basso', '#d9cfbb'], poltrona: '#7d8a6a', pianta: ['bonsai', '#3b4a55'], lampada: ['carta', '#fff1d6'], finestra: 'shoji' }
   };
-  const dati = k => S[k] || S.anni60;
+  const dati = k => S[k] || S.salotto;
   const rnd = seed => { let x = seed || 1; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const tono = (h, f, a) => { const c = rgb(h).map(v => Math.round(f >= 0 ? v + (255 - v) * f : v * (1 + f))); return `rgba(${c[0]},${c[1]},${c[2]},${a == null ? 1 : a})`; };
@@ -73,6 +77,7 @@ const Stanze = (() => {
     boiserie: [1, 0, (c, w, h, r, col) => { const y = h * 0.64, cor = (x, yy, a, b) => { c.strokeStyle = tono(col, 0.35); c.lineWidth = 5; c.strokeRect(x, yy, a, b); c.strokeStyle = tono(col, -0.4); c.lineWidth = 2; c.strokeRect(x + 4, yy + 4, a - 8, b - 8); };
         punti(c, w, h, r, col, 2500, 0.1, 3); c.fillStyle = tono(col, 0.3); c.fillRect(0, y - 8, w, 10); c.fillStyle = tono(col, -0.4); c.fillRect(0, y + 2, w, 3); cor(w * 0.1, y + h * 0.05, w * 0.8, h * 0.23); cor(w * 0.1, h * 0.08, w * 0.8, y - h * 0.15); c.fillStyle = '#efe9da'; c.fillRect(0, 0, w, h * 0.03); }],
     pannelli: [1.2, 0, (c, w, h, r, col) => { const m = 3; for (let j = 0; j < m; j++) for (let i = 0; i < 2; i++) { const x = i * w / 2, y = j * h / m, a = w / 2, b = h / m; c.fillStyle = tono(col, (i + j) % 2 ? 0.05 : -0.08); c.fillRect(x, y, a, b); const g = c.createLinearGradient(x, y, x + a, y + b); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(x + 3, y + 3, a - 6, b - 6); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3; c.strokeRect(x, y, a, b); } punti(c, w, h, r, col, 9000, 0.35, 2); }],
+    cornice: [0, 0, (c, w, h, r, col) => { punti(c, w, h, r, col, 9000, 0.3, 2); c.strokeStyle = '#ead9bd'; c.lineWidth = 9; c.strokeRect(34, 44, w - 68, h - 88); }],
     persiano: [0, 0, (c, w, h, r, col) => { const oro = '#d9b872', blu = '#1f2f4d', cr = '#efe0bf'; const bordo = (d, f) => { c.fillStyle = f; c.fillRect(d, d, w - 2 * d, h - 2 * d); };
         bordo(0, cr); bordo(8, blu); bordo(48, oro); bordo(54, col); c.fillStyle = oro; for (let x = 28; x < w - 14; x += 26) [28, h - 28].forEach(y => { c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); }); for (let y = 54; y < h - 40; y += 26) [28, w - 28].forEach(x => { c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); });
         const cx = w / 2, cy = h / 2; [[0.32, blu], [0.27, oro], [0.24, blu], [0.15, col], [0.08, cr]].forEach(([k, f]) => { c.fillStyle = f; c.beginPath(); for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, q = k * h * (1 + 0.12 * Math.cos(8 * t)); c.lineTo(cx + Math.cos(t) * q * 1.35, cy + Math.sin(t) * q); } c.fill(); });

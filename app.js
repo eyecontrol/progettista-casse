@@ -17,10 +17,10 @@ const CAMPI_D = ['nome', 'ruolo', 'fs', 'qts', 'qes', 'vas', 'sd', 'xmax', 'dout
 const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
-  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0.35, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, camere: false, impila: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
+  materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, camere: false, impila: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
   vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, comp: [], compSel: 0, subDrv: null,
-  finEff: 'noce', finCol: '#6b4423', finLuc: 'satinato', frDiv: false, frEff: 'tinta', frCol: '#1d1b19', frLuc: 'opaco'
+  finEff: 'rovere', finCol: '#d3bb94', finLuc: 'satinato', frDiv: true, frEff: 'tinta', frCol: '#dd5326', frLuc: 'satinato'
 };
 // Finiture esterne: effetto (disegno), colore di base suggerito
 const FINITURE = {
@@ -37,10 +37,12 @@ const FINITURE = {
   martellato: { nome: 'Martellato metallico', col: '#5b6670' },
   pietra: { nome: 'Effetto pietra / granito', col: '#7c7a76' }
 };
-const PRESET_COL = ['#1d1b19', '#f2efe8', '#8f1d1d', '#1f3a5f', '#2f4a32', '#6b4423', '#b8915c', '#c0c3c6'];
+const PRESET_COL = ['#dd5326', '#d3bb94', '#3f7c8c', '#1d1b19', '#f2efe8', '#8f1d1d', '#1f3a5f', '#2f4a32', '#6b4423', '#b8915c', '#c0c3c6'];
 let S = JSON.parse(JSON.stringify(DEF));
 const LS = 'progettista-casse-v1';
-try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) { const nuovoStato = !('sezione' in s); S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); if (nuovoStato) migraSezioni(); } } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.drv) { const nuovoStato = !('sezione' in s); S = Object.assign(S, s, { drv: Object.assign({}, DEF.drv, s.drv) }); if (nuovoStato) migraSezioni();
+  // nuovo aspetto (dic 2026): solo chi non aveva mai cambiato la finitura prende quella nuova; la cassa parte montata
+  if (!s.stile2) { if (s.finEff === 'noce' && s.finCol === '#6b4423' && !s.frDiv) ['finEff', 'finCol', 'finLuc', 'frDiv', 'frEff', 'frCol', 'frLuc'].forEach(k => { S[k] = DEF[k]; }); S.esploso = 0; S.stile2 = 1; } } } catch (e) {}
 // dal 25 dic 2026 i full range hanno sempre un crossover di partenza (passa alto + baffle step + Zobel)
 if (S.xoFullV !== 1) Object.assign(S, { fullHp: 'lr2', bsc: true, bscDb: S.bscDb || '4', zobelFull: true, xoFullV: 1 });
 // Stati salvati prima delle sezioni: il sub resta nella sezione sub, il resto diventa una lista di componenti
@@ -198,7 +200,7 @@ $('nuovoDrv').addEventListener('click', () => {
   if (S.sezione === 'comp') S.comp[S.compSel].d = S.drv;
   S.vbMan = S.fbMan = ''; if (r !== 'tweeter') S.wFisso = S.hFisso = S.dFisso = '';
   riempiForm(); $('d_nome').focus();
-  $('avvisi').innerHTML = `<div class="warn" style="background:#26231f;color:#f1ede6">${r === 'tweeter' ? 'Scrivi nome, impedenza Z, SPL e, in "Misure di montaggio ed elettriche", Ø esterno e Ø foro del tweeter.' : 'Scrivi nome e parametri del nuovo altoparlante: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.'}</div>`;
+  $('avvisi').innerHTML = `<div class="warn">${r === 'tweeter' ? 'Scrivi nome, impedenza Z, SPL e, in "Misure di montaggio ed elettriche", Ø esterno e Ø foro del tweeter.' : 'Scrivi nome e parametri del nuovo altoparlante: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.'}</div>`;
   if (r === 'tweeter') document.querySelector('#formDrv details.more').open = true;
 });
 $('salvaDrv').addEventListener('click', () => {
@@ -271,13 +273,13 @@ $('aggiorna').addEventListener('click', () => {
   ['wFisso', 'hFisso', 'dFisso'].forEach(k => { S[k] = $(k).value; });
   ricalcola();
   try { V3.costruisci(P); } catch (e) {}
-  $('v3d').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  su3D();
   toast(`Cassa aggiornata: ${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm`);
 });
 $('usaTutto').addEventListener('click', () => {
   S.modoMis = 'esatte'; ['wFisso', 'hFisso', 'dFisso'].forEach(k => { S[k] = $(k).value; });
   riempiForm(); ricalcola(); try { V3.costruisci(P); } catch (e) {}
-  $('v3d').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  su3D();
   toast(`Cassa ${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm, ${n1(P.vNet)} L`);
 });
 $('liberaMis').addEventListener('click', () => { S.wFisso = S.hFisso = S.dFisso = ''; riempiForm(); ricalcola(); });
@@ -447,7 +449,7 @@ function renderComp() {
      <button type="button" class="ibtn" data-binfo aria-label="Spiegazione">i</button>
      <p class="info" hidden style="flex-basis:100%;margin:0">Lavora come: quale parte del suono fa questo altoparlante, bassi, medi o alti. Va bene qualsiasi tipo: un full range o un coassiale può fare i medi o gli alti. Da Hz e A Hz: le frequenze in cui vuoi che lavori; il crossover si costruisce su queste. Lascia vuoto per usare i tagli del crossover (il numero grigio). Mettendo lo stesso valore tra due vie vicine il passaggio è il più regolare.</p>
     </div></div>
-    ${S.comp.length > 1 ? `<button type="button" class="x" data-tolgo="${i}" aria-label="Togli">✕</button>` : ''}</div>`; }).join('') + avvisoBande() + (DER.avviso ? `<p style="color:#ffb38a;font-size:14px;margin:0">${esc(DER.avviso)}</p>` : '');
+    ${S.comp.length > 1 ? `<button type="button" class="x" data-tolgo="${i}" aria-label="Togli">✕</button>` : ''}</div>`; }).join('') + avvisoBande() + (DER.avviso ? `<p class="avv" style="color:var(--acc2);font-size:14px;margin:0">${esc(DER.avviso)}</p>` : '');
 }
 $('compLista').addEventListener('click', e => {
   const ib = e.target.closest('[data-binfo]'); if (ib) { const p = ib.nextElementSibling; p.hidden = !p.hidden; }
@@ -478,7 +480,7 @@ function avvisoBande() {
     if (r > 1.25) out.push(`Tra ${nA[ord[i - 1]]} (fino a ${n0(a)} Hz) e ${nA[ord[i]]} (da ${n0(b)} Hz) resta un buco: in quella zona il suono cala.`);
     else if (r < 0.8) out.push(`${nA[ord[i - 1]].charAt(0).toUpperCase() + nA[ord[i - 1]].slice(1)} (fino a ${n0(a)} Hz) e ${nA[ord[i]]} (da ${n0(b)} Hz) si sovrappongono: in quella zona il suono cresce.`);
   }
-  return out.length ? `<p style="color:#ffb38a;font-size:14px;margin:0">${out.join(' ')} Con lo stesso valore ai due lati il passaggio è il più regolare.</p>` : '';
+  return out.length ? `<p class="avv" style="color:var(--acc2);font-size:14px;margin:0">${out.join(' ')} Con lo stesso valore ai due lati il passaggio è il più regolare.</p>` : '';
 }
 $('compLista').addEventListener('click', e => {
   const x = e.target.closest('[data-tolgo]');
@@ -587,7 +589,7 @@ function ricalcola() {
   if (DER.soloTw) { soloTweeter(); return; }
   modoSoloTweeter(false);
   const inp = input();
-  if (!valido(inp.driver)) { $('avvisi').innerHTML = `<div class="warn" style="color:#1a1a1a">Mancano dei parametri${DER.main && DER.main !== S.drv && DER.main.nome ? ' di ' + esc(DER.main.nome) : ''}: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>`; renderComp(); return; }
+  if (!valido(inp.driver)) { $('avvisi').innerHTML = `<div class="warn">Mancano dei parametri${DER.main && DER.main !== S.drv && DER.main.nome ? ' di ' + esc(DER.main.nome) : ''}: servono almeno Fs, Qts, Qes, Vas, Sd e Xmax.</div>`; renderComp(); return; }
   P = Calc.progetta(inp);
   P.imb = Calc.imbottitura(P);
   P.xo = Calc.crossover(P, inp.xo);
@@ -641,8 +643,8 @@ function disegnaTutto() {
     ['Peso legno', n0(p.peso) + ' kg'],
     ['Lastre ' + S.lastra.replace('x', '×'), String(p.nest.lastre.length)]
   ].map(([l, v, a]) => `<div class="${a ? 'a' : ''}"><small>${l}</small><b>${v}</b></div>`).join('');
-  const av = (S.drv.stimato ? ['Misure di montaggio (Ø esterno, foro, profondità, viti) stimate da Sd: copiale dalla scheda del produttore in "Misure di montaggio ed elettriche" prima di tagliare.'] : []).concat(p.avvisi);
-  $('avvisi').innerHTML = av.map(a => `<div class="warn" style="background:#26231f;color:#f1ede6">${esc(a)}</div>`).join('');
+  const av = (S.drv.stimato ? ['Misure di montaggio (Ø esterno, foro, profondità, viti) stimate da Sd: copiale dalla scheda del produttore in "Misure di montaggio ed elettriche" (passo Altoparlante) prima di tagliare.'] : []).concat(p.avvisi);
+  $('avvisi').innerHTML = av.map(a => `<div class="warn">${esc(a)}</div>`).join('');
 
   // Risposta
   $('rispTitolo').textContent = `Bassi fino a ${c.f3 ? n0(c.f3) : '—'} Hz a −3 dB` + (c.picco > 0.5 ? `, con ${n1(c.picco)} dB di rinforzo a ${n0(c.fPicco)} Hz` : '');
@@ -788,9 +790,9 @@ function graf() {
   const somma = F.map((f, i) => curve.reduce((a, c) => cx(a.re + c[i].re, a.im + c[i].im), cx(0, 0)));
   const path = pts => pts.map((d, i) => (i ? 'L' : 'M') + fx(F[i]).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('');
   let s = `<defs>${vie.map((v, i) => `<linearGradient id="gv${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${COL_VIA[v.via]}" stop-opacity=".75"/><stop offset="1" stop-color="${COL_VIA[v.via]}" stop-opacity=".05"/></linearGradient>`).join('')}</defs>`;
-  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#0d0d0f"/>`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#0e2129"/>`;
   // griglia: righe ogni 5 dB, colonne a 1-2-…-9 per decade
-  for (let db = DB0; db >= DB1; db -= 5) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="#3a3a40" stroke-width="${db === 0 ? 1.4 : 0.8}"/><text x="${m.l - 5}" y="${fy(db) + 4}" text-anchor="end" font-size="10.5" font-weight="700" fill="#e9e6e0">${db > 0 ? '+' + db : db}</text>`;
+  for (let db = DB0; db >= DB1; db -= 5) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${fy(db)}" y2="${fy(db)}" stroke="#2c444d" stroke-width="${db === 0 ? 1.4 : 0.8}"/><text x="${m.l - 5}" y="${fy(db) + 4}" text-anchor="end" font-size="10.5" font-weight="700" fill="#e9e6e0">${db > 0 ? '+' + db : db}</text>`;
   for (let dec = 10; dec < 20000; dec *= 10) for (let k = 1; k < 10; k++) { const f = dec * k; if (f > 20000) break; s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="${k === 1 ? '#55555c' : '#26262b'}" stroke-width="${k === 1 ? 1 : 0.8}"/>`; }
   const etF = picc ? [10, 50, 100, 500, '1k', '5k', '10k', '20k'] : [10, 20, 50, 100, 200, 500, '1k', '2k', '5k', '10k', '20k'];
   etF.forEach(t => { const f = typeof t === 'string' ? parseFloat(t) * 1000 : t; s += `<text x="${fx(f)}" y="${H - m.b + 15}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e9e6e0">${t}</text>`; });
@@ -822,11 +824,11 @@ function graf() {
     const f = F[j], lv = (a[j] + b[j]) / 2; incroci.push({ f, lv, n: i + 1 });
     const X = fx(f), Y = fy(cl(lv)), ft = f >= 1000 ? (f / 1000).toFixed(1).replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
     s += `<line x1="${X}" x2="${X}" y1="${m.t}" y2="${H - m.b}" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="3 3"/>`;
-    s += `<text x="${X}" y="${m.t + 12}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">INCROCIO ${i + 1}</text><text x="${X}" y="${m.t + 25}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${ft}</text>`;
-    s += `<circle cx="${X}" cy="${Y}" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="${X - 7}" y="${Y + 15}" text-anchor="end" font-size="10" font-weight="700" fill="${COL_VIA[vie[i].via]}" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text><text x="${X + 7}" y="${Y + 15}" font-size="10" font-weight="700" fill="${COL_VIA[vie[i + 1].via]}" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text>`;
+    s += `<text x="${X}" y="${m.t + 12}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0e2129" stroke-width="3">INCROCIO ${i + 1}</text><text x="${X}" y="${m.t + 25}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" paint-order="stroke" stroke="#0e2129" stroke-width="3">${ft}</text>`;
+    s += `<circle cx="${X}" cy="${Y}" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="${X - 7}" y="${Y + 15}" text-anchor="end" font-size="10" font-weight="700" fill="${COL_VIA[vie[i].via]}" paint-order="stroke" stroke="#0e2129" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text><text x="${X + 7}" y="${Y + 15}" font-size="10" font-weight="700" fill="${COL_VIA[vie[i + 1].via]}" paint-order="stroke" stroke="#0e2129" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text>`;
   }
   const f3 = P.al && P.al.curva.f3;
-  if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="4" fill="#ffd27a"/><text x="${fx(f3) + 6}" y="${fy(-3) - 6}" font-size="10.5" font-weight="700" fill="#ffd27a" paint-order="stroke" stroke="#0d0d0f" stroke-width="3">F3 ${Math.round(f3)} Hz</text>`;
+  if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="4" fill="#ffd27a"/><text x="${fx(f3) + 6}" y="${fy(-3) - 6}" font-size="10.5" font-weight="700" fill="#ffd27a" paint-order="stroke" stroke="#0e2129" stroke-width="3">F3 ${Math.round(f3)} Hz</text>`;
   svg.style.height = H + 'px'; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   // riquadri sotto: una scheda per via, come sul foglio di taratura
   const ff = f => f >= 1000 ? (f / 1000).toFixed(1).replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
@@ -1332,7 +1334,7 @@ document.addEventListener('click', e => {
   const a = Amp.AMP.find(x => idAmp(x) === r.dataset.amp); if (!a) return;
   if (a.tipo === 'pre') S.preSel = idAmp(a); else if (a.tipo !== 'dsp') S.ampSel = idAmp(a);
   salva(); amplificatore(); acquisti();
-  if (S.vista3 === 'amp') $('v3d').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (S.vista3 === 'amp') su3D();
 });
 
 // ---------- Acquisti ----------
@@ -1538,16 +1540,16 @@ const V3 = (() => { try {
   ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
   box.appendChild(ren.domElement);
   const ctl = new T.OrbitControls(cam, ren.domElement); ctl.enableDamping = true;
-  scene.add(new T.HemisphereLight(0xfff3e0, 0x2a2018, 0.75));
-  const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(2, 3, 2.5); scene.add(sun);
-  const fill = new T.DirectionalLight(0xffd7b0, 0.3); fill.position.set(-3, 1, -1); scene.add(fill);
-  const matMdf = new T.MeshStandardMaterial({ color: 0xc49a6c, roughness: 0.85 });
-  const matMdf2 = new T.MeshStandardMaterial({ color: 0xb48654, roughness: 0.85 });
+  scene.add(new T.HemisphereLight(0xffffff, 0x7fa3ac, 0.62));
+  const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(-1.2, 3, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.004; sun.shadow.radius = 5; scene.add(sun, sun.target);
+  const fill = new T.DirectionalLight(0xe6f4f8, 0.32); fill.position.set(3, 1.2, 1.5); scene.add(fill);
+  const matMdf = new T.MeshStandardMaterial({ color: 0xd2ae7e, roughness: 0.85 });
+  const matMdf2 = new T.MeshStandardMaterial({ color: 0xc49c6b, roughness: 0.85 });
   const matFin = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
   const matFr = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
   const MAT_LEGNO = [matMdf, matMdf2, matFin, matFr];
   const matNero = new T.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.5, metalness: 0.2 });
-  const matCono = new T.MeshStandardMaterial({ color: 0x2c2a28, roughness: 0.8, side: T.DoubleSide });
+  const matCono = new T.MeshStandardMaterial({ color: 0xece4d4, roughness: 0.75, side: T.DoubleSide }), matGomma = new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.55, side: T.DoubleSide }), matAnelli = new T.MeshStandardMaterial({ color: 0xbfae93, roughness: 0.8 }), matCupola = new T.MeshPhysicalMaterial({ color: 0xdd5326, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2 }), matSpider = new T.MeshStandardMaterial({ color: 0xd29a3a, roughness: 0.7, side: T.DoubleSide });
   const matMag = new T.MeshStandardMaterial({ color: 0x55504a, roughness: 0.35, metalness: 0.7 });
   const matTubo = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, side: T.DoubleSide });
   const matVite = new T.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.3, metalness: 0.9 });
@@ -1617,12 +1619,13 @@ const V3 = (() => { try {
   }
   function finitura() {
     applicaFinitura(matFin, S.finEff, S.finCol, S.finLuc);
+    matCupola.color.set(S.frDiv && S.frEff === 'tinta' ? S.frCol : '#1b1c1e');
     if (S.frDiv) applicaFinitura(matFr, S.frEff, S.frCol, S.frLuc); else applicaFinitura(matFr, S.finEff, S.finCol, S.finLuc);
     applicaVista(); render();
   }
   function applicaVista() {
-    const tr = S.vista === 'trasp', se = S.vista === 'sezione';
-    MAT_LEGNO.forEach(mt => { mt.transparent = tr; mt.opacity = tr ? 0.22 : 1; mt.depthWrite = !tr; mt.side = se ? T.DoubleSide : T.FrontSide; mt.needsUpdate = true; });
+    const tr = S.vista === 'trasp' || (ariaCassa() && S.vista === 'pieno'), se = S.vista === 'sezione';
+    MAT_LEGNO.forEach(mt => { mt.transparent = tr; mt.opacity = tr ? (ariaCassa() ? 0.13 : 0.22) : 1; mt.depthWrite = !tr; mt.side = se ? T.DoubleSide : T.FrontSide; mt.needsUpdate = true; });
     ren.clippingPlanes = se ? [taglio] : [];
   }
 
@@ -1639,14 +1642,31 @@ const V3 = (() => { try {
   }
   const w0x = p => p.fori.woofer.x - p.int.W / 2;
   function parte(obj, pos, dir, k, nome, cat) { obj.position.set(...pos); obj.userData = { base: new T.Vector3(...pos), dir: new T.Vector3(...dir), k: k || 1, nome, cat: cat || 'mdf' }; grp.add(obj); parti.push(obj); return obj; }
+  // altoparlante a pezzi veri: flangia, sospensione, cono, parapolvere, cestello, centratore, bobina, magnete (ultimo).
+  // ez = quanto si allontana ogni pezzo quando la cassa è smontata (in diametri)
   function altoparlante(d, cut, prof) {
-    const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000;
-    const fl = new T.Mesh(new T.CylinderGeometry(r, r, 0.008, 64), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
-    const cono = new T.Mesh(new T.CylinderGeometry(rc * 0.9, rc * 0.25, pr * 0.45, 64, 1, true), matCono); cono.rotation.x = -Math.PI / 2; cono.position.z = -pr * 0.22; g.add(cono);
-    const sosp = new T.Mesh(new T.TorusGeometry(rc * 0.92, rc * 0.05, 12, 64), matCono); sosp.position.z = 0.004; g.add(sosp);
-    const cap = new T.Mesh(new T.SphereGeometry(rc * 0.25, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matNero); cap.rotation.x = Math.PI / 2; cap.position.z = -pr * 0.42; g.add(cap);
-    const cest = new T.Mesh(new T.CylinderGeometry(rc * 0.9, rc * 0.4, pr * 0.55, 8, 1, true), new T.MeshStandardMaterial({ color: 0x111111, wireframe: true })); cest.rotation.x = -Math.PI / 2; cest.position.z = -pr * 0.3; g.add(cest);
-    const mag = new T.Mesh(new T.CylinderGeometry(rc * 0.42, rc * 0.42, pr * 0.4, 48), matMag); mag.rotation.x = Math.PI / 2; mag.position.z = -pr * 0.78; g.add(mag);
+    const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000, fondo = Math.min(pr * 0.42, rc * 0.62), V = (x, y) => new T.Vector2(x, y);
+    const add = (geo, mat, z, ez, gira) => { const o = new T.Mesh(geo, mat); if (gira !== false) o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * d / 1000; g.add(o); return o; };
+    add(new T.LatheGeometry([V(r, -0.0035), V(r, 0.001), V(r * 0.97, 0.0035), V(rc * 0.94, 0.0045), V(rc * 0.9, 0.003), V(rc * 0.9, -0.0035)], 72), matNero, 0, 0);
+    const nv = 8; for (let i = 0; i < nv; i++) { const a = (i + 0.5) / nv * 6.283, o = add(new T.CylinderGeometry(r * 0.022, r * 0.022, 0.003, 12), matVite, 0.0045, 0); o.position.x = Math.cos(a) * (r + rc * 0.94) / 2; o.position.y = Math.sin(a) * (r + rc * 0.94) / 2; }
+    add(new T.TorusGeometry(rc * 0.84, rc * 0.075, 14, 72), matGomma, 0.001, 0.62, false);
+    add(new T.LatheGeometry([V(rc * 0.8, 0), V(rc * 0.62, -fondo * 0.36), V(rc * 0.42, -fondo * 0.7), V(rc * 0.24, -fondo)], 72), matCono, 0.001, 0.62);
+    [0.7, 0.58, 0.46].forEach(k => add(new T.TorusGeometry(rc * k, rc * 0.006, 6, 72), matAnelli, 0.0034 - fondo * (0.8 - k) / 0.56, 0.62, false));
+    const cap = add(new T.SphereGeometry(rc * 0.25, 36, 20, 0, Math.PI * 2, 0, Math.PI / 2), matCupola, -fondo * 0.9, 0.95); cap.scale.y = Math.min(1, (fondo * 0.9 + 0.002) / (rc * 0.25));
+    const zb = -pr * 0.58, lung = Math.hypot(rc * 0.42, -zb); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, o = add(new T.BoxGeometry(rc * 0.13, lung, 0.003), matNero, zb / 2 - 0.002, 0, false), rm = rc * 0.68; o.position.x = Math.cos(a) * rm; o.position.y = Math.sin(a) * rm; const da = new T.Vector3(Math.cos(a) * rc * 0.42, Math.sin(a) * rc * 0.42, -zb).normalize(); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), da); }
+    add(new T.CylinderGeometry(rc * 0.5, rc * 0.5, 0.004, 48), matNero, zb, 0);
+    add(new T.LatheGeometry([V(rc * 0.44, 0), V(rc * 0.38, 0.003), V(rc * 0.32, 0), V(rc * 0.26, 0.003), V(rc * 0.2, 0)], 48), matSpider, zb * 0.82, 0.3);
+    add(new T.CylinderGeometry(rc * 0.17, rc * 0.17, pr * 0.2, 32, 1, true), matRame, zb * 0.95, 0.44);
+    add(new T.CylinderGeometry(rc * 0.42, rc * 0.42, pr * 0.38, 48), matMag, -pr * 0.8, -0.16);
+    return g;
+  }
+  // tweeter: flangia a tromba bassa e cupola d'ottone
+  function tweeterG(dout, d) {
+    const g = new T.Group(), r = dout / 2000, rd = Math.min(d / 2000, r * 0.8), V = (x, y) => new T.Vector2(x, y), add = (geo, mat, z, ez) => { const o = new T.Mesh(geo, mat); o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * dout / 1000; g.add(o); return o; };
+    add(new T.LatheGeometry([V(r, -0.0025), V(r, 0.001), V(r * 0.95, 0.003), V(r * 0.72, 0.0025), V(rd * 0.6, 0), V(rd * 0.36, -0.002)], 64), matGomma, 0, 0);
+    for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * 6.283, o = add(new T.CylinderGeometry(r * 0.05, r * 0.05, 0.002, 12), matVite, 0.0035, 0); o.position.x = Math.cos(a) * r * 0.84; o.position.y = Math.sin(a) * r * 0.84; }
+    add(new T.SphereGeometry(rd * 0.36, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matOro, -0.002, 0.7);
+    add(new T.CylinderGeometry(rd * 0.98, rd * 0.98, 0.037, 32), matNero, -0.0215, -0.35);
     return g;
   }
   // vite: testa sulla faccia (mm), asse a verso l'interno del legno
@@ -1694,7 +1714,9 @@ const V3 = (() => { try {
       sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible; grp.add(sp); sigleSp.push({ sp, o, off });
     });
   }
+  let geoA = null, ariaPronta = false;
   function costruisci(p) {
+    ariaPronta = false;
     if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
     grp = new T.Group(); parti = []; sigleSp = []; scene.add(grp);
     const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = !!p.port;
@@ -1815,6 +1837,7 @@ const V3 = (() => { try {
           parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'ovatta', 'imb'); }
       }
     }
+    geoA = { ostacoli, zR, zF, zB, tb, yInt0, x0: -I.W / 2 + (xs ? xs + t : 0), x1: I.W / 2, y0: yInt0 + (refl && p.port.tipo === 'slot' ? p.slotH + t : 0), y1: yInt0 + I.H - (yc ? yc + t : 0), lO, pg, zd: p.bp ? zF - tb - p.bp.dr - t : null };
     const w = p.fori.woofer;
     const drv = altoparlante(p.d.dout, p.d.cut, p.d.prof);
     const zDv = p.bp ? zF - tb - p.bp.dr - t : 0; // faccia posteriore del divisorio del passa banda
@@ -1842,9 +1865,7 @@ const V3 = (() => { try {
     }
     if (p.fori.tweeter) {
       const tw = p.fori.tweeter, g = new T.Group();
-      const fl = new T.Mesh(new T.CylinderGeometry(m(tw.dout / 2), m(tw.dout / 2), 0.006, 48), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
-      const dome = new T.Mesh(new T.SphereGeometry(m(tw.d / 3), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matMag); dome.rotation.x = Math.PI / 2; g.add(dome);
-      const body = new T.Mesh(new T.CylinderGeometry(m(tw.d / 2), m(tw.d / 2), 0.04, 32), matNero); body.rotation.x = Math.PI / 2; body.position.z = -0.02; g.add(body);
+      g.add(...tweeterG(tw.dout, tw.d).children);
       parte(g, [m(tw.x - I.W / 2), m(yInt0 + p.yBaffle0 + tw.y), m(zF + 3)], [0, 0, 1], 2.6, 'tweeter', 'spk');
       if (tw.cam) cameraChiusa(tw.cam, m(tw.x - I.W / 2), m(yInt0 + p.yBaffle0 + tw.y), 'cameraTw');
     }
@@ -1946,9 +1967,7 @@ const V3 = (() => { try {
         if (md.k === 'mid') parte(altoparlante(md.foro.dout, md.foro.d, md.foro.prof), [0, m(yc), m(De / 2 + 4)], su(0, 0, 2), 1, nm('mid'), 'spk');
         else {
           const g = new T.Group();
-          const fl = new T.Mesh(new T.CylinderGeometry(m(md.foro.dout / 2), m(md.foro.dout / 2), 0.006, 48), matNero); fl.rotation.x = Math.PI / 2; g.add(fl);
-          const dome = new T.Mesh(new T.SphereGeometry(m(md.foro.d / 3), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matMag); dome.rotation.x = Math.PI / 2; g.add(dome);
-          const body = new T.Mesh(new T.CylinderGeometry(m(md.foro.d / 2), m(md.foro.d / 2), 0.04, 32), matNero); body.rotation.x = Math.PI / 2; body.position.z = -0.02; g.add(body);
+      g.add(...tweeterG(md.foro.dout, md.foro.d).children);
           parte(g, [0, m(yc), m(De / 2 + 3)], su(0, 0, 2), 1, nm('tweeter'), 'spk');
         }
         // morsetti sul retro del modulo
@@ -1959,7 +1978,8 @@ const V3 = (() => { try {
       });
       hMod = y0 - He / 2;
     }
-    hModV = m(hMod) / 2;
+    hModV = m(hMod) / 2; baseY = -He / 2000; altaC = (He + hMod) / 1000;
+    grp.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; o.receiveShadow = true; } });
     sigle3D(p);
     const nd = Math.hypot(We, He + hMod, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
     diag = nd;
@@ -1972,19 +1992,41 @@ const V3 = (() => { try {
     const e = +S.esploso, k = diag * 0.28 * e;
     parti.forEach(o => {
       const u = o.userData; o.position.copy(u.base).addScaledVector(u.dir, k * u.k);
-      o.visible = S.vis[u.cat] !== false;
+      o.visible = S.vis[u.cat] !== false && !(ariaCassa() && (u.cat === 'imb' || u.cat === 'viti'));
+      if (u.cat === 'spk') o.children.forEach(c => { if (c.userData.z0 != null) c.position.z = c.userData.z0 + e * c.userData.ez; });
     });
-    sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible; });
+    sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible && e > 0.02; });
   }
+  // suolo che raccoglie solo l'ombra, e piedistallo bianco per le casse piccole montate
+  const suolo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3, color: 0x0b2d38 })); suolo.rotation.x = -Math.PI / 2; suolo.receiveShadow = true; scene.add(suolo);
+  const piede = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 72), new T.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.7 })); piede.castShadow = piede.receiveShadow = true; scene.add(piede);
+  let baseY = 0, altaC = 0;
+  function sistemaSuolo() {
+    const c = !!grp && grp.visible && !!P, e = +S.esploso; suolo.visible = c; piede.visible = c && altaC < 0.62 && e < 0.02; if (!c) return;
+    const giu = Math.max(0, ...parti.map(o => -o.userData.dir.y * o.userData.k)) * diag * 0.28 * e, hp = diag * 0.55;
+    suolo.scale.set(diag * 9, diag * 9, 1); suolo.position.y = baseY - giu - 0.002 - (piede.visible ? hp : 0);
+    if (piede.visible) { const R = Math.hypot(P.ext.W, P.ext.D) / 2000 * 1.06; piede.scale.set(R, hp, R); piede.position.y = baseY - hp / 2 - 0.001; }
+    const q = diag * 1.5, s = sun.shadow.camera; sun.position.set(-diag * 1.1, diag * 2.6 + hModV, diag * 2.1); sun.target.position.set(0, hModV, 0); Object.assign(s, { left: -q, right: q, top: q, bottom: -q, near: diag * 0.3, far: diag * 7 }); s.updateProjectionMatrix();
+  }
+  // tasto Smonta: apre e richiude con un movimento
+  const piedeSu = () => altaC < 0.62 && +S.esploso < 0.02;
+  let animE = 0;
+  function smonta() {
+    const el = $('esploso'), da = +el.value, a = da > 0.02 ? 0 : 0.6, t0 = performance.now(), dura = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 900; cancelAnimationFrame(animE);
+    const passo = t => { const x = dura ? Math.min(1, (t - t0) / dura) : 1, k = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; el.value = da + (a - da) * k; el.dispatchEvent(new Event('input', { bubbles: true })); if (x < 1) animE = requestAnimationFrame(passo); }; animE = requestAnimationFrame(passo);
+  }
+  $('smonta').addEventListener('click', () => { if (ariaAttiva()) ariaTocca(false); smonta(); });
   function vistaIniziale() {
     if (S.vista3 === 'ar') { vistaAR(); return; }
     if (S.vista3 === 'amp') { const dA = diagAmp || 0.4; cam.position.set(dA * 0.9, dA * 0.6, dA * 1.5); ctl.target.set(0, 0, 0); ctl.update(); return; }
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
-    cam.position.set(diag * 1.55, diag * 0.75 + hModV, diag * 1.9); ctl.target.set(0, hModV, diag * 0.05); ctl.update(); }
+    { const str = Math.max(1, 1.02 / Math.min(1.1, cam.aspect || 1)) * (piedeSu() ? 1.1 : 1); cam.position.set(diag * 1.18 * str, diag * 0.62 * str + hModV, diag * 1.72 * str); ctl.target.set(0, hModV - (piedeSu() ? diag * 0.13 : 0), 0); } ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
-  function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; arMsg(''); azioni(null); az.hidden = true; azK = ''; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); if (ctl.update()) render(); }); }
-  ctl.addEventListener('change', render);
+  function render() { ombreDaRifare = true; disegna(); }
+  let ombreDaRifare = true;
+  function disegna() { cancelAnimationFrame(raf); raf = requestAnimationFrame(t => { const anim = ariaAttiva() && !xr; if (anim) { try { ariaPasso(t); } catch (e) { console.error(e); ariaOn = ondeOn = false; } } ren.shadowMap.autoUpdate = !anim; if (anim && ombreDaRifare) ren.shadowMap.needsUpdate = true; ombreDaRifare = false; sistemaSuolo(); $('smonta').setAttribute('aria-pressed', +$('esploso').value > 0.02); if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; $('sottoV').hidden = true; arMsg(''); azioni(null); az.hidden = true; azK = ''; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); const m = ctl.update(); if (m || anim) disegna(); }); }
+  ctl.addEventListener('change', disegna);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
   $('esploso').addEventListener('input', e => { if (S.vista3 === 'ar') { arSetK(e.target.value); return; } if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
   $('flags').addEventListener('change', e => { const k = e.target.dataset.vis; if (!k) return; S.vis = Object.assign({}, S.vis, { [k]: e.target.checked }); salva(); aggiorna(); arMostra(); });
@@ -2179,6 +2221,7 @@ const V3 = (() => { try {
     selXo(ref && ref !== selRef ? ref : null); render();
   });
   function modo() {
+    ariaVista();
     if (S.vista3 === 'ar') { $('xoVuoto').hidden = true; ren.clippingPlanes = []; try { if (arSporco) arCostruisci(); arInfo(); } catch (e) { console.error(e); arMsg('Errore nella stanza virtuale: ' + (e && e.message || e)); } render(); return; }
     const xo = S.vista3 === 'xo', am = S.vista3 === 'amp';
     if (grp) grp.visible = !xo && !am; grpXo.visible = xo; grpAmp.visible = am;
@@ -2283,9 +2326,9 @@ const V3 = (() => { try {
   }
   function aggiornaAmp() { const k = (+S.esplAmp || 0) * 0.09; coperchi.forEach(c => { c.cop.position.y = c.base + k; }); }
   // ---- Vista "AR": l'impianto a grandezza vera, nella stanza virtuale o (con la fotocamera) nella stanza vera ----
-  const scAR = new T.Scene(); scAR.background = new T.Color(0xd9d3c8);
+  const scAR = new T.Scene(); // lo sfondo è quello del palco
   const camAR = new T.PerspectiveCamera(40, 1, 0.02, 40);
-  let arSporco = true, arOgg = [], arPos = {}, arDrag = null, arPrimo = true;
+  let arSporco = true, arOgg = [], arPos = {}, arDrag = null;
   // ---- Stanza virtuale: stile, misure, muri e arredi (disegnati in stanze.js) ----
   const MOB = { L: 1.8, P: 0.45, H: 0.62, x: 0, z: -0.055 }, STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6, H: 2.8 };
   let MOB_X0 = 0, MOB_X1 = 0, MOB_Z0 = 0, MOB_Z1 = 0, ARR = [], grpSt = null, grpFisso = null, mobG = null, stFatta = '', stM = null, arSel = '';
@@ -2311,9 +2354,15 @@ const V3 = (() => { try {
     if (grpFisso) { grpSt.remove(grpFisso); Stanze.butta(grpFisso); }
     grpFisso = new T.Group(); mobG = Stanze.mobile(d, M); mobG.position.set(MOB.x, 0, MOB.z); mobG.userData = { id: 'mobile', tipo: 'mobile', su: 'pavimento', base: [MOB.L, MOB.H, MOB.P], dim: V3n(MOB.L, MOB.H, MOB.P), r: 0 }; mobG.visible = !MOB.via;
     grpFisso.add(Stanze.guscio(d, M), mobG); grpSt.add(grpFisso);
-    sole.color.set(d.luce[0]); sole.intensity = d.luce[1]; cielo.intensity = d.luce[2];
+    sole.color.set(d.luce[0]); luciStanza();
     const R = Math.max(2.6, M.sL / 2, M.sP / 2) + 0.4, zc = ZF + M.sP / 2; sole.target.position.set(0, 0, zc); sole.position.set(-0.45 * R, 1.3 * R, zc + 0.75 * R);
     Object.assign(sole.shadow.camera, { left: -R, right: R, top: R * 1.2, bottom: -R * 1.2, near: 0.1, far: R * 4 }); sole.shadow.camera.updateProjectionMatrix();
+  }
+  // "Luci della sera": luce principale bassa, una calda dietro il mobile e il lampadario acceso
+  const lSera = new T.PointLight(0xffc56b, 0, 4.2, 1.6), lLamp = new T.PointLight(0xffd9a0, 0, 4.5, 1.8); scAR.add(lSera, lLamp);
+  function luciStanza() {
+    const d = Stanze.dati(S.arSt), s = !!S.arSera; sole.intensity = d.luce[1] * (s ? 0.06 : 1); cielo.intensity = d.luce[2] * (s ? 0.3 : 1); luce2.intensity = s ? 0.03 : 0.22;
+    lSera.intensity = s ? 1.5 : 0; lSera.position.set(MOB.x, MOB.H + 0.12, -0.12); lLamp.intensity = s ? 0.8 : 0; lLamp.position.set(0, stM.sH - 0.8, Math.min(ZF + stM.sP / 2, 1.7));
   }
   function bordiMob() { MOB_X0 = MOB.x - MOB.L / 2; MOB_X1 = MOB.x + MOB.L / 2; MOB_Z0 = MOB.z - MOB.P / 2; MOB_Z1 = MOB.z + MOB.P / 2; }
   // ridisegna solo gli arredi cambiati
@@ -2376,7 +2425,7 @@ const V3 = (() => { try {
 
   // ---- Oggetto scelto: contorno, quote toccabili e pannello delle misure dentro il 3D ----
   const selG = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial({ color: 0xff6a2b, depthTest: false, transparent: true })); selG.renderOrder = 9; selG.visible = false; scAR.add(selG);
-  const pan = document.createElement('div'); pan.id = 'arPan'; pan.className = 'arPan spazio'; pan.hidden = true; box.after(pan); box.after($('arMsg')); // subito sotto il 3D, così non copre la stanza
+  const pan = document.createElement('div'); pan.id = 'arPan'; pan.className = 'arPan spazio'; pan.hidden = true; $('sottoV').append($('arMsg'), pan); // subito sotto il 3D, così non copre la stanza
   const quote = ['L', 'P', 'H'].map(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'quota'; b.dataset.q = k; b.hidden = true; box.append(b); return b; });
   const eSup = id => id === 'stanza' || id === 'pavimento' || id === 'soffitto' || /^parete-/.test(id);
   function faccia(id) {
@@ -2394,6 +2443,114 @@ const V3 = (() => { try {
     const v = c.clone().project(cam), dietro = o.userData.corpo && !o.userData.corpo.visible; if (!dietro && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85) return;
     const a = o.userData.w ? o.rotation.y : 0, d = Math.max(3.2, 1.5 + 1.9 * Math.max(L, H)); cam.position.set(c.x + Math.sin(a) * d + Math.cos(a) * 0.4, c.y + (o.userData.w ? 0.5 : d * 0.85), c.z + Math.cos(a) * d - Math.sin(a) * 0.4); ctl.target.copy(c); ctl.update();
   }
+  // ---- Aria e onde: l'aria che si muove nella cassa, il suono che parte dal frontale e le onde nella stanza ----
+  let ultimaV = '', ariaOn = false, ondeOn = false, ariaFaseT = 0, ariaFi = 0, MO = null, ariaK = '', ondaK = '';
+  const inCassa = () => S.vista3 !== 'xo' && S.vista3 !== 'amp' && S.vista3 !== 'ar';
+  function ariaCassa() { return ariaOn && inCassa() && !!grp && !!P && !!P.al && !document.body.classList.contains('soloTw'); }
+  function ariaAttiva() { return ariaCassa() || (ondeOn && S.vista3 === 'ar'); }
+  const fAria = () => Math.max(20, Math.min(200, +S.fAria || 40)), fas = (z, fi) => z.re * Math.cos(fi) - z.im * Math.sin(fi);
+  const info = document.createElement('div'); info.className = 'ariaInfo'; info.hidden = true; info.innerHTML = '<div class="seg" id="ondaModo"><button type="button" data-v="onda">Onda</button><button type="button" data-v="mappa">Mappa dei bassi</button></div><p aria-live="off"></p>'; box.append(info);
+  const discoTex = (() => { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(q); })();
+  const grpAria = new T.Group(); grpAria.visible = false; scene.add(grpAria);
+  let punti3 = null, gusci = [], gA = null, pezziMossi = [];
+  const COL_VIA = { bassi: 0x8fd0ff, medi: 0x9cf0b0, alti: 0xffb09a, condotto: 0xffe2a6 };
+  function ariaCrea() {
+    ariaPronta = true; while (grpAria.children.length) { const o = grpAria.children[0]; grpAria.remove(o); o.geometry.dispose(); o.material.dispose(); } gusci = [];
+    const p = P, G = geoA, m = v => v / 1000, R = rnd(77), rc = p.d.cut / 2, w = p.fori.woofer, src = [w.x - p.int.W / 2, G.yInt0 + p.yBaffle0 + w.y, p.bp ? G.zd : G.zF - G.tb];
+    // condotto: percorso dall'imbocco interno alla bocca sul frontale
+    const vie = [], imb = [];
+    if (p.port && p.port.tipo === 'slot') { const y = G.yInt0 + p.slotH / 2, z = G.zB + p.slotH / 2; vie.push({ pt: G.pg ? [[0, G.yInt0 + p.slotH + p.t + G.pg.lv, z], [0, y, z], [0, y, G.zF]] : [[0, y, G.zF - G.lO], [0, y, G.zF]], L: p.int.W * 0.94, h: p.slotH * 0.8 }); }
+    if (p.port && p.port.tipo === 'tubo') p.fori.tubi.forEach(tu => { const x = tu.x - p.int.W / 2, y = G.yInt0 + p.yBaffle0 + tu.y; vie.push({ pt: G.pg ? [[x, y + G.pg.lv, G.zF - G.lO], [x, y, G.zF - G.lO], [x, y, G.zF]] : [[x, y, G.zF - G.lO], [x, y, G.zF]], r: p.port.dia / 2 * 0.86 }); });
+    vie.forEach(v => { v.l = []; v.tot = 0; for (let i = 1; i < v.pt.length; i++) { const q = Math.hypot(...v.pt[i].map((c, k) => c - v.pt[i - 1][k])); v.l.push(q); v.tot += q; } imb.push(v.pt[0]); });
+    (p.fori.pr || []).forEach(q => imb.push([q.x - p.int.W / 2, G.yInt0 + p.yBaffle0 + q.y, G.zF - G.tb]));
+    const N = 1100, nv = vie.length ? 420 : 0, tot = N + nv, pos = new Float32Array(tot * 3), col = new Float32Array(tot * 3), base = [];
+    const dentroO = (x, y, z) => G.ostacoli.some(o => x > o.x0 - 4 && x < o.x1 + 4 && y > o.y0 - 4 && y < o.y1 + 4 && z > o.z0 - 4 && z < o.z1 + 4) || (!p.bp && Math.hypot(x - src[0], y - src[1]) < rc * 0.62 && z > G.zF - p.d.prof - 6);
+    for (let g = 0; base.length < N && g < N * 30; g++) { const x = G.x0 + 8 + R() * (G.x1 - G.x0 - 16), y = G.y0 + 8 + R() * (G.y1 - G.y0 - 16), z = G.zR + 8 + R() * (G.zF - G.tb - G.zR - 16); if (!dentroO(x, y, z)) base.push({ x, y, z, d: p.bp && z > G.zd ? 1 : 0 }); }
+    for (let i = 0; i < nv && base.length; i++) { const v = vie[i % vie.length], fuori = diag * 260, s = -20 + R() * (v.tot + fuori), a = R() * 6.283, q = Math.sqrt(R()); base.push({ v, s, a: v.r ? Math.cos(a) * q * v.r : (R() - 0.5) * v.L, b: v.r ? Math.sin(a) * q * v.r : (R() - 0.5) * v.h, k: R() }); }
+    const ge = new T.BufferGeometry(), n = base.length; ge.setAttribute('position', new T.BufferAttribute(pos.subarray(0, n * 3), 3)); ge.setAttribute('color', new T.BufferAttribute(col.subarray(0, n * 3), 3));
+    punti3 = new T.Points(ge, new T.PointsMaterial({ size: diag * 0.021 * Math.max(1, Math.min(1.7, 640 / (box.clientHeight || 640))), map: discoTex, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.95 })); punti3.frustumCulled = false; punti3.renderOrder = 5; grpAria.add(punti3);
+    gA = { base, src, imb, vie, rc };
+    // gusci sonori davanti al frontale: uno ogni ciclo, dal cono e dalla bocca del condotto
+    const guscio = (x, y, z, r0, via, sorg) => { for (let i = 0; i < 4; i++) { const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(COL_VIA[via]) }, a: { value: 0 } }, vertexShader: 'varying float f; varying float t; void main(){ vec4 q = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * normal); f = 1.0 - abs(dot(n, normalize(-q.xyz))); t = normalize(position).z; gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float a; varying float f; varying float t; void main(){ gl_FragColor = vec4(c, a * (pow(f, 3.0) + 0.04) * smoothstep(0.0, 0.35, t)); }' }); const o = new T.Mesh(new T.SphereGeometry(1, 48, 24, 0, Math.PI), mt); o.position.set(x, y, z); o.renderOrder = 6; grpAria.add(o); gusci.push({ o, i, r0, via, sorg }); } };
+    parti.forEach(o => { const u = o.userData; if (u.cat !== 'spk') return; const b = u.base, z = m(G.zF); if (u.nome === 'driver') { if (!p.bp) guscio(b.x, b.y, z, m(rc) * 0.7, 'bassi', 'd'); } else if (/^radiatore/.test(u.nome)) guscio(b.x, b.y, z, m(rc) * 0.7, 'condotto', 'p'); else if (/mid/.test(u.nome)) guscio(b.x, b.y, z, 0.05, 'medi', 'm'); else if (/tweeter|Tw/.test(u.nome)) guscio(b.x, b.y, z, 0.03, 'alti', 't'); });
+    vie.forEach(v => { const f = v.pt[v.pt.length - 1]; guscio(m(f[0]), m(f[1]), m(f[2]), 0.05, 'condotto', 'p'); });
+  }
+  // sposta cono, spider, bobina e parapolvere (o il radiatore); dx in metri, verso l'esterno del pezzo
+  function muovi(o, dx) { o.children.forEach(c => { const u = c.userData; if (u.z0 != null && u.ez > 0) c.position.z = u.z0 + dx * (c.material === matGomma ? 0.5 : 1); }); }
+  const coniDi = (lista, fi) => lista.forEach(o => { const u = o.userData; if (u.cat !== 'spk' || !MO) return; const g = 1.6; if (u.nome === 'driver') muovi(o, (P.bp ? 1 : -1) * fas(MO.vd, fi) * g); else if (/^radiatore/.test(u.nome)) muovi(o, fas(MO.vp, fi) * g); });
+  function ariaMoto() {
+    const f = fAria(), k = f + '|' + (P ? [P.al.vb, P.al.vf, P.al.fb, P.d.fs, P.d.xmax, P.ext.W, P.ext.H, P.ext.D].join() : ''); if (k === ariaK) return; ariaK = k; if (!P) { MO = null; return; }
+    MO = Calc.moto(P, f); const m = P.d.cut / 2000, lim = (z, q) => { const a = Math.hypot(z.re, z.im) / 1000, s = a > q ? q / a / 1000 : 0.001; return { re: z.re * s, im: z.im * s }; };
+    MO.vd = lim(MO.xd, m * 0.16); MO.vp = lim(MO.xp, MO.tipo === 'radiatore' ? m * 0.16 : diag * 0.2);
+    const cm = Math.hypot(MO.comp.re, MO.comp.im) || 1; MO.pr = { re: MO.comp.re / cm, im: MO.comp.im / cm }; MO.prA = Math.min(1, 0.5 + cm / P.d.xmax);
+  }
+  function ariaTesto() {
+    const f = fAria(), t = info.lastChild; let s;
+    if (S.vista3 === 'ar') { const l = ondaDati; s = `${n0(f)} Hz: onda lunga ${n1(343 / f)} m` + (l && l.dove ? `, ${l.dove} ${l.db > 1.5 ? 'più forte' : l.db < -1.5 ? 'più debole' : 'nella media'}${Math.abs(l.db) > 1.5 ? ` di ${n0(Math.abs(l.db))} dB` : ''}` : ''); }
+    else { const oltre = MO.xdMax > P.d.xmax * 1.08; s = `${n0(f)} Hz: il cono si muove di ±${n1(MO.xdMax)} mm` + (MO.tipo === 'reflex' || MO.tipo === 'passabanda' ? `, l'aria nel condotto di ±${n0(MO.xpMax)} mm (${n1(MO.v)} m/s)` : MO.tipo === 'radiatore' ? `, il radiatore di ±${n1(MO.xpMax)} mm` : '') + (oltre ? `. Troppo: il limite è ±${n1(P.d.xmax)} mm` : ''); }
+    if (t.textContent !== s) t.textContent = s;
+  }
+  const cN = new T.Color(0xffffff), cP = new T.Color(0xff7a2e), cM = new T.Color(0x2f8dff), cT = new T.Color();
+  function ariaPasso(t) {
+    const dt = Math.min(0.05, Math.max(0, (t - ariaFaseT) / 1000)); ariaFaseT = t; const f = fAria(); ariaFi += dt * 6.283 * 0.55 * Math.sqrt(f / 40); const fi = ariaFi;
+    ariaMoto();
+    if (S.vista3 === 'ar') { ondaPasso(fi); ariaTesto(); return; }
+    if (!ariaPronta) ariaCrea();
+    coniDi(parti, fi); const G = geoA, xd = fas(MO.vd, fi) * 1000 * 1.6, xp = fas(MO.vp, fi) * 1000, pr = fas(MO.pr, fi) * MO.prA, pos = punti3.geometry.attributes.position.array, col = punti3.geometry.attributes.color.array, { src, imb, rc } = gA;
+    const cl = (v, a, b) => v < a ? a : v > b ? b : v;
+    gA.base.forEach((q, i) => {
+      let x, y, z, c = pr; const j = i * 3;
+      if (q.v) { const v = q.v, n = v.pt.length; let s = q.s + xp, k = 0; while (k < v.l.length - 1 && s > v.l[k]) { s -= v.l[k]; k++; }
+        const A = v.pt[k], B = v.pt[k + 1], l = v.l[k], u = [0, 1, 2].map(h => (B[h] - A[h]) / l), fuori = k === v.l.length - 1 && s > l ? s - l : 0, ap = 1 + fuori * (v.r ? 0.004 : 0.012), vert = Math.abs(u[1]) > 0.5;
+        x = A[0] + q.a * (v.r ? ap : 1); y = A[1] + u[1] * s + (vert ? 0 : q.b * ap); z = A[2] + u[2] * s + (vert ? q.b : 0); c = fuori ? 0 : pr * 0.5; }
+      else { const dx = q.x - src[0], dy = q.y - src[1], dz = q.z - src[2], r = Math.hypot(dx, dy, dz) + 1, sg = q.d ? -1 : 1, k = sg * xd * 1.5 / (1 + Math.pow(r / rc, 1.5)) / r; x = q.x + dx * k; y = q.y + dy * k; z = q.z + dz * k; if (q.d) c = -xd / 12 > 1 ? 1 : cl(-xd / 12, -1, 1);
+        else imb.forEach(b => { const ex = b[0] ? b[0] - q.x : 0, ey = b[1] - q.y, ez = b[2] - q.z, e = Math.hypot(ex, ey, ez) + 1, h = Math.min(0.8, Math.abs(xp) * 0.7 / (1 + Math.pow(e / 90, 1.6)) / e) * Math.sign(xp); x += ex * h; y += ey * h; z += ez * h; });
+        x = cl(x, G.x0 + 3, G.x1 - 3); y = cl(y, G.y0 + 3, G.y1 - 3); z = cl(z, p3z0(q, G), p3z1(q, G)); }
+      pos[j] = x / 1000; pos[j + 1] = y / 1000; pos[j + 2] = z / 1000; cT.copy(cN).lerp(c > 0 ? cP : cM, Math.min(1, Math.abs(c))); col[j] = cT.r; col[j + 1] = cT.g; col[j + 2] = cT.b;
+    });
+    punti3.geometry.attributes.position.needsUpdate = punti3.geometry.attributes.color.needsUpdate = true;
+    // forza dei gusci: volume spostato da cono e condotto; la fase è quella vera
+    const Vd = Math.hypot(MO.xd.re, MO.xd.im) * P.d.sd, Vp = MO.xpMax * MO.sp, V = Math.max(Vd, Vp) || 1, Fd = Math.atan2(-MO.xd.im, -MO.xd.re), Fp = Math.atan2(MO.xp.im, MO.xp.re);
+    gusci.forEach(g => { const vel = g.sorg === 'm' ? 1.7 : g.sorg === 't' ? 2.6 : 1, ph = (fi * vel + (g.sorg === 'd' ? Fd : g.sorg === 'p' ? Fp : 0)) / 6.283, a = ((ph + g.i) % 4 + 4) % 4 / 4, forza = g.sorg === 'd' ? Vd / V : g.sorg === 'p' ? Vp / V : 0.55;
+      g.o.scale.setScalar(g.r0 + a * diag * (g.sorg === 'm' || g.sorg === 't' ? 0.6 : 1)); g.o.material.uniforms.a.value = forza * Math.pow(1 - a, 1.2) * Math.min(1, a * 8); });
+    ariaTesto();
+  }
+  const p3z0 = (q, G) => q.d ? G.zd + P.t + 3 : G.zR + 3, p3z1 = (q, G) => P.bp && !q.d ? G.zd - 3 : G.zF - G.tb - 3;
+  // ---- Onde nella stanza: somma delle casse e delle immagini riflesse da pareti, pavimento e soffitto (rigide, senza mobili) ----
+  let onda = null, ondaDati = null; const ORE = 1.0, NX = 64, NZ = 56;
+  function ondaCampo() {
+    const f = fAria(), k = 2 * Math.PI * f / 343, sp = arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(o => [o.position.x, o.position.y + o.userData.dim.y / 2, o.position.z]);
+    const x0 = -stM.sL / 2, A = stM.sL, B = stM.sP, C = stM.sH, key = [f, sp.flat().map(v => v.toFixed(2)), A, B, C, ARR.filter(o => /divano|poltrona/.test(o.userData.t) && o.visible).map(o => o.position.toArray().map(v => v.toFixed(2)))].join('|');
+    if (key === ondaK && onda) return; ondaK = key;
+    const R = 0.84, asse = (v, L) => { const o = []; for (let n = -1; n <= 1; n++) for (let q = 0; q < 2; q++) o.push([(1 - 2 * q) * v + 2 * n * L, Math.pow(R, Math.abs(n - q) + Math.abs(n))]); return o; };
+    const im = []; sp.forEach(([x, y, z]) => { const X = asse(x - x0, A), Z = asse(z - ZF, B), Y = [[y, 1], [-y, R], [2 * C - y, R]]; X.forEach(a => Z.forEach(b => Y.forEach(c => { const g = a[1] * b[1] * c[1]; if (g > 0.3) im.push(a[0], c[0], b[0], g); }))); });
+    const campo = (x, z) => { let re = 0, i2 = 0; for (let i = 0; i < im.length; i += 4) { const dx = x - im[i], dy = ORE - im[i + 1], dz = z - im[i + 2], r = Math.max(0.25, Math.sqrt(dx * dx + dy * dy + dz * dz)), g = im[i + 3] / r, a = k * r; re += g * Math.cos(a); i2 += g * Math.sin(a); } return [re, i2]; };
+    if (!onda || onda.A !== A || onda.B !== B) { if (onda) { scAR.remove(onda.o); onda.o.geometry.dispose(); }
+      const ge = new T.PlaneGeometry(A - 0.04, B - 0.04, NX - 1, NZ - 1); ge.rotateX(-Math.PI / 2); ge.setAttribute('ri', new T.BufferAttribute(new Float32Array(NX * NZ * 2), 2));
+      const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { fi: { value: 0 }, mappa: { value: 0 } },
+        vertexShader: 'attribute vec2 ri; uniform float fi; uniform float mappa; varying float v; void main(){ float onda = ri.x*cos(fi) + ri.y*sin(fi); v = mix(clamp(onda,-1.6,1.6), length(ri), mappa); vec3 p = position; p.y += v * mix(0.13, 0.10, mappa); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
+        fragmentShader: 'uniform float mappa; varying float v; void main(){ vec3 blu = vec3(0.13,0.45,0.95), aran = vec3(1.0,0.42,0.16), bi = vec3(0.96,0.98,0.96); vec3 c; float a; if (mappa > 0.5) { float q = clamp(v / 1.5, 0.0, 1.0); c = q < 0.5 ? mix(blu, bi, q*2.0) : mix(bi, aran, q*2.0-1.0); a = 0.72; } else { float q = clamp(abs(v), 0.0, 1.0); c = mix(bi, v > 0.0 ? aran : blu, smoothstep(0.0,0.6,q)); a = 0.10 + 0.50*q; } gl_FragColor = vec4(c, a); }' });
+      const o = new T.Mesh(ge, mt); o.position.set(0, ORE, ZF + B / 2); o.renderOrder = 5; o.raycast = () => {}; scAR.add(o); onda = { o, A, B }; }
+    const at = onda.o.geometry.attributes.ri, ps = onda.o.geometry.attributes.position; let s = 0; for (let i = 0; i < ps.count; i++) { const q = campo(ps.getX(i) + A / 2, ps.getZ(i) + B / 2); at.array[i * 2] = q[0]; at.array[i * 2 + 1] = q[1]; s += q[0] * q[0] + q[1] * q[1]; }
+    const rms = Math.sqrt(s / ps.count) || 1; for (let i = 0; i < at.array.length; i++) at.array[i] /= rms; at.needsUpdate = true;
+    const div = ARR.find(o => o.userData.t === 'divano' && o.visible) || ARR.find(o => o.userData.t === 'poltrona' && o.visible); ondaDati = null;
+    if (div && sp.length) { const q = campo(div.position.x + A / 2, div.position.z - ZF); ondaDati = { dove: div.userData.t === 'divano' ? 'sul divano' : 'sulla poltrona', db: 20 * Math.log10(Math.hypot(...q) / rms) }; }
+  }
+  function ondaPasso(fi) { ondaCampo(); onda.o.visible = true; onda.o.material.uniforms.fi.value = fi; onda.o.material.uniforms.mappa.value = S.ondaModo === 'mappa' ? 1 : 0; arOgg.forEach(w => { if (w.userData.tipo !== 'amp' && w.visible) coniDi(w.children[0].children, fi); }); }
+  // accende, spegne e tiene in ordine i comandi quando cambia scheda
+  function ariaVista() {
+    const v = S.vista3, si = ariaAttiva(), ar = v === 'ar'; $('aria').hidden = v === 'xo' || v === 'amp' || (v !== 'ar' && !P); $('aria').querySelector('span').textContent = ar ? 'Onde' : 'Aria'; $('aria').setAttribute('aria-pressed', si);
+    $('ariaG').hidden = !si; $('esplosoG').hidden = si; info.hidden = !si; info.firstChild.hidden = !ar; $('ariaF').value = Math.log10(fAria() / 20); $('ariaF').setAttribute('aria-valuetext', n0(fAria()) + ' Hz');
+    info.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ondaModo || 'onda')));
+    grpAria.visible = ariaCassa(); if (onda && !(si && ar)) onda.o.visible = false; applicaVista(); if (v !== 'cassa' && v !== 'prog' && !inCassa()) ren.clippingPlanes = [];
+  }
+  function ariaTocca(si) {
+    if (S.vista3 === 'ar') { ondeOn = si; if (si) { S.arEspl = false; } arMostra(); } else { ariaOn = si; if (si) { cancelAnimationFrame(animE); S.esploso = 0; $('esploso').value = 0; } }
+    ariaFaseT = performance.now(); ariaVista(); if (grp) aggiorna(); if (S.vista3 !== 'ar' && si) vistaIniziale(); render(); salva();
+  }
+  $('aria').addEventListener('click', () => ariaTocca(!ariaAttiva()));
+  $('ariaF').addEventListener('input', e => { S.fAria = Math.round(20 * Math.pow(10, +e.target.value)); $('ariaF').setAttribute('aria-valuetext', n0(S.fAria) + ' Hz'); salva(); render(); });
+  info.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.ondaModo = b.dataset.v; salva(); ariaVista(); render(); });
   // chiamata a ogni fotogramma: quote accanto agli spigoli e arredi appesi nascosti se il muro è di spalle
   function arFotogramma() {
     cam.updateMatrixWorld();
@@ -2453,7 +2610,7 @@ const V3 = (() => { try {
       return `<div class="g3">${num.join('')}</div><div class="seg arDim">${mis.map(([l, q]) => `<button type="button" data-ardim="${l}x${q}" aria-pressed="${Math.round(stM.sL * 1000) === l && Math.round(stM.sP * 1000) === q}">${l / 1000}×${n1(q / 1000).replace(/,0$/, '')} m</button>`).join('')}</div><div class="g2">` + [`<label><span>Pareti</span><select data-cam="parT">${op(Stanze.MURI, p[0])}</select></label>`, col('parC', 'Colore', p[1]), `<label><span>Pavimento</span><select data-cam="pavT">${op(Stanze.PAVIMENTI, v[0])}</select></label>`, col('pavC', 'Colore', v[1])].join('') + '</div>'; }
     else if (id === 'mobile') num.push(col('mC', 'Colore', stM.mC || d.mob.col));
     else if (u.tipo === 'arredo') { if (u.w) num.splice(campiDi(id).filter(q => 'LPH'.includes(q[0])).length, 0, `<label><span>Parete</span><select data-cam="w">${op(Stanze.PARETI, u.w)}</select></label>`); num.push(col('col', 'Colore', (arIt()[id] || {}).col || Stanze.colPredef(u.t, d))); }
-    else { const b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`; return `<p class="mut">Misure esterne: ${misTxt(id)}. ${u.tipo === 'amp' ? 'Vengono dall\'apparecchio scelto in "Amplificatore".' : 'Si cambiano in "Cassa e altoparlanti", passo 3.'}</p><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div><div class="seg">${tastiAz(id)}</div>`; }
+    else { const b = (su, t) => `<button type="button" data-di="${u.id}" data-arsu="${su}" aria-pressed="${u.su === su}">${t}</button>`; return `<p class="mut">Misure esterne: ${misTxt(id)}. ${u.tipo === 'amp' ? 'Vengono dall\'apparecchio scelto in "Amplificatore".' : 'Si cambiano in "Costruisci", passo 3.'}</p><div class="seg">${b('mobile', 'Sul mobile')}${b('pavimento', 'A terra')}</div><div class="seg">${tastiAz(id)}</div>`; }
     const tasti = u && u.tipo === 'arredo' ? `<div class="seg">${u.w ? '' : `<button type="button" data-argira="${id}">Gira 45°</button>`}${tastiAz(id)}</div>` : id === 'mobile' ? `<div class="seg">${tastiAz(id)}</div>` : '';
     return `<div class="g3">${num.join('')}</div>${tasti}`;
   }
@@ -2461,7 +2618,8 @@ const V3 = (() => { try {
   function misTxt(id) { if (id === 'stanza') return [stM.sL, stM.sP, stM.sH].map(v => Math.round(v * 1000)).join(' × ') + ' mm'; const o = cercaOgg(id), t = o.userData.t, b = baseDi(o).map(v => Math.round(v * 1000)); return (['porta', 'finestra', 'quadro'].includes(t) ? [b[0], b[1]] : t === 'tappeto' ? [b[0], b[2]] : [b[0], b[2], b[1]]).join(' × ') + ' mm'; }
   let panK = '', lisK = '';
   function stanzaUI() {
-    const st = Stanze.S[S.arSt] ? S.arSt : 'anni60'; if (arSel && !cercaOgg(arSel)) { arSel = ''; mettiSel(); }
+    $('arSera').checked = !!S.arSera;
+    const st = Stanze.S[S.arSt] ? S.arSt : 'salotto'; if (arSel && !cercaOgg(arSel)) { arSel = ''; mettiSel(); }
     const h = Object.keys(Stanze.S).map(k => `<button type="button" data-arst="${k}" aria-pressed="${k === st}">${esc(Stanze.S[k].nome)}</button>`).join(''); if ($('arStili').dataset.k !== st) { $('arStili').innerHTML = h; $('arStili').dataset.k = st; }
     if (!$('arAgg').children.length) $('arAgg').innerHTML = '<button type="button" data-aragg="mobile">+ Mobile dell\'impianto</button>' + Object.entries(Stanze.TIPI).map(([k, t]) => `<button type="button" data-aragg="${k}">+ ${t.n}</button>`).join('');
     $('arAgg').firstChild.hidden = !MOB.via;
@@ -2470,7 +2628,7 @@ const V3 = (() => { try {
     const lk = kk + ids.map(id => nomeSel(id)).join();
     if (lk !== lisK) { lisK = lk; $('arLista').innerHTML = ids.map(id => `<div class="arVoce"><button type="button" data-arsel3="${id}" aria-expanded="${id === arSel}"><b>${esc(nomeSel(id))}</b><span data-mt="${id}"></span></button><small class="arAvv" data-av="${id}" hidden></small>${id === arSel ? `<div class="arEd" data-ed="${id}">${editor(id)}</div>` : ''}</div>`).join(''); }
     ids.forEach(id => { const m = $('arLista').querySelector(`[data-mt="${id}"]`), a = $('arLista').querySelector(`[data-av="${id}"]`), t = avv(id); if (m) m.textContent = misTxt(id); if (a) { a.textContent = t; a.hidden = !t; } });
-    pan.hidden = S.vista3 !== 'ar';
+    pan.hidden = S.vista3 !== 'ar'; $('sottoV').hidden = pan.hidden;
     if (kk !== panK) { panK = kk; pan.innerHTML = `<div class="arPanT"><b>${esc(pid === 'stanza' ? 'Dimensioni della stanza' : nomeSel(pid))}</b><small>mm</small>${arSel ? '<button type="button" data-arsel3="" aria-label="Chiudi">✕</button>' : ''}</div><div class="arEd" data-ed="${pid}">${editor(pid)}</div>`; }
     else if (pid !== 'stanza') pan.querySelector('.arPanT b').textContent = nomeSel(pid);
     document.querySelectorAll('[data-ardim]').forEach(b => { const [l, p] = b.dataset.ardim.split('x').map(Number); b.setAttribute('aria-pressed', Math.round(stM.sL * 1000) === l && Math.round(stM.sP * 1000) === p); });
@@ -2492,14 +2650,14 @@ const V3 = (() => { try {
   const suCampo = e => { const k = e.target.dataset.cam, ed = e.target.closest('.arEd'); if (!k || !ed) return; const id = ed.dataset.ed, conf = e.type === 'change'; cancelAnimationFrame(camRaf); if (conf) { scriviCampo(id, k, e.target.value, true); const c = campiDi(id).find(q => q[0] === k); if (c) e.target.value = Math.round(c[2]); } else if (e.target.type === 'number') camRaf = requestAnimationFrame(() => scriviCampo(id, k, e.target.value, false)); };
   const chiaveQuota = (id, q) => id === 'mobile' ? 'm' + q : !eSup(id) ? q : q === 'L' && /-(sx|dx)$/.test(id) ? 'sP' : 's' + q;
   function suTasto(e) { const b = e.target.closest('button'); if (!b) return; const q = b.dataset;
-    if (q.arsel3 != null) { arMsg(''); arSeleziona(q.arsel3 === arSel ? '' : q.arsel3); inquadra(arSel); if (arSel && !box.contains(b) && !pan.contains(b)) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (q.arsel3 != null) { arMsg(''); arSeleziona(q.arsel3 === arSel ? '' : q.arsel3); inquadra(arSel); if (arSel && !box.contains(b) && !pan.contains(b)) su3D(); }
     if (q.argira) { giraArredo(q.argira); arInfo(); }
     if (q.arcopia) { duplica(q.arcopia); arInfo(); inquadra(arSel); render(); }
     if (q.artogli) cancella(q.artogli);
     if (q.arannulla) annullaOra();
     if (q.ardim) { const [l, p] = q.ardim.split('x').map(Number); S.arMis = Object.assign({}, S.arMis, { sL: l, sP: p }); salva(); arMsg(''); arCostruisci(); arInfo(); vistaAR(true); render(); }
     if (q.aragg === 'mobile') { S.arMis = Object.assign({}, S.arMis, { mVia: false }); S.arSu = {}; salva(); arMsg(''); arCostruisci(); arSeleziona('mobile'); inquadra(arSel); return; }
-    if (q.aragg) { aggiungiArredo(q.aragg); arInfo(); inquadra(arSel); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (q.aragg) { aggiungiArredo(q.aragg); arInfo(); inquadra(arSel); su3D(); }
     if (q.arsu) arMettiSu(q.di, q.arsu);
     if (q.q) { const el = pan.querySelector(`[data-cam="${chiaveQuota(arSel, q.q)}"]`); if (el) { el.focus(); el.select(); } else arMsg(''); } }
   pan.addEventListener('input', suCampo); pan.addEventListener('change', suCampo); pan.addEventListener('click', suTasto); box.addEventListener('click', suTasto);
@@ -2509,7 +2667,7 @@ const V3 = (() => { try {
     if (!grp) return null;
     parti.forEach((o, i) => { o.userData.ip = i; });
     sigleSp.forEach(({ sp, o, off }) => { sp.userData = { sigla: true, di: o.userData.ip, off: off.toArray() }; });
-    const c = grp.clone(true); c.visible = true;
+    const c = grp.clone(true); c.visible = true; c.traverse(o => { if (o.userData.z0 != null) o.position.z = o.userData.z0; });
     c.children.forEach(o => { const u = o.userData; if (u && u.base) o.position.set(u.base.x, u.base.y, u.base.z); });
     const via = [], sig = []; c.traverse(o => { if (o.isSprite) (o.userData.sigla ? sig : via).push(o); if (o.isMesh) o.castShadow = true; }); [...via, ...sig].forEach(o => o.parent.remove(o));
     const w = appoggia(c); sig.forEach(o => c.add(o)); // le sigle non contano nelle misure d'ingombro
@@ -3073,6 +3231,7 @@ const V3 = (() => { try {
   $('arVista').addEventListener('change', e => {
     if (e.target.id === 'arEspl') { arAccendi(e.target.checked); return; }
     if (e.target.dataset.vis) { S.vis = Object.assign({}, S.vis, { [e.target.dataset.vis]: e.target.checked }); salva(); aggiorna(); arMostra(); return; }
+    if (e.target.id === 'arSera') { S.arSera = e.target.checked; salva(); luciStanza(); render(); return; }
     if (e.target.id === 'arCasse') S.arCasse = e.target.checked; else if (e.target.id === 'arAmp') S.arAmp = e.target.checked; else return;
     salva(); arVisibili(); render();
   });
@@ -3095,7 +3254,7 @@ const V3 = (() => { try {
   window.__parti = () => parti;
   window.__partiXo = () => partiXo;
   return { costruisci: p => { try { costruisci(p); crossoverXo(DIST); arDopo(); } catch (e) { console.error(e); } }, finitura: () => { try { finitura(); } catch (e) { console.error(e); } },
-    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, amp: V => { try { costruisciAmp(V); arDopo(); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; if (S.vista3 === 'amp') ampPrimo = true; if (S.vista3 === 'ar' && !arPrimo) { modo(); return; } if (S.vista3 === 'ar') arPrimo = false; modo(); if (S.vista3 === 'xo' || true) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
+    crossover: D => { try { crossoverXo(D); } catch (e) { console.error(e); } }, amp: V => { try { costruisciAmp(V); arDopo(); } catch (e) { console.error(e); } }, modo: () => { try { if (S.vista3 === 'xo') xoPrimo = true; if (S.vista3 === 'amp') ampPrimo = true; const q = inCassa() ? 'cassa' : S.vista3, stessa = q === ultimaV; ultimaV = q; modo(); if (!stessa) { vistaIniziale(); render(); } } catch (e) { console.error(e); } }, sel: r => { try { selXo(r); render(); } catch (e) {} } };
   } catch (e) { console.warn('V3', e && e.stack);
     const m = document.getElementById('v3dmsg') || document.createElement('div');
     m.id = 'v3dmsg'; m.textContent = 'Il 3D non è disponibile su questo dispositivo: tutti i calcoli e i disegni funzionano lo stesso.';
@@ -3223,7 +3382,9 @@ const INFO = {
   ampTipo: 'Adatti al progetto mostra solo gli apparecchi giusti per questo altoparlante e per come vuoi amplificarlo. Gli altri tipi mostrano tutta la categoria, con il giudizio sulla potenza.',
   ampOrd: 'Il più adatto prima mette in alto quelli con la potenza più vicina all\'ideale; puoi ordinare anche per prezzo o potenza.',
   d_watt: 'La potenza continua (RMS) che l\'altoparlante regge, dalla sua scheda. Serve per consigliare l\'amplificatore giusto.',
-  vista3: 'Cassa e altoparlanti: il 3D di tutto il progetto. Solo crossover: la basetta del filtro con i pezzi veri, le sigle (L1 bobine, C1 condensatori, R1 resistenze), lo schema elettrico e la lista dei componenti con codici e prezzi.',
+  vista3L: 'Le cinque schede. Costruisci: un passo alla volta, dall\'altoparlante alla finitura. Crossover: la basetta del filtro con i pezzi veri, lo schema e la lista dei componenti. Ampli: quale amplificatore serve e quali vanno bene. Stanza: casse e amplificatore nella tua stanza, anche con la fotocamera. Progetto: risposta, misure, taglio, imbottitura, spesa e montaggio.',
+  ariaF: 'Muovi la frequenza. Nella cassa i puntini sono l\'aria: arancio compressa, blu dilatata. Cono e condotto si muovono come dicono i dati del tuo altoparlante, al volume massimo pulito, rallentati e un po\' ingranditi. All\'accordo il cono quasi si ferma e lavora il condotto. Nella stanza le onde hanno la lunghezza vera e rimbalzano sui muri; la mappa mostra dove i bassi sono forti (arancio) o deboli (blu). Calcolo semplificato: non conta i mobili.',
+  arSera: 'Abbassa la luce della stanza e accende una luce calda dietro il mobile, per vedere come sta l\'impianto di sera.',
   adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
   fullHp: 'Di partenza è acceso un 2° ordine Linkwitz-Riley; puoi cambiarlo o scegliere Nessuno. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
   fullFc: 'Lascia vuoto per il valore automatico (1,3 volte la Fs, almeno 80 Hz). Con un sub usa lo stesso taglio del suo passa basso.',
@@ -3258,6 +3419,8 @@ const NOVITA = [
   { k: 'nCasse', dove: '#ampNumT', area: '#ampCasse' },
   { k: 'nCasseAr', dove: '#arNumT', area: '#arNum' },
   { k: 'arStanza', dove: '#arStT', area: '#arStili' },
+  { k: 'aria', dove: '#aria', area: '#aria' },
+  { k: 'arSera', dove: '#arSeraL', area: '#arSeraL' },
   { k: 'arDim', dove: '#arPan .arPanT b', area: '#arPan', ar: true },
   { k: 'arLista', dove: '#arLisT', area: '#arLista, #v3d' },
   { k: 'arAgg', dove: '#arAggT', area: '#arAgg' },
@@ -3282,12 +3445,50 @@ let novTimer = 0;
 new MutationObserver(() => { if (!novTimer) novTimer = requestAnimationFrame(() => { novTimer = 0; segnaNovita(); }); }).observe(document.body, { childList: true, subtree: true });
 segnaNovita();
 
+// il 3D sta fermo in cima: per rivederlo si torna su
+function su3D() { if (scrollY > 8) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+// ---------- Titolo sul palco, passi e sezioni del progetto ----------
+function titoli() {
+  const v = document.body.dataset.v || 'cassa', sub = S.sezione === 'sub', mis = P ? `${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm` : '';
+  const a = AMPV && AMPV.sel && AMPV.sel.a, st = Stanze.S[S.arSt] || Stanze.S.salotto, f3 = P ? $('kfig').querySelectorAll('b')[2] : null;
+  const scende = f3 && /\d/.test(f3.textContent) ? `, scende a ${f3.textContent}` : '';
+  const T1 = { cassa: sub ? 'Il tuo sub' : 'La tua cassa', xo: 'Il crossover', amp: 'L\'amplificatore', ar: 'La tua stanza', prog: 'Il tuo progetto' }[v];
+  const T2 = { cassa: P ? `${n0(P.vNet)} litri${scende}, ${mis}` : 'Scegli un altoparlante per cominciare', xo: DIST && DIST.righe && DIST.righe.length ? `${DIST.righe.length} ${DIST.righe.length === 1 ? 'componente' : 'componenti'} sulla basetta` : 'Nessun filtro passivo in questo progetto', amp: a ? `${a.m} ${a.n}` : 'Scegline uno dalla lista', ar: `${st.nome}${S.arSera ? ', luci della sera' : ''}`, prog: P ? `${P.d && P.d.nome ? P.d.nome + ', ' : ''}${mis}` : 'Con il solo tweeter non c\'è una cassa: aggiungi un altro altoparlante in Costruisci' }[v];
+  if ($('titolo').textContent !== T1) $('titolo').textContent = T1; if ($('sotto').textContent !== T2) $('sotto').textContent = T2;
+}
+const PASSI = [['sezioneBox', 'Progetto'], ['formDrv', 'Altoparlante'], ['spazio', 'Misure'], ['form', 'Suono'], ['finituraBox', 'Aspetto']];
+function passo(n, su) {
+  const vis = PASSI.map((p, i) => i).filter(i => !$(PASSI[i][0]).hidden); if (!vis.includes(n)) n = vis.reduce((x, i) => i <= n ? i : x, vis[0]);
+  S.passo = n; PASSI.forEach(([id], i) => $(id).classList.toggle('fuoriPasso', i !== n));
+  $('passiBar').innerHTML = vis.map(i => `<button type="button" data-passo="${i}" aria-pressed="${i === n}">${PASSI[i][1]}</button>`).join('');
+  const b = $('passiBar').querySelector('[aria-pressed=true]'); if (b) $('passiBar').scrollLeft = b.offsetLeft - $('passiBar').clientWidth / 2 + b.offsetWidth / 2;
+  const k = vis.indexOf(n); $('indietro').hidden = k <= 0; $('avanti').textContent = k < vis.length - 1 ? 'Avanti' : 'Vedi il progetto'; $('avanti').dataset.a = k < vis.length - 1 ? vis[k + 1] : 'prog'; $('indietro').dataset.a = vis[k - 1];
+  const c = $('drvChips'); c.hidden = S.sezione !== 'comp' || S.comp.length < 2; if (!c.hidden) c.innerHTML = S.comp.map((q, i) => `<button type="button" data-comp="${i}" aria-pressed="${i === S.compSel}">${RUOLI[q.ruolo]}</button>`).join('');
+  if (su) { salva(); const y = document.querySelector('.foglio').getBoundingClientRect().top + scrollY; if (scrollY > y) window.scrollTo({ top: Math.max(0, y - 90) }); }
+}
+$('passiBar').addEventListener('click', e => { const b = e.target.closest('[data-passo]'); if (b) passo(+b.dataset.passo, true); });
+$('avanti').addEventListener('click', e => { const q = e.currentTarget.dataset.a; if (q === 'prog') { document.querySelector('#vista3 [data-v=prog]').click(); return; } passo(+q, true); });
+$('indietro').addEventListener('click', e => passo(+e.currentTarget.dataset.a, true));
+$('drvChips').addEventListener('click', e => { const b = e.target.closest('[data-comp]'); if (b) { selezionaComp(+b.dataset.comp); passo(1); } });
+// una scheda toccata, o un altoparlante aggiunto, porta alla scelta del modello
+document.addEventListener('click', e => { if (e.target.closest('#compLista .compCard') && !e.target.closest('button,input,select,label,.bande')) passo(1, true); });
+$('compAdd').addEventListener('change', () => { if (S.comp[S.compSel] && !S.comp[S.compSel].d.nome) passo(1, true); });
+const SEZIONI = ['risposta', 'misure', 'taglio', 'imbottitura', 'acquisti', 'montaggio'];
+function setSezione(id) {
+  if (!SEZIONI.includes(id)) id = 'risposta'; S.sezP = id;
+  document.querySelectorAll('#prog>section').forEach(s => s.classList.toggle('attiva', s.id === id));
+  document.querySelectorAll('nav.scroll a').forEach(l => { const q = l.hash.slice(1) === id; if (q) { l.setAttribute('aria-current', 'true'); const n = l.parentElement; n.scrollLeft = l.offsetLeft - n.offsetLeft - n.clientWidth / 2 + l.offsetWidth / 2; } else l.removeAttribute('aria-current'); });
+}
+document.querySelector('nav.scroll').addEventListener('click', e => { const l = e.target.closest('a'); if (!l) return; e.preventDefault(); setSezione(l.hash.slice(1)); salva(); });
+new MutationObserver(() => { titoli(); passo(S.passo || 0); }).observe($('kfig'), { childList: true, attributes: true });
+new MutationObserver(titoli).observe($('ampDati'), { childList: true });
+$('arVista').addEventListener('click', () => setTimeout(titoli)); $('arVista').addEventListener('change', () => setTimeout(titoli));
+
 // ---------- Cosa vedere: cassa o solo crossover ----------
 function vista3() {
-  const v = ['xo', 'amp', 'ar'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp', ar = v === 'ar';
+  const v = ['xo', 'amp', 'ar', 'prog'].includes(S.vista3) ? S.vista3 : 'cassa', xo = v === 'xo', am = v === 'amp', ar = v === 'ar';
   document.querySelectorAll('#vista3 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
-  $('vbarCassa').hidden = v !== 'cassa'; $('xoVista').hidden = !xo; $('ampVista').hidden = !am; $('arVista').hidden = !ar;
-  document.querySelectorAll('.viewer > :not(.vista3d):not(#xoVista):not(#ampVista):not(#arVista)').forEach(el => { el.classList.toggle('nascostoXo', v !== 'cassa'); });
+  document.body.dataset.v = v; $('xoVista').hidden = !xo; $('ampVista').hidden = !am; $('arVista').hidden = !ar;
   const sposta = (sez, posto, dentro) => {
     const two = document.querySelector('#' + sez + ' .two') || $(posto).querySelector('.two');
     if (dentro && two.parentElement !== $(posto)) $(posto).append(two);
@@ -3298,8 +3499,12 @@ function vista3() {
   if (!xo) { $('xoSel').hidden = true; V3.sel(null); }
   V3.modo();
   if (am && P) amplificatore();
+  if (v === 'prog') setSezione(S.sezP);
+  titoli();
 }
-$('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); if (S.vista3 !== 'cassa') window.scrollTo({ top: $('v3d').getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' }); });
-document.addEventListener('click', e => { const r = e.target.closest('tr[data-ref], li[data-ref]'); if (!r || e.target.closest('a')) return; V3.sel(r.dataset.ref); if (S.vista3 === 'xo') $('v3d').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+$('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); window.scrollTo({ top: 0 }); });
+document.addEventListener('click', e => { const r = e.target.closest('tr[data-ref], li[data-ref]'); if (!r || e.target.closest('a')) return; V3.sel(r.dataset.ref); if (S.vista3 === 'xo') su3D(); });
+if (!S.arSt) S.arSt = 'salotto';
+passo(S.passo || 0);
 vista3();
 }

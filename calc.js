@@ -1229,7 +1229,34 @@
     return { f3: Math.round(f3), db, R: +R.toFixed(2), L: +L.toFixed(2) };
   }
 
-  const api = { distinta, scegliPezzo, bsc, CATALOGO: { BOB, CON, ELE, RES }, rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
+  // ---------- Moto di cono e aria a una frequenza ----------
+  // Stesso circuito equivalente delle risposte, risolto come numeri complessi (parte reale e immaginaria = ampiezza e fase).
+  // ud = volume spinto dal cono dentro la camera accordata (o dentro la cassa chiusa), up = volume che esce dal condotto o dai radiatori.
+  // Il livello è il più alto "pulito": cono entro Xmax dall'accordo in su e aria nel condotto entro la velocità massima scelta.
+  function motoGrezzo(p, f) {
+    const cx = (re, im) => ({ re, im: im || 0 }), sm = (a, b) => cx(a.re + b.re, a.im + b.im), ml = (a, b) => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+    const dv = (a, b) => { const q = b.re * b.re + b.im * b.im; return cx((a.re * b.re + a.im * b.im) / q, (a.im * b.re - a.re * b.im) / q); };
+    const d = p.d, al = p.al, s = cx(0, f / d.fs), tipo = p.bp ? 'passabanda' : p.port ? 'reflex' : al.rad ? 'radiatore' : 'chiusa';
+    let Zd = sm(sm(cx(1 / d.qts), s), dv(cx(1), s)); const Cab = (p.bp ? al.vf : al.vb) / d.vas, Zc = dv(cx(1), ml(s, cx(Cab)));
+    if (p.bp) Zd = sm(Zd, dv(cx(1), ml(s, cx(al.vr / d.vas))));
+    if (tipo === 'chiusa') { const x = dv(dv(cx(1), sm(Zd, Zc)), s); return { tipo, xd: x, up: cx(0), c: x }; }
+    const wb = al.fb / d.fs, Cap = al.rad ? al.rad.delta * Cab : 0, Ceq = Cap ? Cab * Cap / (Cab + Cap) : Cab, Map = 1 / (wb * wb * Ceq);
+    // perdite come nelle risposte: fughe d'aria QL 7 nel reflex, attrito del radiatore o del condotto negli altri
+    let Zp = ml(s, cx(Map)), Zb = Zc; if (Cap) Zp = sm(sm(Zp, cx(Math.sqrt(Map / Cap) / 5)), dv(cx(1), ml(s, cx(Cap)))); else if (p.bp) Zp = sm(Zp, cx(wb * Map / 10));
+    else { const RL = cx(7 / (wb * Cab)); Zb = dv(ml(Zc, RL), sm(Zc, RL)); }
+    const Zpar = dv(ml(Zb, Zp), sm(Zb, Zp)), Ud = dv(cx(1), sm(Zd, Zpar)), pr = ml(Ud, Zpar), xd = dv(Ud, s), up = dv(dv(pr, Zp), s), c = dv(dv(pr, Zc), s);
+    return { tipo, xd, up, c };
+  }
+  function moto(p, f) {
+    const mod = z => Math.hypot(z.re, z.im), da = p.al.fb ? p.al.fb : 20; let mx = 0, vx = 0;
+    let sp = 0; if (p.port) sp = p.port.tipo === 'slot' ? p.slotH * p.int.W / 100 : p.fori.tubi.reduce((t, q) => t + Math.PI * p.port.dia * p.port.dia / 400, 0); else if (p.al.rad) sp = p.al.rad.n * p.al.rad.sd;
+    for (let i = 0; i <= 60; i++) { const q = da * Math.pow(Math.max(200, da * 2) / da, i / 60), g = motoGrezzo(p, q); mx = Math.max(mx, mod(g.xd)); if (p.port) vx = Math.max(vx, 2 * Math.PI * q * mod(g.up) * p.d.sd / sp / 1000); }
+    const k = Math.min(p.d.xmax / mx, vx ? (p.port.vmax || 17) / vx : 1e9), m = motoGrezzo(p, f), sc = (z, q) => ({ re: z.re * q, im: z.im * q });
+    const xp = sp ? sc(m.up, k * p.d.sd / sp) : { re: 0, im: 0 };
+    return { tipo: m.tipo, xd: sc(m.xd, k), xp, sp, xdMax: mod(m.xd) * k, xpMax: mod(xp), v: 2 * Math.PI * f * mod(xp) / 1000, comp: sc(m.c, k), fb: p.al.fb || 0 };
+  }
+
+  const api = { moto, distinta, scegliPezzo, bsc, CATALOGO: { BOB, CON, ELE, RES }, rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
     velocita, fbOttimale, progetta, cameraMid, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
   if (typeof module !== 'undefined') module.exports = api; else g.Calc = api;
 })(this);
