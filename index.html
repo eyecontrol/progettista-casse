@@ -190,6 +190,52 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
 .ariaInfo p{margin:0;background:#0c313cd9;color:#fff;border-radius:16px;padding:8px 14px;font-size:14px;font-weight:600;line-height:1.35;text-align:center;font-variant-numeric:tabular-nums}
 .ariaInfo .seg{pointer-events:auto;background:#0c313cd9;border-radius:22px}.ariaInfo .seg button{color:#fff;min-height:44px;font-size:14px}.ariaInfo .seg button[aria-pressed=true]{background:#fff;color:#12333d}
 .tondo[aria-pressed=true]{background:#fff;color:#1d4c5a}
+/* ---- impaginazione: etichette, interruttori, bollini, menu ---- */
+.nw{white-space:nowrap}
+.xoVista{overflow-wrap:break-word}
+.foglio label>span,.ctrl label span,.spazio label span,.arEd label span,.card label span{display:block;min-height:22px;line-height:22px;margin-bottom:4px;overflow-wrap:normal}
+.foglio label span.nw{display:inline;margin:0;font:inherit;color:inherit}
+.foglio label span.nuovo{display:inline-block;margin:0;color:#fff;font-size:12px;line-height:1.35}
+.nuovo{margin:0;padding:2px 9px 3px;position:relative;top:-1px}.ibtn{margin:0 4px 0 6px}
+.nuovoRiga{line-height:1;margin-bottom:2px}
+.foglio .chk{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;padding:5px 0;cursor:pointer;line-height:1.35}
+.foglio .chk>span{display:block;margin:0;font-size:15.5px;line-height:1.35;color:var(--ink)}
+.foglio .chk+.info{margin-top:0}
+.flags{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.flags .chk:has(.nuovo){grid-column:1/-1}
+select{appearance:none;-webkit-appearance:none;padding-right:32px;white-space:nowrap;overflow:hidden;background-repeat:no-repeat;background-position:right 11px center;background-size:12px 8px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.500 1.500 6 6l4.500-4.500' fill='none' stroke='%237b8a8e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.seg{flex-wrap:wrap}.seg button{white-space:nowrap;text-align:center}
+.nCasse .seg{display:flex;width:max-content}.nCasse .seg button{flex:0 0 48px}
+#passiBar button{padding:7px 10px}
+nav.scroll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}nav.scroll a{padding:9px 4px}
+.compCard{position:relative;display:block}.compCard .x{position:absolute;top:8px;right:8px;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;background:var(--campo)}
+.compCard .ruolo,.compCard .nm{padding-right:44px}
+.compCard .bande{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px;position:relative}.compCard .bande>.nuovoRiga,.compCard .bande>.info{grid-column:1/-1}
+.compCard label.mini select,.compCard label.mini input{padding-left:10px;font-size:15px}.compCard label.mini select{padding-right:26px;background-position:right 8px center}.compCard label.mini input::placeholder{font-size:14px}
+.compCard .bande{padding-bottom:0}.compCard .bande>.ibtn{position:absolute;top:0;right:0;margin:0}.compCard .bande:has(.nuovoRiga)>.nuovoRiga{padding-right:30px;min-height:22px}.compCard .bande:not(:has(.nuovoRiga)){padding-top:26px}.compCard .bande:not(:has(.nuovoRiga))::before{content:"Che parte del suono fa";position:absolute;left:0;top:1px;font-size:14px;font-weight:650}
+.arPanT{align-items:flex-start;gap:10px}.arPanT b{padding:6px 0 2px;line-height:1.25}.arPanT small{padding-top:10px}.arPanT .nuovo{font-weight:700}
+.arEd .g3{align-items:end}.arEd .seg:not(.arDim){flex-wrap:nowrap}.arEd .seg:not(.arDim) button{flex:1 1 auto;padding:7px 8px;font-size:14.5px}
+.arDim{flex-wrap:nowrap}.arDim button{padding:6px 2px;font-size:13.5px}
+.arBtn{align-items:center}.arBtn .ibtn{order:2;margin:0 6px}.arBtn #arAvvia{order:1;flex:1 1 calc(100% - 50px);min-height:52px}.arBtn #arPosti{order:3;flex:1 1 100%;min-height:48px}.arBtn .info{order:4}
+.flags:has(#arCasse){grid-template-columns:minmax(0,1fr)}label[for=libreria]{margin-top:12px}.g2,.g3{row-gap:12px}.two .card h3,.two .card h4{margin:20px 0 10px}#xo3{display:contents}#xo3[hidden]{display:none!important}.card>:first-child{margin-top:0}
+.arRiga .seg button{padding:7px 12px}
+#ampDati{display:contents}#ampPosto .two>.card{order:1}#ampPosto .ampL{order:2}#xoPosto .two>.card{order:-1}.two h3{margin:8px 0 0}label:has(#xoOrd){order:5}.two>p,#ampDati>p{margin:0}#ampDati .verdetto,#ampDati .ampScelta{margin:0}
+.kfig div{padding:13px 14px}.kfig b{white-space:nowrap}#imbDati .kfig,.wrap .kfig{gap:8px}#imbDati .kfig div{padding:11px 10px;display:flex;flex-direction:column;justify-content:space-between}#imbDati .kfig b{font-size:19px}#imbDati .kfig small{line-height:1.25}
+th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-space:nowrap}
+.bars div{grid-template-columns:8.6em minmax(0,1fr) 4.6em}
+@media(max-width:999px){#prog .wrap>.row button,#aggiorna,#liberaMis,#nuovoDrv,#salvaDrv{flex:1 1 calc(50% - 4px)}#prog .wrap>.row .pri{flex-basis:100%}#libreria{flex:1 1 100%!important}}
+@media(max-width:600px){
+ table.amp tr.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}table.amp tr.sel td{background:none}table.amp tr{grid-template-columns:auto auto 1fr auto;column-gap:10px;row-gap:2px;padding:11px 8px;margin-inline:-8px;border-radius:12px}table.amp.stack td{padding:0;font-size:14px;color:var(--mut);display:block}table.amp.stack td::before{display:none}
+ table.amp td:nth-child(1){grid-column:1/4;grid-row:1;font-size:16px;font-weight:650;color:var(--ink)}table.amp td:nth-child(6){grid-column:4;grid-row:1;text-align:right}table.amp td:nth-child(2){grid-row:2}table.amp td:nth-child(3){grid-row:2}table.amp td:nth-child(3)::after{content:" canali"}table.amp td:nth-child(4){grid-row:2}table.amp td:nth-child(5){grid-column:4;grid-row:2;text-align:right;color:var(--ink);font-weight:700}
+}
+@media(max-width:480px){
+ #passiBar{gap:0;justify-content:space-between}#passiBar button{flex:0 1 auto;padding:7px 8px;font-size:clamp(12.5px,3.65vw,15px)}
+ .foglio{padding-inline:12px}.spazio,.ctrl,.xoVista,.card{padding-inline:14px}.opz{padding-inline:14px}
+ .foglio select,.foglio input:not([type=range]):not([type=checkbox]){font-size:15px}.foglio select,.foglio input{padding-left:11px}.foglio select{padding-right:27px;background-position:right 9px center}
+ .ariaInfo{left:8px;right:8px}.ariaInfo .seg button{padding:7px 11px;font-size:13.5px}
+ .chartCard{padding:8px}.viaCard{padding:11px 12px}
+}
+@supports(-webkit-touch-callout:none){.foglio select,.foglio input{font-size:16px!important}}
+@media(min-width:1000px){nav.scroll{display:flex}nav.scroll a{padding-inline:8px;font-size:14.5px}#passiBar button{flex:1 1 auto}}
 /* fotocamera */
 #arOverlay{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;z-index:9999}
 #arOverlay[hidden]{display:none}
@@ -236,7 +282,7 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
      <div class="flags" id="arFlags"><label class="chk" id="arEsplL"><input type="checkbox" id="arEspl"> Esploso</label>
       <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label><label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label><label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label><label class="chk"><input type="checkbox" data-vis="viti"> Viti</label><label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label><label class="chk"><input type="checkbox" data-vis="sigle"> Sigle pannelli</label></div>
      <ul id="arDati" class="arDati"></ul>
-     <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR con la fotocamera</button><button type="button" id="arPosti">Rimetti a posto</button></div>
+     <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR</button><button type="button" id="arPosti">Rimetti a posto</button></div>
     </div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Costruisci".</p><div id="xoPosto"></div></div>
     <div class="spazio soloCassa" id="sezioneBox">
@@ -251,8 +297,8 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
      <div id="compBox" style="margin-top:10px">
       <div id="compLista" class="compLista"></div>
       <label style="margin-top:8px"><span>Aggiungi un altoparlante</span><select id="compAdd"><option value="">+ Aggiungi…</option></select></label>
-      <label class="chk" id="camereL" style="margin-top:8px"><input type="checkbox" id="camere" data-k="camere"> Cassa divisa: ogni altoparlante nella sua camera</label>
-      <label class="chk" id="impilaL"><input type="checkbox" id="impila" data-k="impila"> Casse separate impilabili: mid e tweeter in moduli sopra la cassa del woofer</label>
+      <label class="chk" id="camereL" style="margin-top:8px"><input type="checkbox" id="camere" data-k="camere"> Cassa divisa in camere</label>
+      <label class="chk" id="impilaL"><input type="checkbox" id="impila" data-k="impila"> Casse separate impilabili</label>
      </div>
     </div>
     <form class="ctrl soloCassa" id="formDrv" autocomplete="off">
@@ -273,7 +319,7 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
       <button type="button" id="nuovoDrv">Nuovo</button>
       <button type="button" id="salvaDrv">Salva</button>
      </div>
-     <label id="tipoFixL" style="margin-bottom:8px"><span>Tipologia (correggila se è sbagliata)</span><select id="tipoFix"><option value="sub">Subwoofer</option><option value="woofer">Woofer o mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
+     <label id="tipoFixL" style="margin-bottom:8px"><span>Tipologia</span><select id="tipoFix"><option value="sub">Subwoofer</option><option value="woofer">Woofer o mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
      <div class="row" id="cercaBox" hidden style="margin-bottom:8px">
       <input type="text" id="cercaModello" placeholder="Modello, es. Focal 46 KX 4" style="flex:1 1 180px">
       <button type="button" class="pri" id="cerca">Cerca dati</button>
@@ -306,7 +352,7 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
        <label><span>Re Ω</span><input type="number" step="any" id="d_re" data-d="re"></label>
        <label><span>Le mH</span><input type="number" step="any" id="d_le" data-d="le"></label>
        <label><span>SPL dB/1W</span><input type="number" step="any" id="d_spl" data-d="spl"></label>
-       <label><span>Potenza W RMS</span><input type="number" step="any" id="d_watt" data-d="watt"></label>
+       <label><span>Watt max</span><input type="number" step="any" id="d_watt" data-d="watt"></label>
        <label><span>Vol. driver L</span><input type="number" step="any" id="d_vd" data-d="vd" placeholder="auto"></label>
       </div>
       <label style="margin-top:8px"><span>Incolla qui la scheda tecnica, i valori vengono letti da soli</span><textarea id="incolla" placeholder="Fs 29.4 Hz  Qts 0.345  Vas 206 L ..."></textarea></label>
@@ -331,8 +377,8 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
       <label><span id="lH">Altezza</span><input type="number" inputmode="numeric" id="hFisso" data-k="hFisso"></label>
       <label><span id="lD">Profondità</span><input type="number" inputmode="numeric" id="dFisso" data-k="dFisso"></label>
      </div>
-     <label class="chk" id="adattaSpL"><input type="checkbox" id="adattaSp" data-k="adattaSp"> Tieni il suono adattando legno e imbottitura</label>
-     <label class="chk" id="ottimizzaL"><input type="checkbox" id="ottimizza" data-k="ottimizza"> Riporta al suono ottimale con una camera morta interna</label>
+     <label class="chk" id="adattaSpL"><input type="checkbox" id="adattaSp" data-k="adattaSp"> Adatta legno e imbottitura</label>
+     <label class="chk" id="ottimizzaL"><input type="checkbox" id="ottimizza" data-k="ottimizza"> Usa una camera morta interna</label>
      <p id="misNota" style="font-size:15px;margin:8px 0 6px"></p>
      <div class="row">
       <button type="button" class="pri" id="aggiorna">Aggiorna cassa</button>
@@ -369,8 +415,8 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
       <div class="g2">
        <label id="vbManL"><span>Volume netto L</span><input type="number" step="any" id="vbMan" data-k="vbMan" placeholder="auto"></label>
        <label id="fbManL"><span>Accordo Fb Hz</span><input type="number" step="any" id="fbMan" data-k="fbMan" placeholder="auto"></label>
-       <label><span>Velocità max condotto m/s</span><input type="number" step="any" id="vmax" data-k="vmax"></label>
-       <label><span>Foro terminale Ø mm</span><input type="number" step="any" id="terminale" data-k="terminale"></label>
+       <label><span>Aria max m/s</span><input type="number" step="any" id="vmax" data-k="vmax"></label>
+       <label><span>Foro attacchi mm</span><input type="number" step="any" id="terminale" data-k="terminale"></label>
       </div>
       <button type="button" id="resetMan" style="margin-top:8px">Torna ai valori automatici</button>
      </details>
@@ -472,9 +518,9 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
    </div>
    <div id="xo2" class="g2" style="margin-top:10px">
     <label><span id="lxoFc">Frequenza di taglio Hz</span><input type="number" id="xoFc" data-k="xoFc"></label>
-    <label>Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
-    <div id="xo3" class="g2" style="grid-column:1/-1">
-     <label>Taglio woofer → mid Hz<input type="number" id="xoFc1" data-k="xoFc1"></label>
+    <label style="grid-column:1/-1">Pendenza<select id="xoOrd" data-k="xoOrd"><option value="1">1° ordine</option><option value="lr2">2° Linkwitz-Riley</option><option value="bw2">2° Butterworth</option><option value="bw3">3° Butterworth</option></select></label>
+    <div id="xo3" class="g2">
+     <label>Woofer/mid Hz<input type="number" id="xoFc1" data-k="xoFc1"></label>
      <label class="midCampo" style="grid-column:1/-1">Midrange dall'archivio<select id="midLib"></select></label>
      <label class="midCampo">Mid Z Ω<input type="number" step="any" id="midZ" data-k="midZ"></label>
      <label class="midCampo">Mid SPL dB<input type="number" step="any" id="midSpl" data-k="midSpl"></label>
@@ -504,16 +550,16 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
    <div id="ampCasse" class="nCasse"><b id="ampNumT">Numero di casse</b><div class="seg"></div><p class="mut"></p></div>
    <h3>Quanto forte vuoi suonare</h3>
    <div class="g2">
-    <label><span>Dove</span><select id="ampUso" data-k="ampUso"><option value="">Come il progetto</option><option value="casa">Casa</option><option value="auto">Auto</option></select></label>
+    <label><span>Dove</span><select id="ampUso" data-k="ampUso"><option value="">Dal progetto</option><option value="casa">Casa</option><option value="auto">Auto</option></select></label>
     <label><span>Volume voluto</span><select id="ampSpl" data-k="ampSpl"><option value="basso">Tranquillo</option><option value="medio">Medio</option><option value="forte">Forte</option><option value="max">Molto forte</option></select></label>
     <label id="ampStanzaL"><span>Stanza m²</span><input type="number" inputmode="numeric" id="ampStanza" data-k="ampStanza"></label>
-    <label id="ampDistL"><span>Distanza d'ascolto m</span><input type="number" step="any" inputmode="decimal" id="ampDist" data-k="ampDist"></label>
+    <label id="ampDistL"><span>Ascolto a m</span><input type="number" step="any" inputmode="decimal" id="ampDist" data-k="ampDist"></label>
     <label><span>Cavo casse, m</span><input type="number" step="any" inputmode="decimal" id="cavoL" data-k="cavoL"></label>
-    <label id="ampConfL"><span>Come amplificare</span><select id="ampConf" data-k="ampConf"><option value="integrato">Un integrato</option><option value="prefin">Pre + finale</option><option value="biamp">Un finale per via</option><option value="attivo">DSP + finali, attivo</option></select></label>
+    <label id="ampConfL"><span>Schema</span><select id="ampConf" data-k="ampConf"><option value="integrato">Un integrato</option><option value="prefin">Pre + finale</option><option value="biamp">Un finale per via</option><option value="attivo">DSP + finali, attivo</option></select></label>
    </div>
    <h3>Cerca nella lista</h3>
    <div class="g2">
-    <label><span>Tipo</span><select id="ampTipo" data-k="ampTipo"><option value="adatti">Adatti al progetto</option><option value="integrato">Integrati</option><option value="finale">Finali</option><option value="sub">Per subwoofer</option><option value="auto">Per auto</option><option value="pre">Preamplificatori</option><option value="dsp">DSP</option><option value="tutti">Tutti</option></select></label>
+    <label><span>Tipo</span><select id="ampTipo" data-k="ampTipo"><option value="adatti">Adatti</option><option value="integrato">Integrati</option><option value="finale">Finali</option><option value="sub">Per subwoofer</option><option value="auto">Per auto</option><option value="pre">Preamplificatori</option><option value="dsp">DSP</option><option value="tutti">Tutti</option></select></label>
     <label><span>Marca</span><select id="ampMarca" data-k="ampMarca"></select></label>
     <label><span>Potenza minima W</span><input type="number" inputmode="numeric" id="ampPmin" data-k="ampPmin"></label>
     <label><span>Prezzo massimo €</span><input type="number" inputmode="numeric" id="ampEmax" data-k="ampEmax"></label>
@@ -547,8 +593,8 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798669633"></script>
-<script src="drivers.js?v=1798669633"></script>
+<script src="calc.js?v=1798670761"></script>
+<script src="drivers.js?v=1798670761"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -568,8 +614,8 @@ table.amp tr{cursor:pointer}table.amp tr.sel td{background:color-mix(in srgb,var
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798669633"></script>
-<script src="stanze.js?v=1798669633"></script>
-<script src="app.js?v=1798669633"></script>
+<script src="amp.js?v=1798670761"></script>
+<script src="stanze.js?v=1798670761"></script>
+<script src="app.js?v=1798670761"></script>
 </body>
 </html>

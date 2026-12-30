@@ -24,7 +24,7 @@ const DEF = {
 };
 // Finiture esterne: effetto (disegno), colore di base suggerito
 const FINITURE = {
-  tinta: { nome: 'Tinta unita (smalto)', col: '#1d1b19' },
+  tinta: { nome: 'Tinta unita', col: '#1d1b19' },
   rovere: { nome: 'Venatura rovere', col: '#b8915c' },
   noce: { nome: 'Noce', col: '#6b4423' },
   ciliegio: { nome: 'Ciliegio', col: '#9a4f2c' },
@@ -405,7 +405,7 @@ function aggiornaSezioni() {
   $('xoModoL').hidden = true;
   document.querySelectorAll('.midCampo, .twCampo').forEach(el => { el.hidden = comp; });
   if (comp) $('xo3').querySelector('label:not(.midCampo)').hidden = !(S.xoModo === '3vie' || (S.xoModo === 'solo' && DER.ruolo === 'mid'));
-  $('lnome').textContent = comp ? `Nome del ${RUOLI[S.comp[S.compSel].ruolo].toLowerCase()} (scrivilo se non è nell'archivio)` : 'Nome del subwoofer';
+  $('lnome').textContent = comp ? `Nome del ${RUOLI[S.comp[S.compSel].ruolo].toLowerCase()}` : 'Nome del subwoofer';
   const libere = Object.keys(VIE).filter(v => !S.comp.some(c => viaDi(c) === v));
   $('compAdd').innerHTML = '<option value="">+ Aggiungi…</option>' + (libere.length ? Object.entries(RUOLI).map(([r, n]) => `<option value="${r}">+ ${n}</option>`).join('') : '');
   $('compAdd').parentElement.hidden = $('compAdd').options.length < 2;
@@ -439,7 +439,7 @@ function riassuntoComp(c) {
 function renderComp() {
   if (S.sezione !== 'comp') { $('compLista').innerHTML = ''; return; }
   const xb = P && P.xo && P.xo.bande ? P.xo.bande : {};
-  const ph = (v, k) => xb[v] && xb[v][k] ? n0(xb[v][k]) : (k ? 'fino in cima' : 'dal fondo');
+  const ph = (v, k) => xb[v] && xb[v][k] ? n0(xb[v][k]) : (k ? 'max' : 'min');
   $('compLista').innerHTML = S.comp.map((c, i) => { const v = viaDi(c); return `<div class="compCard" role="button" tabindex="0" data-i="${i}" aria-selected="${i === S.compSel}">
     <div style="flex:1;min-width:0"><div class="ruolo">${RUOLI[c.ruolo]}${i === S.compSel ? ' · in modifica' : ''}</div><div class="nm">${esc(c.d.nome || 'Senza nome')}</div><div class="det">${esc(riassuntoComp(c))}</div>
     <div class="bande" data-nuovo-k="bande">
@@ -585,7 +585,7 @@ function ricalcola() {
   const fullR = S.xoModo === 'solo' && (DER.ruolo === 'full' || DER.ruolo === 'coax');
   $('xoFull').hidden = !fullR; $('fullFcL').hidden = S.fullHp === 'no' || !S.fullHp; $('bscDbL').hidden = !S.bsc;
   $('xo2').hidden = !vie && !solo; $('xo3').hidden = S.xoModo !== '3vie' && !(solo && DER.ruolo === 'mid');
-  $('lxoFc').textContent = S.xoModo === '3vie' ? 'Taglio mid → tweeter Hz' : solo ? (DER.ruolo === 'woofer' ? 'Taglio passa basso Hz' : DER.ruolo === 'mid' ? 'Taglio alto del mid Hz' : 'Taglio passa alto Hz') : 'Frequenza di taglio Hz';
+  $('lxoFc').textContent = S.xoModo === '3vie' ? 'Mid/tweeter Hz' : solo ? (DER.ruolo === 'woofer' ? 'Taglio passa basso Hz' : DER.ruolo === 'mid' ? 'Taglio alto del mid Hz' : 'Taglio passa alto Hz') : 'Frequenza di taglio Hz';
   if (DER.soloTw) { soloTweeter(); return; }
   modoSoloTweeter(false);
   const inp = input();
@@ -684,7 +684,7 @@ function disegnaTutto() {
 
   // Misure
   $('misTitolo').textContent = `${n0(p.ext.W)} × ${n0(p.ext.H)} × ${n0(p.ext.D)} mm fuori, ${n1(p.vReale)} L dentro`;
-  const vol = [['Aria utile', p.vNet, 1], ['Altoparlante', p.vDrv], ['Condotto', p.vPort], ['Rinforzo', p.vBrace]].filter(v => v[1] > 0.05);
+  const vol = [['Aria utile', p.vNet, 1], ['Altoparlante', p.vDrv], ['Condotto', p.vPort], ['Rinforzo e camere', p.vBrace]].filter(v => v[1] > 0.05);
   const mx = Math.max(...vol.map(v => v[1]));
   $('volumi').innerHTML = vol.map(([l, v, a]) => `<div><span>${l}</span><i class="${a ? 'a' : ''}" style="width:${(v / mx * 100).toFixed(1)}%"></i><span class="n">${n1(v)} L</span></div>`).join('');
   $('misDati').innerHTML = `<table style="margin-top:14px">
@@ -740,7 +740,7 @@ function filtro(k, tipo, fc, f) {
   const s = cx(0, f / fc), [den, n] = denFiltro(k, s);
   return cdiv(tipo === 'hp' ? cpow(s, n) : UNO, den);
 }
-const PEND = { '1': '6 dB/ott (1° ordine)', lr2: '12 dB/ott (Linkwitz-Riley)', bw2: '12 dB/ott (Butterworth)', bw3: '18 dB/ott (Butterworth)', lr4: '24 dB/ott (Linkwitz-Riley)' };
+const PEND = { '1': '6 dB/ott (1° ordine)', lr2: '12 dB/ott (Linkwitz‑Riley)', bw2: '12 dB/ott (Butterworth)', bw3: '18 dB/ott (Butterworth)', lr4: '24 dB/ott (Linkwitz‑Riley)' };
 const chiaveOrd = o => Object.keys(Calc.xoFormule).find(k => Calc.xoFormule[k] === o) || 'lr2';
 // le vie del progetto: nome, banda, tipo di filtro, polarità, se ha sotto la curva della cassa
 function vieGrafico() {
@@ -825,7 +825,7 @@ function graf() {
     const X = fx(f), Y = fy(cl(lv)), ft = f >= 1000 ? (f / 1000).toFixed(1).replace('.', ',') + ' kHz' : Math.round(f) + ' Hz';
     s += `<line x1="${X}" x2="${X}" y1="${m.t}" y2="${H - m.b}" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="3 3"/>`;
     s += `<text x="${X}" y="${m.t + 12}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0e2129" stroke-width="3">INCROCIO ${i + 1}</text><text x="${X}" y="${m.t + 25}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" paint-order="stroke" stroke="#0e2129" stroke-width="3">${ft}</text>`;
-    s += `<circle cx="${X}" cy="${Y}" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="${X - 7}" y="${Y + 15}" text-anchor="end" font-size="10" font-weight="700" fill="${COL_VIA[vie[i].via]}" paint-order="stroke" stroke="#0e2129" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text><text x="${X + 7}" y="${Y + 15}" font-size="10" font-weight="700" fill="${COL_VIA[vie[i + 1].via]}" paint-order="stroke" stroke="#0e2129" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text>`;
+    s += `<circle cx="${X}" cy="${Y}" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="${X}" y="${Y + 18}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" paint-order="stroke" stroke="#0e2129" stroke-width="3">${lv.toFixed(0).replace('-', '−')} dB</text>`;
   }
   const f3 = P.al && P.al.curva.f3;
   if (f3) s += `<circle cx="${fx(f3)}" cy="${fy(-3)}" r="4" fill="#ffd27a"/><text x="${fx(f3) + 6}" y="${fy(-3) - 6}" font-size="10.5" font-weight="700" fill="#ffd27a" paint-order="stroke" stroke="#0e2129" stroke-width="3">F3 ${Math.round(f3)} Hz</text>`;
@@ -1046,7 +1046,7 @@ function htmlDistinta(D) {
    </ul>`;
 }
 function schemaRamo(r) {
-  const top = 34, bot = 140, step = 130, ink = 'var(--ink)';
+  const top = 34, bot = 140, step = 106, ink = 'var(--ink)';
   let x = 20, s = '';
   const box = (c, mx, my, vert) => {
     const w = vert ? 18 : 44, h = vert ? 44 : 18;
@@ -1054,7 +1054,7 @@ function schemaRamo(r) {
   };
   const lab = c => `${c.ref} ${valXo(c.tipo, c.com || c.v)}`;
   const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="2"/>`;
-  const txt = (tx, ty, t, a) => `<text x="${tx}" y="${ty}" font-size="12.5" font-weight="700" fill="${ink}"${a ? ' text-anchor="middle"' : ''}>${t}</text>`;
+  const txt = (tx, ty, t, a) => `<text x="${tx}" y="${ty}" font-size="14" font-weight="700" fill="${ink}"${a ? ' text-anchor="middle"' : ''}>${t}</text>`;
   r.el.forEach(c => {
     if (c.tipo === 'P') { // due pezzi in parallelo, in serie alla linea
       const a = c.sub[0], b = c.sub[1], y1 = top - 14, y2 = top + 22;
@@ -1077,10 +1077,10 @@ function schemaRamo(r) {
     }
   });
   s += line(x, top, x + 20, top);
-  s += `<rect x="${x + 20}" y="${top - 10}" width="80" height="${bot - top + 20}" rx="8" fill="var(--mdf)"/><text x="${x + 60}" y="${(top + bot) / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1612">${esc(r.carico)}</text>`;
+  s += `<rect x="${x + 20}" y="${top - 10}" width="74" height="${bot - top + 20}" rx="8" fill="var(--mdf)"/><text x="${x + 57}" y="${(top + bot) / 2 + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#1a1612">${esc(r.carico)}</text>`;
   s = `<text x="2" y="${top + 5}" font-size="14" fill="${ink}">+</text><text x="2" y="${bot + 5}" font-size="14" fill="${ink}">−</text>` + line(12, top, 20, top) + line(12, bot, x + 20, bot) + s;
-  const W = x + 110;
-  return `<div class="scroll"><svg viewBox="0 0 ${W} 175" style="width:100%;min-width:${Math.min(560, W)}px;max-width:${W * 1.3}px;height:auto">${s}</svg></div>`;
+  const W = x + 98;
+  return `<div class="scroll"><svg viewBox="0 0 ${W} 175" style="width:100%;max-width:${W * 1.3}px;height:auto">${s}</svg></div>`;
 }
 function bloccoXo() {
   if (!DIST) return '';
@@ -1254,7 +1254,7 @@ function amplificatore() {
   el.innerHTML = `<p class="big">${sel ? `Consigliato: ${nome(sel)}` : 'Nessun amplificatore della lista va bene'}</p>
    ${verdetto(sel, vieAlte)}
    <div class="warn" style="background:var(--pan);color:var(--ink);border:1px solid var(--line)"><b>Potenza giusta.</b> Per arrivare a circa ${n0(spl)} dB ${uso === 'auto' ? 'in auto' : `a ${n1(dist)} m in una stanza di ${n0(num(S.ampStanza) || 20)} m²`} con ${sub ? 'questo sub' : 'queste casse'} (sensibilità ${n1(sens)} dB${num(d.spl) ? '' : ', stimata dai parametri'}${P.xo && P.xo.bsc ? ', già tolti i dB della compensazione baffle' : ''}) servono circa <b>${n0(nec.w)} W</b> per cassa con ${nC === 1 ? 'una cassa' : nC + ' casse'}, margine per i picchi compreso.
-    ${pe ? `L'altoparlante regge ${n0(pe)} W RMS: l'ideale è un amplificatore tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b> su ${n0(z)} Ω. Un po' più potente dell'altoparlante va bene: un amplificatore che non arriva in distorsione è più sicuro di uno piccolo spinto al massimo.` : `Non conosco la potenza che regge l'altoparlante: scrivila in "Potenza W RMS" tra i dati dell'altoparlante per un consiglio più preciso. Intanto cerco tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b>.`}</div>
+    ${pe ? `L'altoparlante regge ${n0(pe)} W RMS: l'ideale è un amplificatore tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b> su ${n0(z)} Ω. Un po' più potente dell'altoparlante va bene: un amplificatore che non arriva in distorsione è più sicuro di uno piccolo spinto al massimo.` : `Non conosco la potenza che regge l'altoparlante: scrivila in "Watt max" tra i dati dell'altoparlante per un consiglio più preciso. Intanto cerco tra <b>${n0(iv.lo)} e ${n0(iv.hi)} W</b>.`}</div>
    <div class="ampScelta">${carta(migliore, 'Il migliore')}${qp && qp !== migliore ? carta(qp, 'Qualità/prezzo') : ''}${econ && econ !== migliore && econ !== qp ? carta(econ, 'Il più economico adatto') : ''}</div>
    ${conf === 'prefin' && pre ? `<p><b>Pre + finale.</b> Il preamplificatore (${link(pre)}, ${eur2(pre.a.eur)}) sceglie la sorgente e regola il volume; il finale dà solo la potenza. Collegali con un cavo RCA (o XLR se entrambi lo hanno). Totale ${eur2(pre.a.eur + (sel ? sel.a.eur : 0))}.</p>` : ''}
    ${vie && conf === 'biamp' ? `<p><b>Un finale per via (bi-amplificazione).</b> Il crossover passivo resta, ma va diviso in due: woofer e tweeter hanno ciascuno i suoi morsetti sul retro (due coppie, togli i ponticelli) e il loro finale. Woofer: ${sel ? link(sel) : '—'}. ${vieAlte.map(v => `${v.via}: servono circa ${n0(v.w)} W su ${n0(v.z)} Ω${v.amp ? `, per esempio ${link(v.amp)} (${eur2(v.amp.a.eur)})` : ''}.`).join(' ')} I finali devono avere lo stesso guadagno, o un controllo di livello.</p>` : ''}
@@ -1270,9 +1270,9 @@ function amplificatore() {
    <h3>Cavi</h3>
    <p>Per ${n1(lung)} m di cavo su ${n0(z)} Ω serve almeno ${n2(cv.serve)} mm²: <a href="${cv.c.url}" target="_blank" rel="noopener">${esc(cv.c.n)}</a> (${eur2(cv.c.eur)} al metro, ${n0(Math.ceil(lung) * nC)} m per ${nC === 1 ? 'una cassa' : nC + ' casse'}). Si perde ${n2(cv.perdita)} dB. Se vuoi un cavo più curato: <a href="${cv.alt.url}" target="_blank" rel="noopener">${esc(cv.alt.n)}</a> (${eur2(cv.alt.eur)} al metro).</p>
    ${alim ? `<h3>Alimentazione in auto</h3><p>L'amplificatore (${n0(wTot)} W RMS in tutto) assorbe fino a circa ${alim.I} A dalla batteria: cavo di alimentazione da <b>${alim.mm2} mm²</b> (fino a 5 m), fusibile da <b>${alim.fus} A</b> entro 30 cm dal polo positivo, massa corta sulla carrozzeria pulita dalla vernice. Kit adatto: <a href="${alim.kit.url}" target="_blank" rel="noopener">${esc(alim.kit.n)}</a> (${eur2(alim.kit.eur)})${alim.kit.fus ? '' : ', con il suo portafusibile: monta un fusibile da ' + alim.fus + ' A'}.</p>` : ''}
-   <h3>Tutti gli apparecchi (${lista.length})</h3>
-   <div class="scroll"><table class="stack amp"><thead><tr><th>Modello</th><th>Tipo</th><th class="n">Canali</th><th class="n">Per cassa</th><th class="n">Prezzo</th><th>Giudizio</th></tr></thead><tbody>${righe || '<tr><td colspan="6">Nessun apparecchio con questi filtri.</td></tr>'}</tbody></table></div>
-   <p class="mut">Prezzi IVA compresa di soundimports.eu e autogarsas.lt (dicembre 2026), spedizione esclusa: controllali prima di ordinare. Potenze RMS dichiarate dal costruttore, per ogni cassa da ${n0(z)} Ω quando sono ${nC}; * = a ${n0(z)} Ω stimata perché il negozio dà solo quella a 4 Ω. Tocca una riga per sceglierla e vederla nel 3D.</p>`;
+   <h3 class="ampL">Tutti gli apparecchi (${lista.length})</h3>
+   <div class="scroll ampL"><table class="stack amp"><thead><tr><th>Modello</th><th>Tipo</th><th class="n">Canali</th><th class="n">Per cassa</th><th class="n">Prezzo</th><th>Giudizio</th></tr></thead><tbody>${righe || '<tr><td colspan="6">Nessun apparecchio con questi filtri.</td></tr>'}</tbody></table></div>
+   <p class="mut ampL">Prezzi IVA compresa di soundimports.eu e autogarsas.lt (dicembre 2026), spedizione esclusa: controllali prima di ordinare. Potenze RMS dichiarate dal costruttore, per ogni cassa da ${n0(z)} Ω quando sono ${nC}; * = a ${n0(z)} Ω stimata perché il negozio dà solo quella a 4 Ω. Tocca una riga per sceglierla e vederla nel 3D.</p>`;
   $('ampStanzaL').hidden = $('ampDistL').hidden = uso === 'auto';
   $('ampConfL').hidden = uso === 'auto' || sub;
   grafAmp(vm);
@@ -1313,7 +1313,7 @@ function verdetto(sel, vieAlte) {
 }
 function grafAmp(vm) {
   const svg = $('ampGraf'); if (!svg || !vm) return;
-  const W = Math.max(320, svg.clientWidth || 600), H = 260, m = { l: 40, r: 12, t: 12, b: 30 };
+  const W = Math.max(320, svg.clientWidth || 600), H = 280, m = { l: 40, r: 12, t: W < 460 ? 44 : 28, b: 30 };
   const f0 = 15, f1 = 1000, fx = f => m.l + Math.log(f / f0) / Math.log(f1 / f0) * (W - m.l - m.r);
   const vals = vm.flatMap(r => [r.max, r.amp]).filter(v => v != null);
   const top = Math.ceil((Math.max(...vals) + 6) / 10) * 10, bot = top - 60;
@@ -1324,8 +1324,8 @@ function grafAmp(vm) {
   [20, 30, 50, 100, 200, 500, 1000].forEach(f => { s += `<line y1="${m.t}" y2="${H - m.b}" x1="${fx(f)}" x2="${fx(f)}" stroke="var(--line)"/><text x="${fx(f)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--mut)">${f}</text>`; });
   const lin = (k, col, dash, w, lab) => { const p = path(k); return p ? `<path d="${p}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>` : ''; };
   s += lin('xl', '#7f8c8d', '5 4', 2) + lin('term', '#c0392b', '5 4', 2) + lin('amp', '#2471a3', '5 4', 2) + lin('max', 'var(--acc)', '', 3.5);
-  const leg = [['var(--acc)', 'volume massimo'], ['#2471a3', 'amplificatore'], ['#c0392b', 'bobina'], ['#7f8c8d', 'corsa del cono']];
-  leg.forEach(([c, t], i) => { const x = m.l + 8 + i * Math.min(130, (W - m.l) / 4); s += `<rect x="${x}" y="${m.t + 4}" width="14" height="4" fill="${c}"/><text x="${x + 18}" y="${m.t + 10}" font-size="11" fill="var(--ink)">${t}</text>`; });
+  const righeL = W < 460 ? 2 : 4, leg = [['var(--acc)', 'volume massimo'], ['#2471a3', 'amplificatore'], ['#c0392b', 'bobina'], ['#7f8c8d', 'corsa del cono']];
+  leg.forEach(([c, t], i) => { const x = m.l + 8 + (i % righeL) * Math.min(130, (W - m.l) / righeL), yL = Math.floor(i / righeL) * 15; s += `<rect x="${x}" y="${8 + yL}" width="14" height="4" fill="${c}"/><text x="${x + 18}" y="${14 + yL}" font-size="11" fill="var(--ink)">${t}</text>`; });
   s += `<text x="${m.l + 4}" y="${H - m.b - 6}" font-size="11" fill="var(--mut)">dB</text><text x="${W - m.r - 2}" y="${H - m.b - 6}" font-size="11" text-anchor="end" fill="var(--mut)">Hz</text>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
 }
@@ -2449,7 +2449,7 @@ const V3 = (() => { try {
   function ariaCassa() { return ariaOn && inCassa() && !!grp && !!P && !!P.al && !document.body.classList.contains('soloTw'); }
   function ariaAttiva() { return ariaCassa() || (ondeOn && S.vista3 === 'ar'); }
   const fAria = () => Math.max(20, Math.min(200, +S.fAria || 40)), fas = (z, fi) => z.re * Math.cos(fi) - z.im * Math.sin(fi);
-  const info = document.createElement('div'); info.className = 'ariaInfo'; info.hidden = true; info.innerHTML = '<div class="seg" id="ondaModo"><button type="button" data-v="onda">Onda</button><button type="button" data-v="mappa">Mappa dei bassi</button></div><p aria-live="off"></p>'; box.append(info);
+  const info = document.createElement('div'); info.className = 'ariaInfo'; info.hidden = true; info.innerHTML = '<div class="seg" id="ondaModo"><button type="button" data-v="onda">Onda 2D</button><button type="button" data-v="vol">Onda 3D</button><button type="button" data-v="mappa">Mappa bassi</button></div><p aria-live="off"></p>'; box.append(info);
   const discoTex = (() => { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(q); })();
   const grpAria = new T.Group(); grpAria.visible = false; scene.add(grpAria);
   let punti3 = null, gusci = [], gA = null, pezziMossi = [];
@@ -2486,7 +2486,7 @@ const V3 = (() => { try {
   }
   function ariaTesto() {
     const f = fAria(), t = info.lastChild; let s;
-    if (S.vista3 === 'ar') { const l = ondaDati; s = `${n0(f)} Hz: onda lunga ${n1(343 / f)} m` + (l && l.dove ? `, ${l.dove} ${l.db > 1.5 ? 'più forte' : l.db < -1.5 ? 'più debole' : 'nella media'}${Math.abs(l.db) > 1.5 ? ` di ${n0(Math.abs(l.db))} dB` : ''}` : ''); }
+    if (S.vista3 === 'ar') { const l = ondaDati; const q = l ? Math.abs(l.db) : 0; s = `${n0(f)} Hz, onda di ${n1(343 / f)} m` + (l && l.dove ? `. ${l.dove[0].toUpperCase() + l.dove.slice(1)} ${q > 1.5 ? `${n0(q)} dB ${l.db > 0 ? 'in più' : 'in meno'}` : 'nella media'}` : ''); }
     else { const oltre = MO.xdMax > P.d.xmax * 1.08; s = `${n0(f)} Hz: il cono si muove di ±${n1(MO.xdMax)} mm` + (MO.tipo === 'reflex' || MO.tipo === 'passabanda' ? `, l'aria nel condotto di ±${n0(MO.xpMax)} mm (${n1(MO.v)} m/s)` : MO.tipo === 'radiatore' ? `, il radiatore di ±${n1(MO.xpMax)} mm` : '') + (oltre ? `. Troppo: il limite è ±${n1(P.d.xmax)} mm` : ''); }
     if (t.textContent !== s) t.textContent = s;
   }
@@ -2517,32 +2517,49 @@ const V3 = (() => { try {
   }
   const p3z0 = (q, G) => q.d ? G.zd + P.t + 3 : G.zR + 3, p3z1 = (q, G) => P.bp && !q.d ? G.zd - 3 : G.zF - G.tb - 3;
   // ---- Onde nella stanza: somma delle casse e delle immagini riflesse da pareti, pavimento e soffitto (rigide, senza mobili) ----
-  let onda = null, ondaDati = null; const ORE = 1.0, NX = 64, NZ = 56;
+  let onda = null, ondaDati = null; const ORE = 1.0, NX = 64, NZ = 56, COL_ONDA = 'vec3 blu = vec3(0.13,0.45,0.95), aran = vec3(1.0,0.42,0.16), bi = vec3(0.96,0.98,0.96);';
+  // il centro del cono di una cassa, nella stanza
+  function centroCassa(o) { const d = o.children[0].children.find(c => c.userData.nome === 'driver'), v = new T.Vector3(); o.updateMatrixWorld(true); if (d) d.getWorldPosition(v); else v.set(o.position.x, o.position.y + o.userData.dim.y / 2, o.position.z); return [v.x, v.y, v.z]; }
   function ondaCampo() {
-    const f = fAria(), k = 2 * Math.PI * f / 343, sp = arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(o => [o.position.x, o.position.y + o.userData.dim.y / 2, o.position.z]);
-    const x0 = -stM.sL / 2, A = stM.sL, B = stM.sP, C = stM.sH, key = [f, sp.flat().map(v => v.toFixed(2)), A, B, C, ARR.filter(o => /divano|poltrona/.test(o.userData.t) && o.visible).map(o => o.position.toArray().map(v => v.toFixed(2)))].join('|');
+    const f = fAria(), k = 2 * Math.PI * f / 343, sp = arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(centroCassa), hC = Math.min(1, ...arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(o => o.userData.dim.y));
+    const alt = sp.length ? sp.reduce((t, q) => t + q[1], 0) / sp.length : ORE, vol = S.ondaModo === 'vol';
+    const x0 = -stM.sL / 2, A = stM.sL, B = stM.sP, C = stM.sH, key = [f, vol, hC, sp.flat().map(v => v.toFixed(2)), A, B, C, ARR.filter(o => /divano|poltrona/.test(o.userData.t) && o.visible).map(o => o.position.toArray().map(v => v.toFixed(2)))].join('|');
     if (key === ondaK && onda) return; ondaK = key;
     const R = 0.84, asse = (v, L) => { const o = []; for (let n = -1; n <= 1; n++) for (let q = 0; q < 2; q++) o.push([(1 - 2 * q) * v + 2 * n * L, Math.pow(R, Math.abs(n - q) + Math.abs(n))]); return o; };
     const im = []; sp.forEach(([x, y, z]) => { const X = asse(x - x0, A), Z = asse(z - ZF, B), Y = [[y, 1], [-y, R], [2 * C - y, R]]; X.forEach(a => Z.forEach(b => Y.forEach(c => { const g = a[1] * b[1] * c[1]; if (g > 0.3) im.push(a[0], c[0], b[0], g); }))); });
-    const campo = (x, z) => { let re = 0, i2 = 0; for (let i = 0; i < im.length; i += 4) { const dx = x - im[i], dy = ORE - im[i + 1], dz = z - im[i + 2], r = Math.max(0.25, Math.sqrt(dx * dx + dy * dy + dz * dz)), g = im[i + 3] / r, a = k * r; re += g * Math.cos(a); i2 += g * Math.sin(a); } return [re, i2]; };
+    const campo = (x, y, z) => { let re = 0, i2 = 0; for (let i = 0; i < im.length; i += 4) { const dx = x - im[i], dy = y - im[i + 1], dz = z - im[i + 2], r = Math.max(0.25, Math.sqrt(dx * dx + dy * dy + dz * dz)), g = im[i + 3] / r, a = k * r; re += g * Math.cos(a); i2 += g * Math.sin(a); } return [re, i2]; };
     if (!onda || onda.A !== A || onda.B !== B) { if (onda) { scAR.remove(onda.o); onda.o.geometry.dispose(); }
       const ge = new T.PlaneGeometry(A - 0.04, B - 0.04, NX - 1, NZ - 1); ge.rotateX(-Math.PI / 2); ge.setAttribute('ri', new T.BufferAttribute(new Float32Array(NX * NZ * 2), 2));
-      const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { fi: { value: 0 }, mappa: { value: 0 } },
-        vertexShader: 'attribute vec2 ri; uniform float fi; uniform float mappa; varying float v; void main(){ float onda = ri.x*cos(fi) + ri.y*sin(fi); v = mix(clamp(onda,-1.6,1.6), length(ri), mappa); vec3 p = position; p.y += v * mix(0.13, 0.10, mappa); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
+      const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { fi: { value: 0 }, mappa: { value: 0 }, amp: { value: 0.08 } },
+        vertexShader: 'attribute vec2 ri; uniform float fi; uniform float mappa; uniform float amp; varying float v; void main(){ float onda = ri.x*cos(fi) + ri.y*sin(fi); v = mix(clamp(onda,-1.6,1.6), length(ri), mappa); vec3 p = position; p.y += v * amp; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
         fragmentShader: 'uniform float mappa; varying float v; void main(){ vec3 blu = vec3(0.13,0.45,0.95), aran = vec3(1.0,0.42,0.16), bi = vec3(0.96,0.98,0.96); vec3 c; float a; if (mappa > 0.5) { float q = clamp(v / 1.5, 0.0, 1.0); c = q < 0.5 ? mix(blu, bi, q*2.0) : mix(bi, aran, q*2.0-1.0); a = 0.72; } else { float q = clamp(abs(v), 0.0, 1.0); c = mix(bi, v > 0.0 ? aran : blu, smoothstep(0.0,0.6,q)); a = 0.10 + 0.50*q; } gl_FragColor = vec4(c, a); }' });
       const o = new T.Mesh(ge, mt); o.position.set(0, ORE, ZF + B / 2); o.renderOrder = 5; o.raycast = () => {}; scAR.add(o); onda = { o, A, B }; }
-    const at = onda.o.geometry.attributes.ri, ps = onda.o.geometry.attributes.position; let s = 0; for (let i = 0; i < ps.count; i++) { const q = campo(ps.getX(i) + A / 2, ps.getZ(i) + B / 2); at.array[i * 2] = q[0]; at.array[i * 2 + 1] = q[1]; s += q[0] * q[0] + q[1] * q[1]; }
-    const rms = Math.sqrt(s / ps.count) || 1; for (let i = 0; i < at.array.length; i++) at.array[i] /= rms; at.needsUpdate = true;
+    const at = onda.o.geometry.attributes.ri, ps = onda.o.geometry.attributes.position; let s = 0; for (let i = 0; i < ps.count; i++) { const q = campo(ps.getX(i) + A / 2, alt, ps.getZ(i) + B / 2); at.array[i * 2] = q[0]; at.array[i * 2 + 1] = q[1]; s += q[0] * q[0] + q[1] * q[1]; }
+    const rms = Math.sqrt(s / ps.count) || 1; for (let i = 0; i < at.array.length; i++) at.array[i] /= rms; at.needsUpdate = true; onda.o.position.y = alt; onda.o.material.uniforms.amp.value = Math.min(0.12, hC * 0.17); if (vol) ondaVolume(campo, rms, sp, f, A, B, C);
     const div = ARR.find(o => o.userData.t === 'divano' && o.visible) || ARR.find(o => o.userData.t === 'poltrona' && o.visible); ondaDati = null;
-    if (div && sp.length) { const q = campo(div.position.x + A / 2, div.position.z - ZF); ondaDati = { dove: div.userData.t === 'divano' ? 'sul divano' : 'sulla poltrona', db: 20 * Math.log10(Math.hypot(...q) / rms) }; }
+    if (div && sp.length) { const q = campo(div.position.x + A / 2, ORE, div.position.z - ZF); ondaDati = { dove: div.userData.t === 'divano' ? 'sul divano' : 'sulla poltrona', db: 20 * Math.log10(Math.hypot(...q) / rms) }; }
   }
-  function ondaPasso(fi) { ondaCampo(); onda.o.visible = true; onda.o.material.uniforms.fi.value = fi; onda.o.material.uniforms.mappa.value = S.ondaModo === 'mappa' ? 1 : 0; arOgg.forEach(w => { if (w.userData.tipo !== 'amp' && w.visible) coniDi(w.children[0].children, fi); }); }
+  // onda 3D: puntini in tutta la stanza (pressione punto per punto) e fronti sferici che partono dalle casse e toccano pareti, soffitto e pavimento
+  let vol3 = null;
+  function ondaVolume(campo, rms, sp, f, A, B, C) {
+    if (!vol3) { vol3 = new T.Group(); scAR.add(vol3); }
+    while (vol3.children.length) { const o = vol3.children[0]; vol3.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    const s = Math.cbrt(A * B * C / 4200), nx = Math.max(4, Math.round(A / s)), ny = Math.max(4, Math.round(C / s)), nz = Math.max(4, Math.round(B / s)), n = nx * ny * nz, pos = new Float32Array(n * 3), ri = new Float32Array(n * 2), R = rnd(31); let i = 0;
+    for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) for (let k = 0; k < nz; k++, i++) { const X = (x + 0.5 + (R() - 0.5) * 0.7) * A / nx, Y = (y + 0.5 + (R() - 0.5) * 0.7) * C / ny, Z = (k + 0.5 + (R() - 0.5) * 0.7) * B / nz, q = campo(X, Y, Z); pos[i * 3] = X - A / 2; pos[i * 3 + 1] = Y; pos[i * 3 + 2] = Z + ZF; ri[i * 2] = q[0] / rms; ri[i * 2 + 1] = q[1] / rms; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('ri', new T.BufferAttribute(ri, 2));
+    const pt = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { fi: { value: 0 }, px: { value: 1 } }, vertexShader: 'attribute vec2 ri; uniform float fi; uniform float px; varying float v; void main(){ v = clamp(ri.x*cos(fi) + ri.y*sin(fi), -1.4, 1.4); vec4 q = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = min(px * 0.02, px * (0.028 + 0.055 * abs(v)) / max(0.3, -q.z)); }', fragmentShader: 'varying float v; void main(){ ' + COL_ONDA + ' float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; float q = min(1.0, abs(v)); gl_FragColor = vec4(mix(bi, v > 0.0 ? aran : blu, smoothstep(0.05, 0.5, q)), (0.14 + 0.66 * q) * smoothstep(0.5, 0.32, r)); }' }));
+    pt.frustumCulled = false; pt.renderOrder = 5; vol3.add(pt);
+    const lam = 343 / f, diagS = Math.hypot(A, B, C), nF = Math.min(8, Math.ceil(diagS / lam) * 2);
+    sp.slice(0, 4).forEach(q => { for (let j = 0; j < nF; j++) { const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(j % 2 ? 0x2f86ff : 0xff7a33) }, a: { value: 0 }, lo: { value: V3n(-A / 2, 0, ZF) }, hi: { value: V3n(A / 2, C, ZF + B) } }, vertexShader: 'varying vec3 w; varying float f; void main(){ vec4 m = modelMatrix * vec4(position, 1.0); w = m.xyz; vec4 q = viewMatrix * m; f = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-q.xyz))); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float a; uniform vec3 lo; uniform vec3 hi; varying vec3 w; varying float f; void main(){ vec3 d = min(w - lo, hi - w); float m = min(d.x, min(d.y, d.z)); if (m < 0.0) discard; gl_FragColor = vec4(c, a * (0.05 + 0.55 * pow(f, 3.0) + 0.75 * smoothstep(0.05, 0.0, m))); }' });
+      const o = new T.Mesh(new T.SphereGeometry(1, 72, 40), m); o.position.set(q[0], q[1], q[2]); o.raycast = () => {}; o.frustumCulled = false; o.renderOrder = 6; o.userData = { j, nF, lam, diagS }; vol3.add(o); } });
+  }
+  function ondaPasso(fi) { ondaCampo(); const vol = S.ondaModo === 'vol'; onda.o.visible = !vol; if (vol3) { vol3.visible = vol; if (vol) vol3.children.forEach(o => { if (o.isPoints) { o.material.uniforms.fi.value = fi; o.material.uniforms.px.value = ren.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); return; } const u = o.userData, tot = u.nF * u.lam / 2, r = ((fi / 6.283 * u.lam + u.j * u.lam / 2) % tot + tot) % tot; o.visible = r > 0.05 && r < u.diagS; o.scale.setScalar(Math.max(0.01, r)); o.material.uniforms.a.value = Math.min(1, r * 3) * Math.max(0.18, 1 - r / u.diagS); }); } onda.o.material.uniforms.fi.value = fi; onda.o.material.uniforms.mappa.value = S.ondaModo === 'mappa' ? 1 : 0; arOgg.forEach(w => { if (w.userData.tipo !== 'amp' && w.visible) coniDi(w.children[0].children, fi); }); }
   // accende, spegne e tiene in ordine i comandi quando cambia scheda
   function ariaVista() {
     const v = S.vista3, si = ariaAttiva(), ar = v === 'ar'; $('aria').hidden = v === 'xo' || v === 'amp' || (v !== 'ar' && !P); $('aria').querySelector('span').textContent = ar ? 'Onde' : 'Aria'; $('aria').setAttribute('aria-pressed', si);
     $('ariaG').hidden = !si; $('esplosoG').hidden = si; info.hidden = !si; info.firstChild.hidden = !ar; $('ariaF').value = Math.log10(fAria() / 20); $('ariaF').setAttribute('aria-valuetext', n0(fAria()) + ' Hz');
     info.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ondaModo || 'onda')));
-    grpAria.visible = ariaCassa(); if (onda && !(si && ar)) onda.o.visible = false; applicaVista(); if (v !== 'cassa' && v !== 'prog' && !inCassa()) ren.clippingPlanes = [];
+    grpAria.visible = ariaCassa(); if (!(si && ar)) { if (onda) onda.o.visible = false; if (vol3) vol3.visible = false; } applicaVista(); if (v !== 'cassa' && v !== 'prog' && !inCassa()) ren.clippingPlanes = [];
   }
   function ariaTocca(si) {
     if (S.vista3 === 'ar') { ondeOn = si; if (si) { S.arEspl = false; } arMostra(); } else { ariaOn = si; if (si) { cancelAnimationFrame(animE); S.esploso = 0; $('esploso').value = 0; } }
@@ -3383,7 +3400,7 @@ const INFO = {
   ampOrd: 'Il più adatto prima mette in alto quelli con la potenza più vicina all\'ideale; puoi ordinare anche per prezzo o potenza.',
   d_watt: 'La potenza continua (RMS) che l\'altoparlante regge, dalla sua scheda. Serve per consigliare l\'amplificatore giusto.',
   vista3L: 'Le cinque schede. Costruisci: un passo alla volta, dall\'altoparlante alla finitura. Crossover: la basetta del filtro con i pezzi veri, lo schema e la lista dei componenti. Ampli: quale amplificatore serve e quali vanno bene. Stanza: casse e amplificatore nella tua stanza, anche con la fotocamera. Progetto: risposta, misure, taglio, imbottitura, spesa e montaggio.',
-  ariaF: 'Muovi la frequenza. Nella cassa i puntini sono l\'aria: arancio compressa, blu dilatata. Cono e condotto si muovono come dicono i dati del tuo altoparlante, al volume massimo pulito, rallentati e un po\' ingranditi. All\'accordo il cono quasi si ferma e lavora il condotto. Nella stanza le onde hanno la lunghezza vera e rimbalzano sui muri; la mappa mostra dove i bassi sono forti (arancio) o deboli (blu). Calcolo semplificato: non conta i mobili.',
+  ariaF: 'Muovi la frequenza. Nella cassa i puntini sono l\'aria: arancio compressa, blu dilatata. Cono e condotto si muovono come dicono i dati del tuo altoparlante, al volume massimo pulito, rallentati e un po\' ingranditi. All\'accordo il cono quasi si ferma e lavora il condotto. Nella stanza le onde hanno la lunghezza vera e rimbalzano su pareti, soffitto e pavimento. 2D: un piano all\'altezza delle casse. 3D: il suono in tutta la stanza, anche verso l\'alto e il basso. Mappa: dove i bassi sono forti (arancio) o deboli (blu). Calcolo semplificato: non conta i mobili.',
   arSera: 'Abbassa la luce della stanza e accende una luce calda dietro il mobile, per vedere come sta l\'impianto di sera.',
   adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
   fullHp: 'Di partenza è acceso un 2° ordine Linkwitz-Riley; puoi cambiarlo o scegliere Nessuno. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',
@@ -3392,7 +3409,17 @@ const INFO = {
   bscDb: 'Più vicino a un muro meno serve: 2-3 dB su una mensola, 4 dB su un mobile, 6 dB in mezzo alla stanza. La sensibilità scende della stessa quantità.',
   zobelFull: 'Una resistenza e un condensatore verso il −, in parallelo all\'altoparlante: rendono piatta l\'impedenza alle alte frequenze. Servono Re e Le dell\'altoparlante.'
 };
+// ogni testo di etichetta sta in uno span: così interruttore, testo, "i" e bollino restano allineati
+function sistemaEtichette() {
+  document.querySelectorAll('.foglio label').forEach(l => { if (l.querySelector('span')) return; [...l.childNodes].forEach(t => { if (t.nodeType === 3 && t.data.trim()) { const s = document.createElement('span'); s.textContent = t.data.trim(); t.replaceWith(s); } }); });
+}
+// la "i" non va mai a capo da sola: resta con l'ultima parola
+function attacca(b) {
+  const t = b.previousSibling; if (!t || t.nodeType !== 3 || !t.data.trim()) return; const m = t.data.trimEnd().match(/^([\s\S]*?)(\S+)$/); if (!m) return;
+  const s = document.createElement('span'); s.className = 'nw'; t.data = m[1]; t.after(s); s.append(m[2], b);
+}
 function aggiungiInfo() {
+  sistemaEtichette();
   Object.entries(INFO).forEach(([id, txt]) => {
     const el = $(id); if (!el || el.dataset.info) return; el.dataset.info = '1';
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ibtn'; b.textContent = 'i';
@@ -3406,6 +3433,7 @@ function aggiungiInfo() {
     else if (leg && fs.querySelector('.seg') === el) { leg.append(b); leg.after(p); }
     else { const h = el.parentElement.querySelector(':scope > b, :scope > .passo'); if (h) { h.append(b); el.parentElement.after(p); } else { el.before(b); el.after(p); } }
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });
+    attacca(b);
   });
 }
 aggiungiInfo();
@@ -3431,9 +3459,9 @@ const NOVITA = [
 let visti = {}; try { visti = JSON.parse(localStorage.getItem(LS + '-visti')) || {}; } catch (e) {}
 function segnaNovita() {
   NOVITA.forEach(n => { if (visti[n.k]) return; [...document.querySelectorAll(n.dove)].slice(0, n.uno ? 1 : 99).forEach(el => {
-    if (el.querySelector(':scope > .nuovo, :scope > .nuovoRiga')) return;
+    if (el.querySelector('.nuovo, .nuovoRiga')) return;
     const b = document.createElement('span'); b.className = 'nuovo'; b.dataset.n = n.k; b.textContent = 'funzionalità nuova';
-    if (n.prima) { const r = document.createElement('div'); r.className = 'nuovoRiga'; r.style.flexBasis = '100%'; r.append(b); el.prepend(r); } else el.append(b);
+    if (n.prima) { const r = document.createElement('div'); r.className = 'nuovoRiga'; r.style.flexBasis = '100%'; r.append(b); el.prepend(r); } else (el.matches('label.chk') && el.querySelector('span') || el).append(' ', b);
   }); });
 }
 document.addEventListener('click', e => {
@@ -3456,7 +3484,7 @@ function titoli() {
   const T2 = { cassa: P ? `${n0(P.vNet)} litri${scende}, ${mis}` : 'Scegli un altoparlante per cominciare', xo: DIST && DIST.righe && DIST.righe.length ? `${DIST.righe.length} ${DIST.righe.length === 1 ? 'componente' : 'componenti'} sulla basetta` : 'Nessun filtro passivo in questo progetto', amp: a ? `${a.m} ${a.n}` : 'Scegline uno dalla lista', ar: `${st.nome}${S.arSera ? ', luci della sera' : ''}`, prog: P ? `${P.d && P.d.nome ? P.d.nome + ', ' : ''}${mis}` : 'Con il solo tweeter non c\'è una cassa: aggiungi un altro altoparlante in Costruisci' }[v];
   if ($('titolo').textContent !== T1) $('titolo').textContent = T1; if ($('sotto').textContent !== T2) $('sotto').textContent = T2;
 }
-const PASSI = [['sezioneBox', 'Progetto'], ['formDrv', 'Altoparlante'], ['spazio', 'Misure'], ['form', 'Suono'], ['finituraBox', 'Aspetto']];
+const PASSI = [['sezioneBox', 'Tipo'], ['formDrv', 'Altoparlante'], ['spazio', 'Misure'], ['form', 'Suono'], ['finituraBox', 'Aspetto']];
 function passo(n, su) {
   const vis = PASSI.map((p, i) => i).filter(i => !$(PASSI[i][0]).hidden); if (!vis.includes(n)) n = vis.reduce((x, i) => i <= n ? i : x, vis[0]);
   S.passo = n; PASSI.forEach(([id], i) => $(id).classList.toggle('fuoriPasso', i !== n));

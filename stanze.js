@@ -21,7 +21,7 @@ const Stanze = (() => {
     quadro: { n: 'Quadro', d: [840, 12, 1040], min: [150, 12, 150], max: [3500, 12, 2500], muro: true, y: 1100 },
     tv: { n: 'TV', d: [1230, 50, 710], min: [500, 20, 300], max: [2600, 150, 1500], muro: true, y: 900 }
   };
-  const PARETI = { fondo: 'Di fondo', sx: 'Sinistra', dx: 'Destra', davanti: 'Davanti' };
+  const PARETI = { fondo: 'Fondo', sx: 'Sinistra', dx: 'Destra', davanti: 'Davanti' };
   const PAVIMENTI = { cemento: 'Cemento', assi: 'Parquet a tavole', spina: 'Parquet a spina', tatami: 'Tatami', moquette: 'Moquette' };
   const MURI = { intonaco: 'Intonaco', mattoni: 'Mattoni', boiserie: 'Boiserie', pannelli: 'Pannelli', doghe: 'Doghe di legno', cemento: 'Cemento' };
   const S = {
