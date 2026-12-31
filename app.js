@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const n0 = v => Math.round(v).toLocaleString('it-IT');
 const n1 = v => (Math.round(v * 10) / 10).toLocaleString('it-IT');
 const n2 = v => (Math.round(v * 100) / 100).toLocaleString('it-IT');
-const eur = v => '€ ' + Math.round(v).toLocaleString('it-IT');
+const eur = v => '€ ' + Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' });
 const eur2 = v => '€ ' + v.toFixed(2).replace('.', ',');
 
 const DRIVER_BASE = [
@@ -62,6 +62,14 @@ try { libUtente = JSON.parse(localStorage.getItem(LS + '-drv')) || []; } catch (
 const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
 let P = null; // progetto corrente
 let J_AMP = null, G_PRIMA = null; // com'era il progetto prima di seguire il consiglio
+// materiali e filtro di una cassa, in euro: valori medi della lista della spesa di questa app, prima di seguire il consiglio
+const COSTO_BASE = { scaffale: [143, 58], torre: [191, 189], scrivania: [133, 124], sub: [225, 0], centrale: [140, 62], pianale: [136, 88], top: [182, 68], chitarra: [168, 41], basso: [188, 41] };
+const QUOTE_VIE = { 1: [1], 2: [0.62, 0.38], 3: [0.5, 0.25, 0.25] }, SUB_D = { auto: [250, 310], casa: [250, 310], ht: [300, 390], pro: [380, 470] };
+const nGuida = c => Math.max(1, num(S.gN) || c.f.casse), quotaCasse = c => Math.min(0.9, Math.max(0.3, (num(S.gBudQ) || (c.cassa === 'sub' ? 60 : 70)) / 100));
+const firmaB = () => [S.gBud || '', S.gBudM || 'tutto', S.gBudQ || '', S.gN || ''].join('|');
+let SCELTE = { k: '', v: null };
+const eurC = v => eur(v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10); // cifre stimate: arrotondate
+const ambitoDi = c => c.uso === 'ht' && c.cassa !== 'sub' ? 'casa' : c.uso; // in home theater torri e centrale usano gli stessi altoparlanti dell'Hi-Fi
 window.__P = () => P;
 
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200 + Math.max(0, m.length - 40) * 40); }
@@ -181,13 +189,22 @@ function daArchivio(d, ruoloC) {
   return { nuovo, manca };
 }
 const diamMm = d => num(d.diam) || (num(d.sd) ? 2 * Math.sqrt(num(d.sd) / Math.PI) * 10 * 1.12 : 0);
+// prezzo: quello scritto nella casella (0 = ce l'ho già), poi quello letto in negozio, altrimenti una stima
+function prezzoDi(d, ruolo) {
+  d = d || {}; const t = String(d.prezzo == null ? '' : d.prezzo).trim(); if (t !== '' && isFinite(parseFloat(t.replace(',', '.')))) return { eur: num(t), come: 'tuo' };
+  const x = Prezzi.di(d, diamMm(d), ruolo || d.ruolo); return { eur: x.eur, come: x.vero ? 'visto' : 'stimato', dove: x.dove };
+}
 // un altoparlante di partenza dall'archivio: tipo, uso, misura e parametri giusti per la cassa consigliata
-function diPartenza(ruolo, uso, dd, tipo) {
+function diPartenza(ruolo, uso, dd, tipo, max) {
   const [a, b] = dd || [0, 9999], c = (a + b) / 2, qi = tipo === 'chiusa' ? 0.5 : 0.35, dati = d => ['fs', 'qts', 'qes', 'vas', 'sd'].every(k => num(d[k]));
   const voto = d => { const m = diamMm(d); return (num(d.dout) && num(d.cut) ? 0 : 2) + (d.acquista ? 0 : 1.2) + (num(d.xmax) ? 0 : 1) + (num(d.spl) ? 0 : 1) + (uso && !String(d.ambiti).split('|').includes(uso) ? 3 : 0) + (ruolo === 'tweeter' ? Math.abs(m - 26) / 12 : Math.abs(m - c) / (b - a || 1) * 2 + Math.abs(num(d.qts) - (ruolo === 'mid' ? 0.45 : qi)) * 6) + ([4, 6, 8].includes(num(d.z)) ? 0 : 1); };
   const L = ARCHIVIO.filter(d => tipoBase(d) === ruolo && (ruolo === 'tweeter' ? num(d.spl) && num(d.z) && !/horn|tromba/i.test(d.nome) : dati(d) && diamMm(d) >= a * 0.95 && diamMm(d) <= b * 1.05)).map(d => [voto(d), d]).sort((x, y) => x[0] - y[0]);
+  if (max != null && L.length) { // con un budget: chi costa di più ma ci sta, meglio se il prezzo è vero; se non ci sta nessuno, il più economico
+    L.forEach(x => { const z = prezzoDi(x[1], ruolo); x[2] = z.eur; x[0] += (z.come === 'visto' ? 0 : 1) + (ruolo === 'tweeter' ? Math.abs(diamMm(x[1]) - 26) / 5 : 0); });
+    const vm = Math.min(...L.map(x => x[0])) + 3.5; L.splice(0, L.length, ...L.filter(x => x[0] <= vm)); L.forEach(x => { x[0] += Math.log(Math.max(1, max) / x[2]) * 0.9; }); // solo quelli davvero adatti
+    const M = L.filter(x => x[2] <= max); if (M.length) L.splice(0, L.length, ...M.sort((x, y) => x[0] - y[0])); else L.sort((x, y) => x[2] - y[2] || x[0] - y[0]); }
   if (!L.length) return null; const d = daArchivio(L[0][1], ruolo).nuovo; if (ruolo !== 'tweeter' && num(d.sd) && (!num(d.dout) || !num(d.cut) || !num(d.prof))) { const st = stimaMontaggio(num(d.sd)); Object.keys(st).forEach(k => { if (!num(d[k])) { d[k] = st[k]; d.stimato = true; } }); }
-  return d;
+  d.messo = 1; return d; // messo = proposto dall'app, si può sostituire
 }
 $('libreria').addEventListener('change', e => {
   const tutti = tuttiDriver(), d = tutti[+e.target.value];
@@ -231,7 +248,7 @@ function suInput(e) {
     toast(el.id === 'orient' ? 'Misure tornate automatiche per girare la cassa' : 'Misure tornate automatiche per seguire la proporzione');
   }
   if (el.dataset.d) {
-    S.drv[el.dataset.d] = el.value;
+    S.drv[el.dataset.d] = el.value; delete S.drv.messo;
     if (el.dataset.d === 'nome') aggiornaLibreria();
     if (['dout', 'cut', 'prof', 'nViti', 'dViti', 'cViti'].includes(el.dataset.d)) S.drv.stimato = false;
     if (el.dataset.d === 'sd' && controllaMontaggio()) {
@@ -1335,12 +1352,13 @@ function amplificatore() {
     migliore: (u, v) => v.g.v - u.g.v || vicin(u) - vicin(v) || u.a.eur - v.a.eur }[S.ampOrd || 'migliore'];
   lista.sort(ord);
   // le tre proposte tra quelli adatti al progetto
-  const ok = tutte.filter(x => x.ad && x.g.k === 'ok');
+  const limA = limiteAmp(uso, nC); let ok = tutte.filter(x => x.ad && x.g.k === 'ok');
+  if (limA != null) { const quasi = tutte.filter(x => x.ad && x.p && x.g.k === 'quasi'), d1 = ok.filter(x => x.a.eur <= limA), d2 = quasi.filter(x => x.a.eur <= limA); ok = d1.length ? d1 : d2.length ? d2 : (ok.length ? ok : quasi).slice().sort((u, v) => u.a.eur - v.a.eur).slice(0, 1); }
   const migliore = ok.slice().sort((u, v) => (Amp.LIVELLO[v.a.m] || 1) - (Amp.LIVELLO[u.a.m] || 1) || vicin(u) - vicin(v) || u.a.eur - v.a.eur)[0];
   const qp = ok.filter(x => (Amp.LIVELLO[x.a.m] || 1) >= 2).sort((u, v) => u.a.eur * (1 + vicin(u)) - v.a.eur * (1 + vicin(v)))[0];
   const econ = ok.slice().sort((u, v) => u.a.eur - v.a.eur)[0];
   let sel = tutte.find(x => idAmp(x.a) === S.ampSel && x.p);
-  if (!sel || !sel.ad) sel = migliore || qp || econ || lista.find(x => x.p) || null;
+  if (!sel || !sel.ad) sel = (limA == null && S.gFatto === 'si' && qp) || migliore || qp || econ || lista.find(x => x.p) || null;
   const pre = conf === 'prefin' && uso === 'casa' ? (tutte.find(x => idAmp(x.a) === S.preSel) || tutte.filter(x => x.a.tipo === 'pre').sort((u, v) => (Amp.LIVELLO[v.a.m] || 1) - (Amp.LIVELLO[u.a.m] || 1) || u.a.eur - v.a.eur)[0]) : null;
   const dsp = conf === 'attivo' ? tutte.find(x => x.a.n === '2x4 HD') : null;
   // bi-amplificazione / attivo: potenza per le vie alte
@@ -1414,7 +1432,7 @@ function casseUI() {
 function scegliCasse(n) {
   if (!AMPV || !AMPV.sel) return; n = Math.max(1, Math.min(AMPV.max, n));
   if (!S.ampSel || S.ampSel !== idAmp(AMPV.sel.a)) S.ampSel = idAmp(AMPV.sel.a); // l'amplificatore proposto resta quello
-  S.nCasse = n; salva(); amplificatore(); acquisti();
+  S.nCasse = n; S.gN = n; salva(); amplificatore(); acquisti();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ncasse]'); if (b) scegliCasse(+b.dataset.ncasse); });
 // verde = adatto, arancione = più o meno adatto, rosso = non adatto
@@ -1462,10 +1480,13 @@ function acquisti() {
   const add = (art, q, dove, prezzo, url) => it.push({ art, q, dove, prezzo, url });
   add(`Pannelli MDF ${p.t} mm tagliati a misura (lista di taglio)`, `${n2(p.nest.area)} m² · ${pezzi} pezzi`, 'Rivendita legname / falegnameria', p.nest.area * 1.15 * (PREZZO_M2[p.t] || 15));
   add('Servizio di taglio con sezionatrice', `circa ${pezzi * 2} tagli`, 'Rivendita legname / brico', pezzi * 2 * 0.8);
-  const nD = p.d.sg ? p.d.sg.n : 1; add(`Altoparlante ${p.d.nome || ''}`.trim(), String(nD), 'Già tuo o negozio audio', num(S.drv.prezzo) * nD);
+  let sSpk = 0, sXo = 0, stime = 0; const nD = p.d.sg ? p.d.sg.n : 1;
+  const spk = (d, ruolo, nome, q) => { const z = prezzoDi(d, ruolo); if (z.come === 'stimato') stime++; sSpk += z.eur * q; add(`${nome} ${(d && d.nome) || ''}`.trim(), String(q), z.come === 'tuo' ? 'Prezzo scritto da te' : z.come === 'visto' ? `${z.dove}, prezzo letto a fine 2026` : 'Negozio audio, prezzo stimato', z.eur * q, z.come === 'visto' && d.acquista ? d.acquista : ''); };
+  const compDi = v => (S.sezione === 'comp' && S.comp.find(c => viaDi(c) === v) || {}).d;
+  { const dp = (S.sezione === 'comp' && DER.main) || S.drv; spk(dp, S.sezione === 'sub' ? 'sub' : DER.ruolo, 'Altoparlante', nD); }
   if (p.al.rad) { const q = p.al.rad; add(`Radiatore passivo ${String(q.pol).replace('.', ',')}" (Ø ${q.dout} mm), massa regolabile fino a ${n0(q.mms)} g, escursione almeno ${n1(q.xmax)} mm`, String(q.n), 'Negozio audio / online', q.n * [0, 30, 40, 55, 75, 95, 130, 180][Math.max(0, Calc.RADIATORI.findIndex(r => r[0] === q.pol) + 1)]); }
-  if (S.xoModo === '2vie' || S.xoModo === '3vie') add('Tweeter' + (S.twNome ? ' ' + S.twNome : ''), '1', 'Negozio audio / online', 0);
-  if (S.xoModo === '3vie') { add('Midrange' + (S.midNome ? ' ' + S.midNome : ''), '1', 'Negozio audio / online', 0); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
+  if (S.xoModo === '2vie' || S.xoModo === '3vie') spk(compDi('alti') || { nome: S.twNome }, 'tweeter', 'Tweeter', 1);
+  if (S.xoModo === '3vie') { spk(compDi('medi') || { nome: S.midNome, sd: S.midSd }, 'mid', 'Midrange', 1); if (p.camMid) add(`Ovatta per la camera del mid (${n2(p.camMid.vReal)} L), riempita senza pressare`, '1 sacchetto', 'Negozio audio / tessuti', 6); }
   if (p.moduli) {
     add(`Morsetti a molla o a vite per il retro dei moduli (${p.moduli.length} coppie)`, String(p.moduli.length), 'Elettronica / online', 3);
     add(`Cavo 2 × 1,5 mm² dal crossover ai moduli, circa ${n1(p.moduli.length * 0.8)} m`, '1', 'Elettronica / brico', 2);
@@ -1504,6 +1525,7 @@ function acquisti() {
   if (S.frDiv) { fin(S.finEff, S.finLuc, S.finCol, mq - aFr, ' per la cassa'); fin(S.frEff, S.frLuc, S.frCol, aFr, ' per il frontale'); }
   else fin(S.finEff, S.finLuc, S.finCol, mq, '');
   if (S.finLuc === 'lucido' || S.finLuc === 'laccato') add('Carta abrasiva ad acqua 600-1500 e polish per lucidare', '1 kit', 'Colorificio / autoricambi', 15);
+  const primaXo = it.length;
   if (DIST) {
     DIST.righe.forEach(c => {
       if (!c.sc) { add(`${c.ref}: ${NOME_XO[c.tipo].toLowerCase()} ${valXo(c.tipo, c.v)} (valore da cercare)`, '1', 'Negozio di componenti audio', c.tipo === 'L' ? 10 : 4); return; }
@@ -1512,7 +1534,7 @@ function acquisti() {
     });
     add('Basetta in multistrato 6 mm, morsettiera a vite, cavo 1,5 mm² rosso e nero, fascette, stagno', '1', 'Elettronica / brico', 8);
   }
-  const primaAmp = it.length; let comune = 0;
+  const primaAmp = it.length; let comune = 0; sXo = it.slice(primaXo).reduce((s, x) => s + x.prezzo, 0);
   if (AMPV && AMPV.sel) {
     const A1 = x => add(`${x.a.m} ${x.a.n}${x.a.tipo === 'pre' ? ' (preamplificatore)' : x.a.tipo === 'dsp' ? ' (DSP)' : ''}`, '1', x.a.shop, x.a.eur, x.a.url);
     A1(AMPV.sel); if (AMPV.pre) A1(AMPV.pre); if (AMPV.dsp) A1(AMPV.dsp);
@@ -1522,12 +1544,14 @@ function acquisti() {
     comune = it.slice(primaAmp).reduce((s, x) => s + x.prezzo, 0);
   } else if (S.xoModo === 'sub' && !p.xo.lpPass) add(`Amplificatore per subwoofer stabile a ${n0(p.d.z)} Ω, con passa basso e subsonico regolabili`, '1', 'Negozio audio / online', 0);
   const tot = it.reduce((s, x) => s + x.prezzo, 0);
-  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} ${num(S.drv.prezzo) ? 'compreso l\'altoparlante' : 'esclusi gli altoparlanti'}${AMPV && AMPV.sel ? ', con l\'amplificatore scelto' : ''}`;
+  $('acqTitolo').textContent = `Lista della spesa: circa ${eur(tot)} con gli altoparlanti${stime ? ' (prezzo stimato)' : ''}${AMPV && AMPV.sel ? ', con l\'amplificatore scelto' : ''}`;
   $('tabAcq').innerHTML = `<thead><tr><th>Articolo</th><th>Quantità</th><th>Dove</th><th class="n">Prezzo</th></tr></thead><tbody>` +
     it.map(x => `<tr><td>${x.url ? `<a href="${x.url}" target="_blank" rel="noopener">${esc(x.art)}</a>` : esc(x.art)}</td><td>${esc(x.q)}</td><td>${esc(x.dove)}</td><td class="n">${x.prezzo ? eur(x.prezzo) : '—'}</td></tr>`).join('') +
     `<tr><td><b>Totale indicativo</b></td><td></td><td></td><td class="n"><b>${eur(tot)}</b></td></tr></tbody>`;
   if (AMPV && AMPV.n > 1) $('tabAcq').tBodies[0].insertAdjacentHTML('beforeend', `<tr><td><b>Per ${AMPV.n} casse uguali</b><br><span class="mut">materiali × ${AMPV.n}, ${AMPV.sel ? 'amplificatore e cavi una volta sola' : 'senza amplificatore'}</span></td><td></td><td></td><td class="n"><b>${eur((tot - comune) * AMPV.n + comune)}</b></td></tr>`);
   acquisti.lista = it;
+  { const n = (AMPV && AMPV.n) || num(S.nCasse) || 1, una = tot - comune, amp = AMPV && AMPV.sel ? AMPV.sel.a.eur : 0; acquisti.costi = { n, spk: sSpk, xo: sXo, mat: una - sSpk - sXo, una, casse: una * n, amp: comune, ampNome: amp ? `${AMPV.sel.a.m} ${AMPV.sel.a.n}` : '', tot: una * n + comune }; }
+  try { guidaUI(); } catch (e) {}
   negozi();
 }
 
@@ -3521,7 +3545,9 @@ const INFO = {
   fTesto: 'Scrivi parte del modello o del codice, oppure la misura (per esempio 8" o 18W).',
   libreria: 'Scegli l\'altoparlante: i suoi parametri e le misure di montaggio entrano nei calcoli e tutta la cassa si ridisegna subito. "Nuovo" lo inserisci a mano, "Salva" lo tiene in questo telefono.',
   tipoFix: "Se l'archivio ha classificato male questo altoparlante (per esempio un woofer segnato come sub), correggilo qui.",
-  d_prezzo: 'Il prezzo che hai trovato: finisce nella lista della spesa per avere il costo totale.',
+  d_prezzo: 'Il prezzo che hai trovato: finisce nella lista della spesa. Se lo lasci vuoto uso il prezzo letto in negozio, quando c\'è, oppure una stima. Scrivi 0 se l\'altoparlante ce l\'hai già.',
+  gN: 'Quante casse uguali vuoi costruire. Per la musica ne servono due, una a sinistra e una a destra; per un sub o un canale centrale ne basta una. Con più casse cambiano la spesa e l\'amplificatore adatto.',
+  gBudM: 'Scegli a che cosa si riferisce la cifra. Con "Tutto l\'impianto" la divido tra casse e amplificatore, e puoi spostare la divisione. Con le altre due la cifra vale solo per quella parte e il resto lo vedi a parte, come costo in più. Se lasci vuoto non c\'è nessun limite. Con "Segui il consiglio" scelgo altoparlanti e amplificatore che ci stanno. I prezzi sono di fine 2026, IVA compresa: legno e finitura sono indicativi, gli altoparlanti senza prezzo sono stimati e possono sbagliare anche del 30 % o più.',
   d_fs: 'Frequenza di risonanza in aria libera. Più è bassa, più bassi profondi può dare l\'altoparlante.',
   d_qts: 'Smorzamento totale. Sotto circa 0,4 è adatto al reflex, sopra 0,5 alla cassa chiusa.',
   d_qes: 'Smorzamento elettrico. Con Fs dice se il driver preferisce chiusa o reflex (EBP = Fs / Qes).',
@@ -3617,6 +3643,7 @@ const NOVITA = [
   { k: 'amp', dove: '#vista3 button[data-v=amp]', area: '#vista3 button[data-v=amp]' },
   { k: 'lab', dove: '#vista3 button[data-v=lab]', area: '#vista3 button[data-v=lab]' },
   { k: 'guida', dove: '#guida .dom:first-child', area: '#guidaBox' },
+  { k: 'budget', dove: '#gBudT', area: '#gSpesa' },
   { k: 'vieN', dove: '#vieT', area: '#vieBox' },
   { k: 'frSeg', dove: '#frT', area: '#frTit, #frBox' },
   { k: 'ideale', dove: '#ideale', area: '#ideale' },
@@ -3778,39 +3805,101 @@ function guidaUI() {
   const c = guidaOra(); let h = `<b class="dom">Dove la userai?</b>${seg('gUso', Object.entries(Guida.USI))}`;
   if (S.gUso) h += `<b class="dom">Che cassa vuoi?</b>${seg('gCassa', Guida.CASSE[S.gUso].map(k => [k, Guida.F[k].n]))}`;
   if (S.gCassa) h += `<b class="dom">Che cosa ascolterai di più?</b>${seg('gMus', Object.entries(Guida.MUSICA))}`;
+  let k = '';
   if (c) {
     const rg = (t, b, p) => `<div><dt>${t}</dt><dd><b>${b}</b>${p}</dd></div>`, SU = { morbido: 'Basso leggero e controllato.', bilanciato: 'Risposta regolare, va bene con tutto.', profondo: 'Scende di più, con una cassa un po\' più grande.', potente: 'Più colpo sui bassi.' };
-    h += `<div class="gCons"><h4>Ti consiglio: ${{ reflex: 'cassa aperta con condotto', chiusa: 'cassa chiusa' }[c.tipo]}</h4><p>${c.perche}</p><dl>${rg('Altoparlanti', c.vie, '')}${rg('Uniti o separati', c.unione[0], c.unione[1])}${rg('Forma', c.f.orient === 'orizzontale' ? 'Orizzontale' : 'Verticale', c.f.forma)}${rg('Suono', Calc.SUONI[c.suono].nome, SU[c.suono])}</dl>
+    k = `<div class="gCons"><h4>Ti consiglio: ${{ reflex: 'cassa aperta con condotto', chiusa: 'cassa chiusa' }[c.tipo]}</h4><p>${c.perche}</p><dl>${rg('Altoparlanti', c.vie, '')}${rg('Uniti o separati', c.unione[0], c.unione[1])}${rg('Forma', c.f.orient === 'orizzontale' ? 'Orizzontale' : 'Verticale', c.f.forma)}${rg('Suono', Calc.SUONI[c.suono].nome, SU[c.suono])}</dl>
+      ${spesaHtml(c)}
       <details class="more"><summary>Che differenza c'è con le altre casse</summary><ul class="gForme">${c.forme.map(f => `<li data-g="${f.g}"><b>${f.nome}</b>${f.come} <em>${f.t}</em></li>`).join('')}</ul></details>
-      ${S.gFatto === 'si' ? `<p id="gStato" style="margin:14px 0 0"><b>Consiglio applicato.</b> Ogni scelta resta modificabile nei passi successivi.</p><div class="gTasti"><button type="button" class="pri" data-gfai="avanti">Scegli l'altoparlante</button>${G_PRIMA ? '<button type="button" data-gfai="indietro">Torna a com\'era prima</button>' : ''}</div>`
+      ${S.gFatto === 'si' ? `<p id="gStato" style="margin:14px 0 0"><b>Consiglio applicato.</b> Ogni scelta resta modificabile nei passi successivi.</p><div class="gTasti"><button type="button" class="pri" data-gfai="avanti">Scegli l'altoparlante</button>${S.gFattoB !== firmaB() ? '<button type="button" data-gfai="segui">Rifai con questo budget</button>' : ''}${G_PRIMA ? '<button type="button" data-gfai="indietro">Torna a com\'era prima</button>' : ''}</div>`
       : '<div class="gTasti"><button type="button" class="pri" data-gfai="segui">Segui il consiglio</button><button type="button" data-gfai="ignora">Ignora e personalizza</button></div>'}</div>`;
   } else h += `<p class="mut" style="margin:14px 0 0">${!S.gUso ? 'Tre risposte e ti dico quale cassa conviene. Se sai già cosa vuoi, vai avanti.' : 'Rispondi per vedere il consiglio.'}</p>`;
-  if (el.dataset.h !== h) { const ap = el.querySelector('details'); const o = ap && ap.open; el.innerHTML = h; el.dataset.h = h; if (o && el.querySelector('details')) el.querySelector('details').open = true; }
+  spesaUI(c);
+  const ec = $('guidaCons'); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+  if (ec.dataset.h !== k) { const ap = ec.querySelector('details'), o = ap && ap.open; ec.innerHTML = k; ec.dataset.h = k; if (o && ec.querySelector('details')) ec.querySelector('details').open = true; }
   const p = $('drvPer'); p.hidden = !(c && S.gFatto && (S.sezione === 'sub' ? c.cassa === 'sub' : c.cassa !== 'sub' && S.comp[S.compSel] && viaDi(S.comp[S.compSel]) === 'bassi')); if (!p.hidden) p.textContent = `Per la tua cassa (${c.f.n.toLowerCase()}): ${c.f.d ? `${c.f.vie[0] === 'full' ? 'full range' : c.f.vie[0] === 'coax' ? 'coassiale' : 'woofer'} da ${n0(c.f.d[0] / 25.4)}" a ${n0(c.f.d[1] / 25.4)}"` : 'un subwoofer'}, Qts ${c.tipo === 'chiusa' ? 'tra 0,40 e 0,80' : 'tra 0,25 e 0,45'}.`;
 }
-$('guida').addEventListener('click', e => {
+$('guidaBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.gk;
-  if (k) { S[k] = b.dataset.v; S.gFatto = ''; if (k === 'gUso' && !(Guida.CASSE[S.gUso] || []).includes(S.gCassa)) S.gCassa = ''; salva(); guidaUI(); dipingi(); if (P) amplificatore(); return; }
+  if (b.dataset.gn) { const n = +b.dataset.gn; S.gN = n; if (S.gFatto) { S.nCasse = n; if (AMPV && n > AMPV.max) S.ampSel = ''; } spesaCambia(); return; }
+  if (b.dataset.gbm) { S.gBudM = b.dataset.gbm; spesaCambia(); return; }
+  if (b.dataset.gbr != null) { S.gBud = b.dataset.gbr; $('gBud').value = S.gBud; spesaCambia(); return; }
+  if (k) { S[k] = b.dataset.v; S.gFatto = ''; if (k !== 'gMus') S.gN = S.gBudQ = ''; if (k === 'gUso' && !(Guida.CASSE[S.gUso] || []).includes(S.gCassa)) S.gCassa = ''; salva(); guidaUI(); dipingi(); if (P) amplificatore(); return; }
   const f = b.dataset.gfai, c = guidaOra(); if (!c) return;
   if (f === 'segui') segui(c);
   if (f === 'ignora') { S.gFatto = 'no'; filtraPer(c); salva(); guidaUI(); passo(1, true); toast('Nessuna modifica: scegli tu altoparlante e cassa'); }
   if (f === 'avanti') passo(1, true);
-  if (f === 'indietro' && G_PRIMA) { const g = { gUso: S.gUso, gCassa: S.gCassa, gMus: S.gMus, passo: 0, vista3: 'cassa' }; S = Object.assign({}, G_PRIMA, g, { gFatto: '' }); G_PRIMA = null; if (S.sezione === 'comp' && S.comp[S.compSel]) S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); toast('Progetto di prima ripristinato'); }
+  if (f === 'indietro' && G_PRIMA) { const g = { gUso: S.gUso, gCassa: S.gCassa, gMus: S.gMus, gBud: S.gBud, gBudM: S.gBudM, gBudQ: S.gBudQ, gN: S.gN, passo: 0, vista3: 'cassa' }; S = Object.assign({}, G_PRIMA, g, { gFatto: '' }); G_PRIMA = null; if (S.sezione === 'comp' && S.comp[S.compSel]) S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); toast('Progetto di prima ripristinato'); }
 });
-const ambitoDi = c => c.uso === 'ht' && c.cassa !== 'sub' ? 'casa' : c.uso; // in home theater torri e centrale usano gli stessi altoparlanti dell'Hi-Fi
+// ---------- Quanto costa: numero di casse, budget e costi stimati ----------
+// quanto del budget va alle casse (tutte insieme) e quanto all'amplificatore; null = nessun limite
+function limiti(c) { const b = num(S.gBud), m = S.gBudM || 'tutto', q = quotaCasse(c); return !b ? { casse: null, amp: null } : m === 'casse' ? { casse: b, amp: null } : m === 'amp' ? { casse: null, amp: b } : { casse: b * q, amp: b * (1 - q) }; }
+function limiteAmp(uso, n) { const c = S.gFatto === 'si' ? guidaOra() : null, l = c && limiti(c).amp; return l == null ? null : Math.max(0, l - (uso === 'auto' ? 35 : 0) - 6 * Math.max(1, n)); } // tolti i cavi
+// altoparlanti da mettere: restano i tuoi se vanno bene, altrimenti uno di partenza dentro il budget
+function scelteDrv(c, minimo) {
+  const f = c.f, lim = limiti(c).casse, B = COSTO_BASE[c.cassa], max = minimo ? 0 : lim == null ? null : Math.max(0, lim / nGuida(c) - B[0] - B[1]), Q = QUOTE_VIE[f.vie.length];
+  const vecchi = S.sezione === 'comp' ? S.comp.map((x, i) => ({ ruolo: x.ruolo, d: i === S.compSel ? S.drv : x.d })) : S.comp, sub0 = S.sezione === 'sub' ? S.drv : S.subDrv || DEF.drv;
+  const key = JSON.stringify([c.uso, c.cassa, c.tipo, max, c.cassa === 'sub' ? sub0 : vecchi]); if (!minimo && SCELTE.k === key) return SCELTE.v; let resto = max;
+  const v = f.vie.map((r, i) => [r, i]).reverse().map(([r, i]) => { // prima tweeter e midrange, quello che avanza va al woofer
+    const sub = r === 'sub', dd = sub ? SUB_D[c.uso] || SUB_D.casa : i === 0 ? f.d : r === 'mid' ? [80, 140] : null, m = max == null ? null : i === 0 ? resto : max * Q[i];
+    const q = sub ? { d: sub0 } : vecchi.find(x => x.ruolo === r && x.d.nome && (!dd || (diamMm(x.d) >= dd[0] * 0.93 && diamMm(x.d) <= dd[1] * 1.12)));
+    const tieni = !minimo && q && q.d.nome && !q.d.messo && (max == null || prezzoDi(q.d, r).eur <= m * 1.02);
+    const d = tieni ? q.d : diPartenza(r, ambitoDi(c), dd, i === 0 ? c.tipo : 'chiusa', m) || diPartenza(r, '', dd, c.tipo, m) || vuoto(r), z = prezzoDi(d, r); if (max != null) resto -= z.eur;
+    return { ruolo: r, d, nuovo: !tieni && !!d.nome, eur: z.eur, come: z.come };
+  }).reverse(); if (!minimo) SCELTE = { k: key, v }; return v;
+}
+// preventivo prima di seguire il consiglio: stessi altoparlanti e stesse regole dell'amplificatore, senza costruire la cassa
+function preventivo(c, minimo) {
+  const D = scelteDrv(c, minimo), n = nGuida(c), B = COSTO_BASE[c.cassa], sub = c.cassa === 'sub', auto = c.uso === 'auto', d = D[0].d, z = num(d.z) || 8, pe = num(d.watt), spk = D.reduce((s, x) => s + x.eur, 0), una = spk + B[0] + B[1];
+  const tab = sub ? (auto ? SPL_VOL.subAuto : SPL_VOL.sub) : SPL_VOL[auto ? 'auto' : 'casa'], L = ['basso', 'medio', 'forte', 'max'], sens = sensibilita(d) - (c.f.vie[0] === 'full' ? 4 : 0) + 10 * Math.log10(n / (sub ? 1 : 2)), dist = auto ? 1 : c.cassa === 'scrivania' ? 1 : 3;
+  let i = L.indexOf(c.spl), w; do { w = Amp.potenzaNecessaria({ sens, dist, spl: tab[L[i]], uso: auto ? 'auto' : 'casa', sub, stanza: num(S.ampStanza) || 20 }).w; } while (pe && w > pe * 1.05 && i-- > 0);
+  const iv = Amp.intervallo(w, pe), va = a => auto ? a.tipo === 'auto' && (sub ? a.ch === 1 : a.ch >= 2) : sub ? a.tipo === 'sub' || (a.tipo === 'finale' && a.ch === 1) || !!a.psub : a.tipo === 'integrato';
+  const la = limiti(c).amp, cavi = auto ? 45 : 6 * n, A0 = Amp.AMP.filter(va).map(a => { const p = Amp.potenzaPerCassa(a, z, n, sub); return { a, p, k: p ? Amp.giudizio(p.w, iv, pe).k : 'no' }; }), alla = A0.filter(x => x.p && x.k !== 'ok' && x.k !== 'quasi').sort((u, v) => Math.abs(Math.log(u.p.w / iv.ideale)) - Math.abs(Math.log(v.p.w / iv.ideale)))[0], A = A0.filter(x => x.k === 'ok' || x.k === 'quasi').sort((u, v) => (u.k === v.k ? 0 : u.k === 'ok' ? -1 : 1) || u.a.eur - v.a.eur);
+  let a = A[0]; if (A.length && !minimo) { const ok = A.filter(x => x.k === 'ok'), dentro = (la == null ? ok : ok.filter(x => x.a.eur <= la - cavi)), liv = x => Amp.LIVELLO[x.a.m] || 1, vic = x => Math.abs(Math.log(x.p.w / iv.ideale));
+    a = dentro.length ? (la == null ? dentro.filter(x => liv(x) >= 2).sort((u, v) => u.a.eur * (1 + vic(u)) - v.a.eur * (1 + vic(v)))[0] || dentro[0] : dentro.sort((u, v) => liv(v) - liv(u) || vic(u) - vic(v))[0]) : A.find(x => la != null && x.a.eur <= la - cavi) || A.slice().sort((u, v) => u.a.eur - v.a.eur)[0]; }
+  if (!a) a = alla; const amp = a ? a.a.eur + cavi : 0;
+  return { n, spk, xo: B[1], mat: B[0], una, casse: una * n, amp, ampNome: a ? `${a.a.m} ${a.a.n}` : '', tot: una * n + amp, D };
+}
+function vocePesante(x, m) {
+  const V = [[x.spk * x.n, 'gli altoparlanti: scegline di più economici al passo 2'], [x.xo * x.n, 'il crossover: nella scheda Crossover un filtro più semplice costa meno'], [x.mat * x.n, 'legno e finitura: una cassa più piccola o un colore semplice costano meno']];
+  if (m === 'tutto') V.push([x.amp, 'l\'amplificatore: scegline uno più economico nella scheda Ampli']); return `Pesano di più ${V.sort((p, q) => q[0] - p[0])[0][1]}.`.replace('Pesano di più il', 'Pesa di più il').replace('Pesano di più l\'', 'Pesa di più l\'');
+}
+function spesaHtml(c) {
+  const vivo = !!(S.gFatto && P && acquisti.costi), x = vivo ? acquisti.costi : preventivo(c), b = num(S.gBud), m = S.gBudM || 'tutto', casse = x.n === 1 ? '1 cassa' : `${x.n} casse`;
+  const riga = (t, p, v, k) => `<div${k ? ` class="${k}"` : ''}><span>${t}${p ? `<small>${p}</small>` : ''}</span><b>${v}</b></div>`;
+  let g = '', t = '';
+  if (b) { const v = m === 'casse' ? x.casse : m === 'amp' ? x.amp : x.tot, che = m === 'casse' ? 'Le casse' : m === 'amp' ? 'L\'amplificatore' : 'Tutto', diff = b - v;
+    if (m === 'amp' && !x.ampNome) { g = 'no'; t = 'Nessun amplificatore dell\'elenco va bene per queste casse.'; }
+    else if (diff >= 0) { g = 'ok'; t = diff < Math.max(15, b * 0.03) ? 'Ci stai giusto nel budget.' : `Ci stai: avanzano circa ${eurC(diff)}.`; }
+    else { g = v <= b * 1.1 ? 'quasi' : 'no'; const mi = preventivo(c, true), vm = Math.min(v, m === 'casse' ? mi.casse : m === 'amp' ? mi.amp : mi.tot), val = vivo && S.gFattoB !== firmaB();
+      t = `${che} cost${m === 'tutto' || m === 'amp' ? 'a' : 'ano'} circa ${eurC(-diff)} in più del budget. ` + (vm > b ? `Per ${casse} di questo tipo servono almeno circa ${eurC(Math.ceil(vm / 10) * 10)}${x.n > 1 && m !== 'amp' ? ': prova con meno casse o con un tipo più piccolo' : ''}.` : m === 'amp' ? 'Queste casse chiedono tanta potenza: scegli un altoparlante che regge meno watt, o un volume più basso.' : vivo ? (val ? 'Premi "Rifai con questo budget".' : vocePesante(x, m)) : m === 'tutto' ? 'Prova a spostare la divisione tra casse e amplificatore.' : 'Alza un po\' la cifra o riduci il numero di casse.'); } }
+  const fuori = k => b && m !== 'tutto' && m !== k ? ' · fuori dal budget' : '';
+  return `<div class="gCosti"><h5>Quanto costa, circa</h5>${riga('Altoparlanti', 'per una cassa', eurC(x.spk))}${riga('Legno, finitura e accessori', 'per una cassa', eurC(x.mat))}${x.xo ? riga('Crossover', 'per una cassa', eurC(x.xo)) : ''}${riga(`Solo ${casse}`, `${x.n > 1 ? eurC(x.una) + ' l\'una' : 'tutto compreso'}${fuori('casse')}`, eurC(x.casse), 'gSub')}${riga('Amplificatore e cavi', `${x.ampNome ? esc(x.ampNome) : 'nessuno adatto'}${fuori('amp')}`, x.ampNome ? eurC(x.amp) : '—', 'gSub')}${riga('Totale', '', eurC(x.tot), 'gTot')}${t ? `<p class="gEsito" data-g="${g}">${t}</p>` : ''}
+    ${vivo ? '' : `<p class="mut">Conto fatto con ${x.D.map(y => esc(y.d.nome)).join(', ')}: ${x.D.length > 1 ? 'altoparlanti' : 'altoparlante'} di partenza, da cambiare quando vuoi.</p>`}<p class="mut">Amplificatore e filtri hanno i prezzi dei negozi. Gli altoparlanti senza prezzo sono stimati: scrivi quello vero nella loro casella, 0 se li hai già.</p></div>`;
+}
+function spesaUI(c) {
+  $('gSpesa').hidden = !c; if (!c) return; const b = num(S.gBud), m = S.gBudM || 'tutto', n = S.gFatto && AMPV ? AMPV.n : nGuida(c), q = Math.round(quotaCasse(c) * 100);
+  $('gN').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.gn === n)));
+  $('gBudM').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.gbm === m)));
+  $('gBudR').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.gbr === String(S.gBud || ''))));
+  if (document.activeElement !== $('gBud')) $('gBud').value = S.gBud || '';
+  $('gBudL').firstElementChild.firstChild.data = { tutto: 'Euro per casse e amplificatore', casse: 'Euro per tutte le casse', amp: 'Euro per l\'amplificatore' }[m];
+  $('gBudQL').hidden = !(b && m === 'tutto'); $('gBudQ').value = q; $('gBudQv').textContent = `Casse ${eur(b * q / 100)} · Amplificatore ${eur(b * (100 - q) / 100)}`;
+}
+function spesaCambia() { salva(); if (P) { amplificatore(); acquisti(); } guidaUI(); dipingi(); }
+$('gBud').addEventListener('input', e => { const v = num(e.target.value); S.gBud = v > 0 ? String(v) : ''; spesaCambia(); });
+$('gBudQ').addEventListener('input', e => { S.gBudQ = e.target.value; spesaCambia(); });
 function filtraPer(c) { $('fAmbito').value = ambitoDi(c); $('fMarca').value = ''; $('fTesto').value = ''; riempiMarche(); $('fTipo').value = S.sezione === 'sub' ? 'sub' : (S.comp[S.compSel] || { ruolo: 'woofer' }).ruolo; aggiornaLibreria(); }
 function segui(c) {
   salva(); G_PRIMA = JSON.parse(JSON.stringify(S)); const f = c.f, messi = [];
-  if (c.cassa === 'sub') { cambiaSezione('sub'); S.subUso = c.uso === 'auto' ? 'auto' : 'casa'; S.subFiltro = 'attivo'; S.subFc = 80; }
+  const D = scelteDrv(c); D.forEach(x => { if (x.nuovo) messi.push(x.d.nome); });
+  if (c.cassa === 'sub') { cambiaSezione('sub'); S.drv = S.subDrv = D[0].d; S.subUso = c.uso === 'auto' ? 'auto' : 'casa'; S.subFiltro = 'attivo'; S.subFc = 80; }
   else {
     if (S.sezione === 'comp') S.comp[S.compSel].d = S.drv; else S.subDrv = S.drv;
-    const vecchi = S.comp; S.sezione = 'comp';
-    S.comp = f.vie.map((r, i) => { // resta quello che avevi scelto, se la misura va bene
-      const dd = i === 0 ? f.d : r === 'mid' ? [80, 140] : null, q = vecchi.find(x => x.ruolo === r && x.d.nome && (!dd || (diamMm(x.d) >= dd[0] * 0.93 && diamMm(x.d) <= dd[1] * 1.12))); if (q) return { ruolo: r, d: q.d };
-      const d = diPartenza(r, ambitoDi(c), dd, i === 0 ? c.tipo : 'chiusa') || diPartenza(r, '', dd, c.tipo) || vuoto(r); if (d.nome) messi.push(d.nome); return { ruolo: r, d }; });
+    S.sezione = 'comp'; S.comp = D.map(x => ({ ruolo: x.ruolo, d: x.d }));
     drvAperto = false; S.compSel = 0; S.drv = S.comp[0].d; S.camere = f.unione === 'camere'; S.impila = false;
   }
-  Object.assign(S, { tipo: c.tipo, suono: c.suono, prop: f.prop, orient: f.orient, posDrv: f.pos, vbMan: '', fbMan: '', wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', ampUso: c.uso === 'auto' ? 'auto' : 'casa', ampSpl: c.spl, ampSel: '', nCasse: f.casse, attacchi: ['pro', 'strumenti'].includes(c.uso) ? 'speakon' : 'vaschetta', gFatto: 'si' });
+  Object.assign(S, { tipo: c.tipo, suono: c.suono, prop: f.prop, orient: f.orient, posDrv: f.pos, vbMan: '', fbMan: '', wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', ampUso: c.uso === 'auto' ? 'auto' : 'casa', ampSpl: c.spl, ampSel: '', nCasse: nGuida(c), gFattoB: firmaB(), attacchi: ['pro', 'strumenti'].includes(c.uso) ? 'speakon' : 'vaschetta', gFatto: 'si' });
   if (S.t && c.cassa !== 'sub') S.t = c.cassa === 'torre' || c.cassa === 'top' || c.cassa === 'basso' ? '19' : '16';
   if (c.cassa === 'torre') { const D = driver(DER.main && S.sezione === 'comp' ? S.comp[0].d : S.drv); S.modoMis = 'esatte'; S.wFisso = String(Math.ceil((D.dout + 62) / 10) * 10); S.hFisso = '900'; } // alta e stretta: il volume va in profondità
   if (c.cassa === 'scrivania') S.ampDist = 1; else if (num(S.ampDist) < 1.5) S.ampDist = 3;

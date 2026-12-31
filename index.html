@@ -264,13 +264,15 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 .labC .g2{grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.g3.fin{grid-template-columns:1.45fr .75fr 1.1fr}}
 @media(max-width:430px){#labTab{table-layout:fixed}#labTab td.n{white-space:normal}#labTab th:first-child{width:29%}#labTab th.n{font-size:13px}}@media(max-width:375px){#vista3 button{font-size:10.3px}}
 /* guida e giudizi */
-#guida .dom{margin:16px 0 8px;display:block;font-weight:700;font-size:16px}#guida .dom:first-child{margin-top:8px}
+#guida .dom,#gSpesa .dom{margin:16px 0 8px;display:block;font-weight:700;font-size:16px}#guida .dom:first-child{margin-top:8px}
 .gCons{margin-top:20px;border-radius:18px;border:2px solid #1a7f38;padding:16px;background:color-mix(in srgb,#1a7f38 7%,var(--pan))}.gCons h4{margin:0 0 4px;font-size:20px;line-height:1.25}.gCons>p{margin:0 0 12px}
 .gCons dl{margin:0;display:grid;gap:12px}.gCons dt{font-size:13.5px;color:var(--mut);font-weight:600}.gCons dd{margin:1px 0 0}.gCons dd b{display:block}
 .compCard .cambia{width:100%;margin-top:12px;background:var(--pan);color:var(--acc2)}.compCard[aria-selected=true] .cambia{background:var(--campo);color:var(--ink)}
 .compCard .ctrl{background:none;box-shadow:none;padding:16px 0 0;margin:0;border-radius:0;cursor:default}.compCard .ctrl legend{display:none}.compCard .ctrl select,.compCard .ctrl input:not([type=checkbox]),.compCard .ctrl textarea,.compCard .ctrl .row button:not(.pri),.compCard #leggi{background-color:var(--pan)}.ctrl.riposto{display:none}
 .gCons .more{margin-top:12px}.gForme{display:grid;gap:14px;margin:8px 0 0;padding:0;list-style:none}.gForme li{padding-left:22px;position:relative}.gForme li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:12px;border-radius:50%;background:var(--g)}.gForme b{display:block}.gForme em{font-style:normal;font-weight:650;color:var(--gt)}
 [data-g=ok]{--g:#1a7f38;--gt:light-dark(#1a7f38,#62cf82)}[data-g=quasi]{--g:#a86200;--gt:light-dark(#9a5a00,#f0b050)}[data-g=no]{--g:#c0392b;--gt:light-dark(#c0392b,#ff8a7a)}
+#gSpesa .nCasse{margin:0}#gSpesa .nCasse>b{font-size:16px}#gSpesa label{margin-top:12px}#gBudR{margin-top:8px}#gBudQ{width:100%;display:block}#gBudQv{font-weight:600;font-variant-numeric:tabular-nums}
+.gCosti{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.gCosti h5{margin:0 0 6px;font-size:17px}.gCosti>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0}.gCosti>div>b{white-space:nowrap;font-variant-numeric:tabular-nums}.gCosti small{display:block;color:var(--mut);font-size:13.5px;overflow-wrap:anywhere}.gCosti .gSub{border-top:1px solid var(--line)}.gCosti .gSub span{font-weight:650}.gCosti .gSub small{font-weight:400}.gCosti .gTot{border-top:2px solid var(--ink);font-size:19px;font-weight:750}.gCosti p{margin:8px 0 0}.gCosti .mut{font-size:13.5px}.gEsito{padding:10px 12px;border-radius:12px;font-weight:650;border:1.5px solid var(--g);background:color-mix(in srgb,var(--g) 12%,var(--pan))}
 .gTasti{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.gTasti button{flex:1 1 200px;min-height:52px}
 .seg button[data-g]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--g);margin-right:7px;vertical-align:.04em}
 .seg button[data-g=ok]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--g)}
@@ -332,6 +334,14 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
     <div class="spazio soloCassa" id="guidaBox">
      <h3 class="passo"><i>1</i>Che tipo di cassa ti serve?</h3>
      <div id="guida"></div>
+     <div id="gSpesa" hidden>
+      <div class="nCasse"><b class="dom" id="gNT">Quante casse vuoi?</b><div class="seg" id="gN"><button type="button" data-gn="1">1</button><button type="button" data-gn="2">2</button><button type="button" data-gn="3">3</button><button type="button" data-gn="4">4</button><button type="button" data-gn="5">5</button><button type="button" data-gn="6">6</button></div></div>
+      <div><b class="dom" id="gBudT">Quanto vuoi spendere?</b><div class="seg" id="gBudM"><button type="button" data-gbm="tutto">Tutto l'impianto</button><button type="button" data-gbm="casse">Solo le casse</button><button type="button" data-gbm="amp">Solo l'amplificatore</button></div></div>
+      <label id="gBudL"><span>Euro per casse e amplificatore</span><input type="number" inputmode="numeric" min="0" step="10" id="gBud" placeholder="Nessun limite"></label>
+      <div class="seg" id="gBudR"><button type="button" data-gbr="300">300 €</button><button type="button" data-gbr="600">600 €</button><button type="button" data-gbr="1000">1.000 €</button><button type="button" data-gbr="2000">2.000 €</button><button type="button" data-gbr="">Nessun limite</button></div>
+      <label id="gBudQL" hidden><span id="gBudQv"></span><input type="range" id="gBudQ" min="30" max="90" step="5" aria-label="Quanto va alle casse, in percentuale"></label>
+     </div>
+     <div id="guidaCons"></div>
     </div>
     <div class="spazio soloCassa" id="sezioneBox">
      <h3 class="passo"><i>2</i>Sub o altoparlanti a vie?</h3>
@@ -656,9 +666,9 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798742000"></script>
-<script src="lab.js?v=1798742000"></script>
-<script src="drivers.js?v=1798742000"></script>
+<script src="calc.js?v=1798746000"></script>
+<script src="lab.js?v=1798746000"></script>
+<script src="drivers.js?v=1798746000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -678,9 +688,10 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798742000"></script>
-<script src="stanze.js?v=1798742000"></script>
-<script src="guida.js?v=1798742000"></script>
-<script src="app.js?v=1798742000"></script>
+<script src="amp.js?v=1798746000"></script>
+<script src="stanze.js?v=1798746000"></script>
+<script src="prezzi.js?v=1798746000"></script>
+<script src="guida.js?v=1798746000"></script>
+<script src="app.js?v=1798746000"></script>
 </body>
 </html>

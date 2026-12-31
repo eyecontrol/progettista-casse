@@ -3,6 +3,7 @@
 Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parametri Thiele-Small dell'altoparlante.
 
 - Guida iniziale: uso, tipo di cassa e musica, poi un consiglio spiegato (reflex, chiusa, labirinto, tromba...) da seguire o ignorare
+- Numero di casse e budget (tutto l'impianto, solo le casse o solo l'amplificatore) con costi stimati; prezzi degli altoparlanti in `prezzi.js` (288 letti nei negozi, gli altri stimati)
 - Verde, arancione e rosso sulle scelte di misure, suono, crossover e amplificatore
 - Calcolo di volume, accordo e condotto in base al suono scelto
 - Misure libere ("Suono intatto" o "Misure esatte") con camera morta interna per tenere il suono ottimale
