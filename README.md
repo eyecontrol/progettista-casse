@@ -9,6 +9,8 @@ Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parame
 - Finiture esterne (legni, carbonio, metallo, tinta unita) con colore e lucentezza
 - Archivio di circa 11.500 altoparlanti di 280 marche (sub, woofer, midrange, tweeter, full range, coassiali), filtrabili per uso (casa, home theater, auto, pro e cinema, chitarra e basso), marca, tipologia e codice
 - Configurazioni: subwoofer, full range, 2 vie e 3 vie (woofer + mid in camera chiusa + tweeter) con crossover calcolato
+- Vista 3D con esploso, aria in movimento nella cassa e onde nella stanza (2D, 3D e mappa dei bassi)
+- Amplificatore consigliato, stanza virtuale personalizzabile e AR con la fotocamera
 - Lista di taglio, DXF, disegni quotati, crossover, morsetti, lista della spesa e montaggio
 
 Si apre con `index.html`: è tutto statico (three.js r128 nella cartella `lib`, licenza MIT), va bene su GitHub Pages.
