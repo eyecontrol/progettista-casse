@@ -2155,7 +2155,7 @@ const V3 = (() => { try {
       });
       hMod = y0 - He / 2;
     }
-    hModV = m(hMod) / 2; baseY = -He / 2000; altaC = (He + hMod) / 1000;
+    hModV = m(hMod) / 2; baseY = -He / 2000;
     grp.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; o.receiveShadow = true; } });
     sigle3D(p);
     const nd = Math.hypot(We, He + hMod, De) / 1000, cambia = Math.abs(nd / diag - 1) > 0.15;
@@ -2174,19 +2174,16 @@ const V3 = (() => { try {
     });
     sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible && e > 0.02; });
   }
-  // suolo che raccoglie solo l'ombra, e piedistallo bianco per le casse piccole montate
+  // suolo che raccoglie solo l'ombra
   const suolo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3, color: 0x0b2d38 })); suolo.rotation.x = -Math.PI / 2; suolo.receiveShadow = true; scene.add(suolo);
-  const piede = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 72), new T.MeshStandardMaterial({ color: 0xf4f5f3, roughness: 0.7 })); piede.castShadow = piede.receiveShadow = true; scene.add(piede);
-  let baseY = 0, altaC = 0;
+  let baseY = 0;
   function sistemaSuolo() {
-    const c = !!grp && grp.visible && !!P, e = +S.esploso; suolo.visible = c; piede.visible = c && altaC < 0.62 && e < 0.02; if (!c) return;
-    const giu = Math.max(0, ...parti.map(o => -o.userData.dir.y * o.userData.k)) * diag * 0.28 * e, hp = diag * 0.55;
-    suolo.scale.set(diag * 9, diag * 9, 1); suolo.position.y = baseY - giu - 0.002 - (piede.visible ? hp : 0);
-    if (piede.visible) { const R = Math.hypot(P.ext.W, P.ext.D) / 2000 * 1.06; piede.scale.set(R, hp, R); piede.position.y = baseY - hp / 2 - 0.001; }
+    const c = !!grp && grp.visible && !!P, e = +S.esploso; suolo.visible = c; if (!c) return;
+    const giu = Math.max(0, ...parti.map(o => -o.userData.dir.y * o.userData.k)) * diag * 0.28 * e;
+    suolo.scale.set(diag * 9, diag * 9, 1); suolo.position.y = baseY - giu - 0.002;
     const q = diag * 1.5, s = sun.shadow.camera; sun.position.set(-diag * 1.1, diag * 2.6 + hModV, diag * 2.1); sun.target.position.set(0, hModV, 0); Object.assign(s, { left: -q, right: q, top: q, bottom: -q, near: diag * 0.3, far: diag * 7 }); s.updateProjectionMatrix();
   }
   // tasto Smonta: apre e richiude con un movimento
-  const piedeSu = () => altaC < 0.62 && +S.esploso < 0.02;
   let animE = 0;
   function smonta() {
     const el = $('esploso'), da = +el.value, a = da > 0.02 ? 0 : 0.6, t0 = performance.now(), dura = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 900; cancelAnimationFrame(animE);
@@ -2197,7 +2194,7 @@ const V3 = (() => { try {
     if (S.vista3 === 'ar') { vistaAR(); return; }
     if (S.vista3 === 'amp') { const dA = diagAmp || 0.4; cam.position.set(dA * 0.9, dA * 0.6, dA * 1.5); ctl.target.set(0, 0, 0); ctl.update(); return; }
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
-    { const str = Math.max(1, 1.02 / Math.min(1.1, cam.aspect || 1)) * (piedeSu() ? 1.1 : 1); cam.position.set(diag * 1.18 * str, diag * 0.62 * str + hModV, diag * 1.72 * str); ctl.target.set(0, hModV - (piedeSu() ? diag * 0.13 : 0), 0); } ctl.update(); }
+    { const str = Math.max(1, 1.02 / Math.min(1.1, cam.aspect || 1)); cam.position.set(diag * 1.18 * str, diag * 0.62 * str + hModV, diag * 1.72 * str); ctl.target.set(0, hModV - diag * 0.03, 0); } ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
   let raf = 0;
   function render() { ombreDaRifare = true; disegna(); }
