@@ -102,7 +102,7 @@ summary::-webkit-details-marker{display:none}details.more summary::after,.opz>su
 .tondo{position:relative}
 .schede{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--pan) 94%,transparent);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px))}
 @supports (backdrop-filter:blur(1px)){.schede{backdrop-filter:blur(18px);background:color-mix(in srgb,var(--pan) 84%,transparent)}}
-#vista3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:none;padding:0;max-width:560px;margin:auto}
+#vista3{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;background:none;padding:0;max-width:560px;margin:auto}
 #vista3 button{position:relative;display:grid;justify-items:center;gap:3px;padding:6px 2px;min-height:54px;font-size:12.5px;font-weight:600;color:var(--mut);background:none;box-shadow:none;border-radius:14px;line-height:1.1}
 #vista3 button[aria-pressed=true]{color:var(--acc2);font-weight:700}
 #vista3 svg,.tondo svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -250,6 +250,19 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 #arOverlay [data-arpan]{display:flex;flex-direction:column;gap:6px}#arOverlay [data-arpan][hidden]{display:none}#arOverlay.ridotto [data-arpan]{display:none}
 #arOverlay .arEsplR{align-items:center}#arOverlay .arEsplR input{flex:1.4 1 0;min-width:0;height:42px;accent-color:var(--acc)}
 #arOverlay .arNumR{align-items:center}#arOverlay .arNumR span{flex:2 1 0;text-align:center;color:#fff;font-weight:700;font-size:15px}#arOverlay .arNumR button{font-size:20px}
+/* confronta */
+@media(max-width:430px){#vista3{gap:0}#vista3 button{font-size:11px;letter-spacing:-.01em;padding-inline:0}}
+#labCarte{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:12px 0}.labC{margin:0;padding:14px!important;min-width:0;display:flex;flex-direction:column;gap:10px}.labC p{margin:0}.labC .pri{margin-top:auto}
+.labT{display:flex;align-items:center;gap:8px;min-height:40px}.labT i,#labTab th i{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}.labT b{flex:1}.labX{min-width:40px;min-height:40px;padding:0;font-size:22px;line-height:1}
+.labC canvas{width:100%;height:190px;display:block;border-radius:16px;background:linear-gradient(#1d4b58,#12333d)}.labS{font-size:14px;font-variant-numeric:tabular-nums;color:var(--mut);min-height:2.7em}
+.labP li{list-style:none;padding-left:22px;position:relative;margin:6px 0}.labP li:before{position:absolute;left:2px;font-weight:800}.labP .si:before{content:"+";color:#2e9e5b}.labP .no:before{content:"−";color:#d2542a}
+.labCom{position:sticky;z-index:4;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 10px;background:var(--bg);border-radius:16px;padding:10px 14px}.labCom output{font-weight:800;font-variant-numeric:tabular-nums}.labCom input{grid-column:1/-1;width:100%}.labCom .info{grid-column:1/-1}.labCom button{grid-column:3;grid-row:1}
+.labGr{background:linear-gradient(#17404c,#10292f);border-radius:18px;padding:10px 8px 12px;margin-top:10px}#labGraf{width:100%;height:auto;display:block}#labLeg{display:flex;flex-wrap:wrap;gap:6px 16px;padding:6px 8px 0;color:#eaf3f4;font-size:14px}#labLeg span{display:inline-flex;align-items:center;gap:7px}#labLeg svg{width:26px;height:6px}
+.labH{margin:24px 0 10px}.labPw{display:block;max-width:200px;margin-bottom:10px}#labTab{width:100%;font-size:15px}#labTab th{text-align:left}#labTab th.n,#labTab td.n{text-align:right;white-space:nowrap}#labTab th i{margin-right:6px}#labTab td.top{font-weight:800;color:var(--acc2)}#labTab th.n{white-space:normal}
+#labVista{overflow-wrap:normal}body[data-v=lab] .labCom{top:0}
+@media(max-width:430px){#labTab{font-size:14px}#labTab th,#labTab td{padding:8px 5px}}
+.labC .g2{grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.g3.fin{grid-template-columns:1.45fr .75fr 1.1fr}}
+@media(max-width:430px){#labTab{table-layout:fixed}#labTab td.n{white-space:normal}#labTab th:first-child{width:29%}#labTab th.n{font-size:13px}}@media(max-width:375px){#vista3 button{font-size:10.3px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -263,7 +276,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
   <div class="vbar"><span id="esplosoG" class="esplG"><label for="esploso">Esploso</label><input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35"></span><span id="ariaG" class="esplG" hidden><label for="ariaF">Frequenza</label><input type="range" id="ariaF" min="0" max="1" step="0.005" value="0.3"></span><button type="button" id="vista">Vista iniziale</button></div>
  </header>
  <div class="foglio">
-    <nav class="schede" aria-label="Schede"><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-2-2 6-6M9.5 17.5a4 4 0 0 0-5-5L3 11l8-8 2 2-6 6"/></svg><span>Costruisci</span></button><button type="button" data-v="xo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3c0-5 4-5 4 0s4 5 4 0 4-5 4 0h5M12 4v2M12 18v2"/></svg><span>Crossover</span></button><button type="button" data-v="amp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="16.5" cy="12" r="2.6"/><path d="M6 10h5M6 14h3M5 18v2M19 18v2"/></svg><span>Ampli</span></button><button type="button" data-v="ar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.500V21H3zM9 21v-7h6v7"/></svg><span>Stanza</span></button><button type="button" data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 12h6M9.500 16h6"/></svg><span>Progetto</span></button></div></nav>
+    <nav class="schede" aria-label="Schede"><div class="seg vmodo" id="vista3"><button type="button" data-v="cassa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-2-2 6-6M9.5 17.5a4 4 0 0 0-5-5L3 11l8-8 2 2-6 6"/></svg><span>Costruisci</span></button><button type="button" data-v="xo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3c0-5 4-5 4 0s4 5 4 0 4-5 4 0h5M12 4v2M12 18v2"/></svg><span>Crossover</span></button><button type="button" data-v="amp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="16.5" cy="12" r="2.6"/><path d="M6 10h5M6 14h3M5 18v2M19 18v2"/></svg><span>Ampli</span></button><button type="button" data-v="ar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.500V21H3zM9 21v-7h6v7"/></svg><span>Stanza</span></button><button type="button" data-v="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><circle cx="6.8" cy="10" r="1.8"/><circle cx="17.2" cy="14" r="1.8"/></svg><span>Confronta</span></button><button type="button" data-v="prog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 12h6M9.500 16h6"/></svg><span>Progetto</span></button></div></nav>
     <div id="sottoV" hidden></div>
     <div id="xoSel" hidden></div>
     <div class="seg soloCassa" id="passiBar" role="group" aria-label="Passi"></div>
@@ -284,6 +297,19 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
      <ul id="arDati" class="arDati"></ul>
      <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR</button><button type="button" id="arPosti">Rimetti a posto</button></div>
     </div>
+    <div id="labVista" class="xoVista" hidden><h3 class="passo">Lo stesso altoparlante, casse diverse</h3>
+     <p class="mut">Scegli fino a tre soluzioni, muovi la frequenza e guarda come lavorano una accanto all'altra.</p>
+     <div class="labCom"><b id="labFT" class="tit">Frequenza</b><output id="labFv">40 Hz</output><input type="range" id="labF" min="0" max="1" step="0.005" aria-label="Frequenza della dimostrazione"><button type="button" id="labStop">Ferma</button></div>
+     <div id="labCarte"></div>
+     <button type="button" id="labPiu">+ Aggiungi una cassa</button>
+     <div class="labH"><b id="labGT" class="tit">Le curve</b></div>
+     <div class="seg" id="labG"><button type="button" data-v="risp">Risposta</button><button type="button" data-v="spl">Volume max</button><button type="button" data-v="rit">Ritardo</button></div>
+     <div class="labGr"><svg id="labGraf" role="img" aria-label="Curve delle casse a confronto"></svg><div id="labLeg"></div></div>
+     <p id="labGn" class="mut"></p>
+     <div class="labH"><b id="labTT" class="tit">I numeri</b></div>
+     <label class="labPw"><span>Potenza W</span><input type="number" inputmode="numeric" id="labW"></label>
+     <div class="scroll"><table id="labTab"></table></div>
+    </div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Costruisci".</p><div id="xoPosto"></div></div>
     <div class="spazio soloCassa" id="sezioneBox">
      <h3 class="passo"><i>1</i>Che cosa vuoi costruire?</h3>
@@ -293,6 +319,15 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
       <label><span>Uso</span><select id="subUso" data-k="subUso"><option value="auto">Auto</option><option value="casa">Casa</option></select></label>
       <label id="subFiltroL"><span>Filtro</span><select id="subFiltro" data-k="subFiltro"><option value="attivo">Ampli attivo</option><option value="passivo">Passivo in cassa</option></select></label>
       <label><span>Taglio Hz</span><input type="number" inputmode="numeric" id="subFc" data-k="subFc"></label>
+     </div>
+     <div id="subGruppo" style="margin-top:14px">
+      <b id="subNT" class="tit">Quanti sub uguali</b>
+      <div class="seg" id="subN" style="margin-top:8px"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button></div>
+      <div class="g2" style="margin-top:12px">
+       <label id="subConfL"><span>Come lavorano</span><select id="subConf" data-k="subConf"><option value="affiancati">Affiancati</option><option value="contrapposti">Contrapposti</option><option value="pushpull">Push-pull</option><option value="isobarico">Isobarici</option></select></label>
+       <label id="subCollL"><span>Collegamento</span><select id="subColl" data-k="subColl"></select></label>
+      </div>
+      <p id="subNota" style="color:var(--mut);font-size:14px;margin:8px 0 0"></p>
      </div>
      <div id="compBox" style="margin-top:10px">
       <div id="compLista" class="compLista"></div>
@@ -593,8 +628,9 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798670761"></script>
-<script src="drivers.js?v=1798670761"></script>
+<script src="calc.js?v=1798721000"></script>
+<script src="lab.js?v=1798721000"></script>
+<script src="drivers.js?v=1798721000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -614,8 +650,8 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798670761"></script>
-<script src="stanze.js?v=1798670761"></script>
-<script src="app.js?v=1798670761"></script>
+<script src="amp.js?v=1798721000"></script>
+<script src="stanze.js?v=1798721000"></script>
+<script src="app.js?v=1798721000"></script>
 </body>
 </html>
