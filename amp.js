@@ -181,7 +181,7 @@
         const p = 1.2 * (2 * Math.PI * f) ** 2 * (d.sd / 1e4) * (d.xmax / 1000) / (2 * Math.PI * r) / Math.SQRT2;
         xl = 20 * Math.log10(p / 2e-5);
         if (tipo === 'reflex' || tipo === 'radiatore') xl -= 20 * Math.log10(Math.max(0.1, Math.abs(1 - (fb / f) ** 2)));
-        if (tipo === 'passabanda') xl += 6;
+        if (tipo === 'passabanda' || tipo === 'doppio') xl += 6;
       }
       const lim = [amp, term, xl].filter(v => v != null), max = lim.length ? Math.min(...lim) : null;
       out.push({ f, amp, term, xl, max, chi: max == null ? '' : max === xl ? 'cono' : max === term ? 'bobina' : 'amplificatore' });
