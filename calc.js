@@ -380,7 +380,7 @@
     if (inp.tipo === 'chiusa' && !al.ok)
       avvisi.push(`Qts ${d.qts} è già sopra il Qtc del suono scelto: la cassa chiusa verrebbe enorme. Prova un altro suono o il reflex.`);
     if (reflex && e < 50) avvisi.push(`EBP ${e.toFixed(0)}: questo driver preferisce la cassa chiusa.`);
-    if (inp.tipo === 'chiusa' && e > 100) avvisi.push(`EBP ${e.toFixed(0)}: questo driver rende meglio in reflex.`);
+    if (inp.tipo === 'chiusa' && e > 100 && d.qts < 0.45) avvisi.push(`EBP ${e.toFixed(0)}: questo driver rende meglio in reflex.`);
 
     // Condotto
     let port = null;

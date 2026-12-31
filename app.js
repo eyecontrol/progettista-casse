@@ -18,7 +18,7 @@ const DEF = {
   drv: Object.assign({}, DRIVER_BASE.find(d => d.nome === 'Focal 46 KX 4')), tipo: 'reflex', radConf: 'uno', radVas: '', suono: 'bilanciato', prop: 'aurea', orient: 'verticale', posDrv: 'centro', t: '19', portaTipo: 'slot', nTubi: '1',
   wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', doppio: true, rinforzo: true, vbMan: '', fbMan: '', vmax: 17, terminale: 60, lastra: '2800x2070', kerf: 4,
   materiale: 'poliestere', xoModo: 'sub', xoFc: 2500, xoFc1: 400, xoOrd: 'lr2', midNome: '', midZ: 8, midSpl: 88, midDout: 130, midCut: 100, midProf: 65, midRe: '', midQts: '', midVas: '', midSd: '', twZ: 6, twSpl: 90, twDout: 100, twCut: 75, esploso: 0, esplXo: 0.3, esplAmp: 0, vista3: 'cassa', ampUso: '', ampSpl: 'forte', ampStanza: 20, ampDist: 3, cavoL: '', ampConf: 'integrato', ampTipo: 'adatti', ampMarca: '', ampPmin: '', ampEmax: '', ampOrd: 'migliore', ampSel: '', preSel: '', fullHp: 'lr2', fullFc: '', bsc: true, bscDb: '4', zobelFull: true, xoFullV: 1, camere: false, impila: false, adattaSp: true, ottimizza: true, attacchi: 'vaschetta',
-  vis: { mdf: true, spk: true, imb: true, viti: true, xo: true }, vista: 'pieno',
+  vis: { mdf: true, spk: true, imb: true, xo: true }, vista: 'pieno',
   sezione: 'sub', subUso: 'auto', subFiltro: 'attivo', subFc: 80, subN: 1, subConf: 'affiancati', subColl: 'auto', comp: [], compSel: 0, subDrv: null,
   finEff: 'rovere', finCol: '#d3bb94', finLuc: 'satinato', frDiv: true, frEff: 'tinta', frCol: '#dd5326', frLuc: 'satinato'
 };
@@ -61,9 +61,10 @@ try { libUtente = JSON.parse(localStorage.getItem(LS + '-drv')) || []; } catch (
 
 const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : 0; };
 let P = null; // progetto corrente
+let J_AMP = null, G_PRIMA = null; // com'era il progetto prima di seguire il consiglio
 window.__P = () => P;
 
-function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); }
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200 + Math.max(0, m.length - 40) * 40); }
 function salva() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
 
 // ---------- Form ----------
@@ -77,7 +78,7 @@ function riempiForm() {
   document.querySelectorAll('[data-vis]').forEach(el => { el.checked = S.vis[el.dataset.vis] !== false; });
   document.querySelectorAll('#vistaModo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.vista));
   $('ottimizzaL').hidden = S.modoMis !== 'esatte'; $('adattaSpL').hidden = S.modoMis !== 'esatte';
-  $('frBox').hidden = !S.frDiv;
+  frUI();
   aggiornaLibreria();
 }
 // ---------- Archivio altoparlanti ----------
@@ -169,6 +170,25 @@ function usaTweeter(d) {
   if (S.xoModo !== '2vie' && S.xoModo !== '3vie') S.xoModo = '2vie';
   riempiForm(); ricalcola(); toast(`${d.nome} impostato come tweeter del 2 vie`);
 }
+// dati di un altoparlante dell'archivio pronti per il progetto
+function daArchivio(d, ruoloC) {
+  const nuovo = Object.assign({}, DEF.drv);
+  CAMPI_D.forEach(k => { nuovo[k] = d[k] != null && d[k] !== 0 ? d[k] : ''; });
+  nuovo.nome = d.nome; nuovo.ruolo = ruoloC || d.ruolo || 'woofer';
+  const manca = ['fs', 'qts', 'qes', 'vas', 'sd'].filter(k => !num(nuovo[k]));
+  nuovo.xmaxStimato = false;
+  if (!num(nuovo.xmax) && num(nuovo.sd)) { nuovo.xmax = Math.round(Math.min(12, Math.max(0.8, Math.sqrt(num(nuovo.sd)) * 0.15)) * 10) / 10; nuovo.xmaxStimato = true; }
+  return { nuovo, manca };
+}
+const diamMm = d => num(d.diam) || (num(d.sd) ? 2 * Math.sqrt(num(d.sd) / Math.PI) * 10 * 1.12 : 0);
+// un altoparlante di partenza dall'archivio: tipo, uso, misura e parametri giusti per la cassa consigliata
+function diPartenza(ruolo, uso, dd, tipo) {
+  const [a, b] = dd || [0, 9999], c = (a + b) / 2, qi = tipo === 'chiusa' ? 0.5 : 0.35, dati = d => ['fs', 'qts', 'qes', 'vas', 'sd'].every(k => num(d[k]));
+  const voto = d => { const m = diamMm(d); return (num(d.dout) && num(d.cut) ? 0 : 2) + (d.acquista ? 0 : 1.2) + (num(d.xmax) ? 0 : 1) + (num(d.spl) ? 0 : 1) + (uso && !String(d.ambiti).split('|').includes(uso) ? 3 : 0) + (ruolo === 'tweeter' ? Math.abs(m - 26) / 12 : Math.abs(m - c) / (b - a || 1) * 2 + Math.abs(num(d.qts) - (ruolo === 'mid' ? 0.45 : qi)) * 6) + ([4, 6, 8].includes(num(d.z)) ? 0 : 1); };
+  const L = ARCHIVIO.filter(d => tipoBase(d) === ruolo && (ruolo === 'tweeter' ? num(d.spl) && num(d.z) && !/horn|tromba/i.test(d.nome) : dati(d) && diamMm(d) >= a * 0.95 && diamMm(d) <= b * 1.05)).map(d => [voto(d), d]).sort((x, y) => x[0] - y[0]);
+  if (!L.length) return null; const d = daArchivio(L[0][1], ruolo).nuovo; if (ruolo !== 'tweeter' && num(d.sd) && (!num(d.dout) || !num(d.cut) || !num(d.prof))) { const st = stimaMontaggio(num(d.sd)); Object.keys(st).forEach(k => { if (!num(d[k])) { d[k] = st[k]; d.stimato = true; } }); }
+  return d;
+}
 $('libreria').addEventListener('change', e => {
   const tutti = tuttiDriver(), d = tutti[+e.target.value];
   if (!d) return;
@@ -181,12 +201,7 @@ $('libreria').addEventListener('change', e => {
     if (altro >= 0) { toast(`Nella lista c'è già un ${RUOLI[S.comp[altro].ruolo].toLowerCase()}: modifica quella scheda o toglila`); aggiornaLibreria(); return; }
     S.comp[S.compSel].ruolo = ruoloC;
   }
-  const nuovo = Object.assign({}, DEF.drv);
-  CAMPI_D.forEach(k => { nuovo[k] = d[k] != null && d[k] !== 0 ? d[k] : ''; });
-  nuovo.nome = d.nome; nuovo.ruolo = ruoloC || d.ruolo || 'woofer';
-  const manca = ['fs', 'qts', 'qes', 'vas', 'sd'].filter(k => !num(nuovo[k]));
-  nuovo.xmaxStimato = false;
-  if (!num(nuovo.xmax) && num(nuovo.sd)) { nuovo.xmax = Math.round(Math.min(12, Math.max(0.8, Math.sqrt(num(nuovo.sd)) * 0.15)) * 10) / 10; nuovo.xmaxStimato = true; }
+  const { nuovo, manca } = daArchivio(d, ruoloC);
   S.drv = nuovo; S.vbMan = ''; S.fbMan = '';
   if (ruoloC !== 'tweeter') { S.wFisso = S.hFisso = S.dFisso = ''; }
   S.drv.stimato = false; if (ruoloC !== 'tweeter') controllaMontaggio();
@@ -289,7 +304,17 @@ $('resetMan').addEventListener('click', () => { S.vbMan = ''; S.fbMan = ''; riem
 ['finEff', 'frEff'].forEach(id => { $(id).innerHTML = Object.entries(FINITURE).map(([k, f]) => `<option value="${k}">${f.nome}</option>`).join(''); });
 $('finPreset').innerHTML = PRESET_COL.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Colore ${c}"></button>`).join('');
 $('finPreset').addEventListener('click', e => { const c = e.target.dataset.c; if (!c) return; S.finCol = c; $('finCol').value = c; salva(); finituraCambiata(); });
-function finituraCambiata() { salva(); $('frBox').hidden = !S.frDiv; notaFinitura(); try { V3.finitura(); } catch (e) {} acquisti(); montaggio(); }
+const SW = c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Colore ${c}"></button>`;
+$('frPreset').innerHTML = `<button type="button" class="sw corpo" data-corpo>Come il corpo</button>` + PRESET_COL.map(SW).join('');
+$('frPreset').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { S.frCol = b.dataset.c; } else { S.frEff = S.finEff; S.frCol = S.finCol; S.frLuc = S.finLuc; } ['frEff', 'frCol', 'frLuc'].forEach(k => { $(k).value = S[k]; }); finituraCambiata(); });
+$('frSeg').addEventListener('click', e => { const v = e.target.dataset.v; if (v == null) return; S.frDiv = v === '1'; finituraCambiata(); });
+// stato dei tasti del frontale e dei colori scelti
+function frUI() {
+  $('frBox').hidden = !S.frDiv; document.querySelectorAll('#frSeg button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === '1') === !!S.frDiv));
+  document.querySelectorAll('#finPreset .sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.finCol)); const ug = S.frEff === S.finEff && S.frCol === S.finCol && S.frLuc === S.finLuc;
+  document.querySelectorAll('#frPreset .sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c ? !ug && b.dataset.c === S.frCol : ug));
+}
+function finituraCambiata() { salva(); frUI(); notaFinitura(); try { V3.finitura(); } catch (e) {} acquisti(); montaggio(); }
 function notaFinitura() {
   const f = FINITURE[S.finEff] || FINITURE.tinta, legno = !['tinta', 'carbonio', 'martellato', 'pietra'].includes(S.finEff);
   $('finNota').textContent = legno
@@ -396,12 +421,13 @@ function selezionaComp(i) {
 function aggiornaSezioni() {
   const comp = S.sezione === 'comp';
   document.querySelectorAll('#sezione button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.sezione));
+  document.querySelectorAll('#vieN button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === S.comp.length));
   $('subBox').hidden = $('subGruppo').hidden = comp; $('compBox').hidden = !comp;
   $('camereL').hidden = $('impilaL').hidden = !comp || !(S.xoModo === '2vie' || S.xoModo === '3vie');
   $('camere').disabled = !!S.impila; $('camereL').style.opacity = S.impila ? 0.5 : '';
   $('subFiltroL').hidden = S.subUso !== 'casa';
   $('sezNota').textContent = comp
-    ? 'Parti da un altoparlante qualsiasi e aggiungine altri con "+": tweeter, midrange, woofer, full range o coassiale, fino a un 3 vie. Tocca una scheda per scegliere il modello dall\'archivio o scriverne i dati a mano.'
+    ? 'Scegli quante vie, poi tocca una scheda per cambiare il modello dall\'archivio o scriverne i dati a mano. Con "+" aggiungi anche full range e coassiali.'
     : 'Un subwoofer da solo, per l\'auto o per la casa. Se non lo trovi nell\'archivio premi "Nuovo" e scrivi nome e dati a mano.';
   $('xoModoL').hidden = true;
   document.querySelectorAll('.midCampo, .twCampo').forEach(el => { el.hidden = comp; });
@@ -499,8 +525,23 @@ $('compAdd').addEventListener('change', e => {
   selezionaComp(S.comp.length - 1);
   toast(`${RUOLI[r]} aggiunto: sceglilo dall'archivio o scrivi nome e dati`);
 });
+$('vieN').addEventListener('click', e => {
+  const n = +(e.target.closest('[data-v]') || { dataset: {} }).dataset.v; if (!n || S.sezione !== 'comp') return;
+  S.comp[S.compSel].d = S.drv; S.compVia = S.compVia || {}; const messi = [], per = n === 1 ? ['bassi'] : n === 2 ? ['bassi', 'alti'] : ['bassi', 'medi', 'alti'];
+  if (n === 1 && !S.comp.some(c => viaDi(c) === 'bassi')) per[0] = viaDi(S.comp[S.compSel]);
+  S.comp = S.comp.filter(c => { const ok = per.includes(viaDi(c)); if (!ok) S.compVia[viaDi(c)] = c; return ok; });
+  per.forEach(v => { if (S.comp.some(c => viaDi(c) === v)) return; const r = { bassi: 'woofer', medi: 'mid', alti: 'tweeter' }[v], g = guidaOra(); let c = S.compVia[v];
+    if (!c || !c.d.nome) { c = { ruolo: r, via: v, d: diPartenza(r, g ? ambitoDi(g) : 'casa', r === 'mid' ? [80, 140] : [130, 180]) || vuoto(r) }; messi.push(c.d.nome); } S.comp.push(c); });
+  S.comp.sort((a, b) => per.indexOf(viaDi(a)) - per.indexOf(viaDi(b))); S.compSel = 0; S.drv = S.comp[0].d; if (num(S.xoFc) < 1500) S.xoFc = 2500;
+  riempiForm(); ricalcola(); if (messi.filter(Boolean).length) toast(`Aggiunto per iniziare: ${messi.filter(Boolean).join(' e ')}. Cambialo quando vuoi`);
+});
 $('sezione').addEventListener('click', e => {
   const v = e.target.dataset.v; if (!v || v === S.sezione) return;
+  cambiaSezione(v); S.vbMan = S.fbMan = '';
+  riempiForm(); ricalcola();
+});
+function cambiaSezione(v) {
+  if (v === S.sezione) return;
   if (v === 'comp') {
     S.subDrv = S.drv;
     if (!S.comp.length) S.comp = [{ ruolo: S.drv.ruolo === 'full' ? 'full' : 'woofer', d: Object.assign({}, S.drv, { ruolo: S.drv.ruolo === 'full' ? 'full' : 'woofer' }) }];
@@ -508,9 +549,8 @@ $('sezione').addEventListener('click', e => {
   } else {
     S.comp[S.compSel].d = S.drv; S.drv = S.subDrv || Object.assign({}, DEF.drv);
   }
-  S.sezione = v; S.vbMan = S.fbMan = '';
-  riempiForm(); ricalcola();
-});
+  S.sezione = v;
+}
 // un tweeter da solo non ha cassa: si mostra solo il suo filtro e il foro
 function modoSoloTweeter(on) {
   ['risposta', 'misure', 'taglio', 'imbottitura', 'acquisti', 'montaggio', 'spazio', 'form', 'finituraBox', 'kfig'].forEach(id => { const el = $(id); if (el) el.hidden = on; });
@@ -619,7 +659,7 @@ function ricalcola() {
   P.nest = Calc.nesting(P.pannelli, SW, SH, num(S.kerf) || 4);
   P.peso = P.pannelli.reduce((s, p) => s + p.qta * p.a * p.b * p.sp, 0) / 1e9 * 750;
   disegnaTutto();
-  renderComp(); labora();
+  renderComp(); labora(); dipingi();
   clearTimeout(timer); timer = setTimeout(() => { try { V3.costruisci(P); } catch (e) { console.error(e); } }, 30);
 }
 
@@ -655,7 +695,6 @@ function disegnaTutto() {
     if (cm.fianco) pz.push(`una parete sul fianco sinistro, a ${n0(cm.fianco)} mm`);
     $('misNota').textContent += ` Suono riportato all'ottimo: ${pz.join(', ')} chiudono ${n1(cm.v)} L di camera morta, sigillata e vuota. Restano ${n1(p.vNet)} L utili, F3 ${n0(p.al.curva.f3)} Hz.`;
   } else if (es && p.tutteFisse && S.ottimizza !== false && p.vNet < p.vObiettivo * 0.97) $('misNota').textContent += ` Il volume è meno dell'ottimale (${n1(p.vObiettivo)} L): una camera morta non può aggiungerlo, serve una cassa più grande.`;
-  $('consiglio').textContent = `EBP ${n0(e)}: ` + (e < 50 ? 'meglio cassa chiusa.' : e > 100 ? 'meglio bass reflex.' : 'vanno bene sia chiusa sia reflex.');
   $('kfig').innerHTML = [
     p.dp ? ['Volume', 'aperto', 1] : ['Volume netto', n1(p.vNet) + ' L', 1],
     [p.tl ? 'Accordo linea' : p.al.fb ? 'Accordo Fb' : p.dp ? 'Risonanza Fs' : 'Risonanza Fc', n1(p.al.fb || p.al.fc) + ' Hz'],
@@ -1307,6 +1346,8 @@ function amplificatore() {
   const alim = uso === 'auto' && wTot ? Amp.alimentazioneAuto(wTot) : null;
   AMPV = { sel, pre, dsp, vieAlte, cv, lung, alim, uso, sub, conf, z, n: nC, voluto, max: sel ? maxDi(sel.a) : nC };
   casseUI();
+  { const g = guidaOra(), w = {}; Object.entries(tab).forEach(([k, v]) => { w[k] = Amp.potenzaNecessaria({ sens: sens + piu, dist, spl: v, uso, sub, stanza: num(S.ampStanza) || 20 }).w; });
+    segna(J_AMP = Guida.giudiziAmp({ w, pe, sub, vie: S.xoModo === '3vie' ? 3 : vie ? 2 : 1, uso, usoGuida: g && g.uso, casse: g ? g.f.casse : sub ? 1 : 2, dist: uso === 'auto' ? 0 : dist, stanza: num(S.ampStanza) || 20 })); }
   // ---- testo ----
   const nome = x => `${esc(x.a.m)} ${esc(x.a.n)}`, link = x => `<a href="${x.a.url}" target="_blank" rel="noopener">${nome(x)}</a>`;
   const wTxt = x => x.p ? `${n0(x.p.w)} W${x.p.stima ? '*' : ''}` : '—';
@@ -1424,8 +1465,7 @@ function acquisti() {
   if (refl && p.port.tipo === 'tubo') add(`Tubo reflex Ø interno ${p.port.dia} mm (o tubo PVC), lunghezza ${n0(p.port.l)} mm`, String(p.port.n), 'Negozio audio / idraulica', p.port.n * (p.port.dia > 90 ? 18 : 9));
   if (refl && p.port.tipo === 'tubo' && p.port.piega) add(`Curva PVC a 90° Ø ${p.port.dia} mm per piegare il tubo`, String(p.port.n), 'Idraulica / brico', p.port.n * 3);
   add('Colla vinilica D3 per legno', p.nest.area > 2 ? '750 g' : '250 g', 'Brico / ferramenta', p.nest.area > 2 ? 9 : 5);
-  const viti = Math.ceil((4 * p.ext.D + 4 * p.ext.H + 4 * p.ext.W) / 150) + 6;
-  add(`Viti truciolari ${p.t >= 18 ? '4 × 50' : '3,5 × 35'} mm, testa svasata`, `${viti} (conf. da 100)`, 'Brico / ferramenta', 6);
+  if (p.dr) add('Viti 4 × 40 mm, solo per il cielo che resta apribile', '12', 'Brico / ferramenta', 3);
   if (p.d.nViti) add(p.d.dout > 300 ? `Bulloni M6 × 50 con inserti filettati a T` : 'Viti per legno 4 × 25 nere', String(p.d.nViti * nD + (S.xoModo === '2vie' ? 4 : S.xoModo === '3vie' ? 8 : 0)), 'Ferramenta', p.d.dout > 300 ? 10 : 4);
   add('Guarnizione adesiva in neoprene 3 × 10 mm', `${n1(Math.PI * p.d.dout / 1000 * 1.1 * nD + (S.xoModo === '2vie' ? 0.4 : S.xoModo === '3vie' ? 0.9 : 0))} m`, 'Brico / negozio audio', 7);
   add('Sigillante acrilico o silicone per gli spigoli interni', '1 cartuccia', 'Brico', 5);
@@ -1488,7 +1528,7 @@ function negozi() {
   $('negoziTitolo').textContent = zona ? 'Dove comprare: ' + zona : 'Dove comprare vicino a te';
   $('negozi').innerHTML = [
     ['Legno tagliato a misura', 'Rivendite di legname e falegnamerie della zona tagliano l\'MDF con la sezionatrice, al millimetro. Porta la lista di taglio stampata o il DXF su chiavetta, e chiedi bordi a 90° puliti.', maps('rivendita legname taglio pannelli MDF'), 'Cerca su Maps'],
-    ['Fai da te', 'Per colla, viti, guarnizioni, stucco e vernici: vanno bene catene come OBI, Brico io e Bricofer. Alcuni punti vendita tagliano anche i pannelli: chiedi prima.', maps('negozio bricolage fai da te'), 'Cerca su Maps'],
+    ['Fai da te', 'Per colla, morsetti, guarnizioni, stucco e vernici: vanno bene catene come OBI, Brico io e Bricofer. Alcuni punti vendita tagliano anche i pannelli: chiedi prima.', maps('negozio bricolage fai da te'), 'Cerca su Maps'],
     ['Ferramenta', 'Inserti filettati a T, bulloni M6, viti nere per il driver e capicorda si trovano in ogni ferramenta di zona.', maps('ferramenta'), 'Cerca su Maps'],
     ['Componenti audio', 'Per tubi reflex, morsettiere, fonoassorbenti e componenti del crossover: negozi di elettronica della tua zona, oppure online (SoundImports spedisce in Italia).', 'https://www.soundimports.eu/it/', 'SoundImports'],
     ['Elettronica vicino a te', 'Condensatori, resistenze, stagno e cavo si trovano anche nei negozi di componenti elettronici.', maps('negozio componenti elettronici'), 'Cerca su Maps']
@@ -1511,13 +1551,13 @@ function montaggio() {
       isobarico: `Isobarico: incolla il tunnel (${p.tun ? `${n0(p.tun.W)} × ${n0(p.tun.H)} × ${n0(p.tun.D)} mm interni` : ''}) ${p.dr ? 'sotto' : 'dietro'} ad ogni foro e sigillalo. Avvita il secondo altoparlante sulla parete con il foro, da ${p.dr ? 'sotto' : 'dietro'} e rivolto come il primo, prima di chiudere la cassa: dopo non ci si arriva più.` }[p.d.sg.conf] : null,
     p.d.sg ? `Collega i ${p.d.sg.n} altoparlanti in ${p.d.sg.collNome.toLowerCase()}${p.d.sg.conf === 'pushpull' ? ' (quelli girati con i fili scambiati)' : ''}: l'amplificatore deve vedere ${n1(p.d.sg.z)} Ω. Misura con il tester prima di accendere: leggerai un po' meno.` : null,
     `Traccia il centro ${(p.fori.woofers || []).length > 1 ? 'di ogni foro' : 'del foro altoparlante'} sul ${p.bp || p.dr ? 'divisorio' : w.lato ? 'fianco' : 'frontale'} (${(p.fori.woofers || [w]).filter(q => !(q.lato < 0)).map(q => w.lato ? `${n0(q.z)} dal davanti, ${n0(q.y + p.yBaffle0)} dal basso` : `${n0(q.x)} da sinistra, ${n0(q.y)} ${p.dr ? 'dal bordo dietro' : 'dal basso'}`).join('; ')}) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora ${w.viti === 8 ? 'gli' : 'i'} ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
-    p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, ' + (p.dr || p.bp ? '' : 'allinea i fori con l\'altoparlante stesso e ') + 'stringi con i morsetti. Aggiungi 6–8 viti dall\'interno. Lascia asciugare 2 ore.' : null,
+    p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, ' + (p.dr || p.bp ? '' : 'allinea i fori con l\'altoparlante stesso e ') + 'stringi con i morsetti. Lascia asciugare 2 ore.' : null,
     (((p.term ? p.term.at : S.attacchi) === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : (p.term ? p.term.at : S.attacchi) === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`)).replace('Fora il retro', p.dp ? 'Fora la traversa' : 'Fora il retro') + (p.d.dout > 300 ? ` Sul ${p.dr || p.bp ? 'divisorio' : 'frontale'} monta gli inserti a T dall\'interno, battendoli con il martello.` : ''),
-    'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Preforo Ø 3 mm e svasatura per ogni vite: l\'MDF si spacca se avviti senza preforo.',
-    `Incolla i due fianchi sul fondo, poi ${p.dp ? 'la traversa dietro, in basso,' : p.tl ? `il retro, a filo del ${p.tl.bassoOut ? 'cielo' : 'fondo'},` : 'il retro'} tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
-    refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` + (p.port.piega ? ` Il condotto è piegato a L: sulla fine della mensola incolla in piedi il pannello verticale (alto ${n0(p.port.piega.lv)} mm) a ${p.slotH} mm dal retro, usando gli stessi distanziali, e fissalo ai fianchi.` : '') : null,
+    'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Prepara i morsetti già aperti alla misura giusta: con la colla stesa hai circa dieci minuti.',
+    `Incolla i due fianchi sul fondo, poi ${p.dp ? 'la traversa dietro, in basso,' : p.tl ? `il retro, a filo del ${p.tl.bassoOut ? 'cielo' : 'fondo'},` : 'il retro'} tra i fianchi. Colla su tutta la lunghezza del giunto e un morsetto ogni 20 cm circa: le viti non servono, il giunto incollato è più forte del legno. Controlla la squadra in diagonale.`,
+    refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Tienila ferma con i morsetti finché la colla tira.` + (p.port.piega ? ` Il condotto è piegato a L: sulla fine della mensola incolla in piedi il pannello verticale (alto ${n0(p.port.piega.lv)} mm) a ${p.slotH} mm dal retro, usando gli stessi distanziali, e fissalo ai fianchi.` : '') : null,
     refl && p.port.tipo === 'tubo' ? (p.port.piega ? `I tubi sono piegati a L: taglia il tratto dritto a ${n0(p.port.piega.lh)} mm (misurati dalla faccia del frontale), monta la curva a 90° rivolta verso l'alto e aggiungi un tratto verticale di ${n0(p.port.piega.lv - p.port.dia / 2)} mm. Incolla il tubo nel foro del frontale e fissa il tratto verticale al retro con una fascetta.` : `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.`) : null,
-    p.moduli ? `Moduli impilabili: monta ogni modulo come una cassetta (cielo e fondo coprono i fianchi, frontale e retro incassati), con colla vinilica e viti. ${p.moduli.some(md => md.cam) ? 'Dentro, incolla la camera chiusa dietro al foro dell\'altoparlante e riempila di ovatta senza pressarla. ' : 'Riempi il modulo di ovatta senza pressarla. '}Fai i fori per i morsetti sul retro di ogni modulo e porta un cavo dal crossover (nella cassa del woofer) ai morsetti: la cassa del woofer ha bisogno di una seconda coppia di morsetti per l'uscita verso i moduli, oppure fai uscire i cavi da un passacavo sigillato. Appoggia i moduli uno sull'altro con piedini in gomma: mid sotto, tweeter in cima.` : null,
+    p.moduli ? `Moduli impilabili: monta ogni modulo come una cassetta (cielo e fondo coprono i fianchi, frontale e retro incassati), con colla vinilica e morsetti. ${p.moduli.some(md => md.cam) ? 'Dentro, incolla la camera chiusa dietro al foro dell\'altoparlante e riempila di ovatta senza pressarla. ' : 'Riempi il modulo di ovatta senza pressarla. '}Fai i fori per i morsetti sul retro di ogni modulo e porta un cavo dal crossover (nella cassa del woofer) ai morsetti: la cassa del woofer ha bisogno di una seconda coppia di morsetti per l'uscita verso i moduli, oppure fai uscire i cavi da un passacavo sigillato. Appoggia i moduli uno sull'altro con piedini in gomma: mid sotto, tweeter in cima.` : null,
     p.camTw ? `Camera del tweeter: incolla retro, fianchi, cielo e fondo della camera (${p.camTw.W} × ${p.camTw.H} × ${p.camTw.D} mm interni) sul frontale interno, centrata sul foro del tweeter. Cavi in un foro piccolo sigillato col silicone, un po' di ovatta dentro.` : null,
     p.camMid ? `Camera del mid: incolla retro, fianchi, cielo e fondo della camera (${p.camMid.W} × ${p.camMid.H} × ${p.camMid.D} mm interni) sul frontale interno, centrata sul foro del mid. Fai passare i cavi del mid in un foro piccolo sigillato col silicone e riempi la camera di ovatta senza pressarla.` : null,
     p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
@@ -1527,10 +1567,10 @@ function montaggio() {
     p.dr && p.port2.mens ? `Condotto alto: metti la seconda mensola tra i fianchi, a ${n0(p.port2.alto)} mm dal cielo, con il bordo davanti a filo del frontale.` : null,
     p.brace ? `Incolla il rinforzo a finestra a ${n0(p.brace.z)} mm dietro il frontale, tra i fianchi.` : null,
     p.dp ? null : 'Passa un cordone di sigillante su tutti gli spigoli interni: ' + (p.tl ? 'i tratti della linea non devono comunicare tra loro, tranne nelle pieghe.' : 'la cassa deve essere a tenuta d\'aria.'),
-    xo2 ? 'Monta il crossover sulla basetta (bobine a 90° tra loro), avvitala al retro e collega: morsetto rosso → ingresso + del filtro, nero → ingresso −. Poi uscite verso woofer e tweeter su cavi separati.' : p.d.sg ? 'Collega il cavo interno ai morsetti e portalo agli altoparlanti con il collegamento scritto sopra. Lascia 30 cm di cavo in più per ognuno.' : 'Collega il cavo interno ai morsetti: rosso (+) al + dell\'altoparlante, nero (−) al −. Lascia 30 cm di cavo in più per arrivare al driver.',
+    xo2 ? 'Monta il crossover sulla basetta (bobine a 90° tra loro), incollala al retro con il silicone e collega: morsetto rosso → ingresso + del filtro, nero → ingresso −. Poi uscite verso woofer e tweeter su cavi separati.' : p.d.sg ? 'Collega il cavo interno ai morsetti e portalo agli altoparlanti con il collegamento scritto sopra. Lascia 30 cm di cavo in più per ognuno.' : 'Collega il cavo interno ai morsetti: rosso (+) al + dell\'altoparlante, nero (−) al −. Lascia 30 cm di cavo in più per arrivare al driver.',
     p.dp ? null : `Posa l'imbottitura: ${p.imb.sintesi.charAt(0).toLowerCase() + p.imb.sintesi.slice(1)}`,
-    p.dr ? 'Incolla il frontale tra le due bocche, con morsetti e viti. Il cielo invece avvitalo soltanto, con una guarnizione adesiva sotto: è l\'unica strada per rimettere mano all\'altoparlante.' + (p.port2.mens ? ' Per lo stesso motivo fissa la mensola alta con le viti, senza colla, e sigilla i bordi con il silicone.' : '') + ' Pulisci subito la colla che esce. Lascia asciugare una notte.' : 'Incolla il frontale e poi il cielo, con morsetti e viti. Pulisci subito la colla che esce. Lascia asciugare una notte.',
-    'Rifinisci: rasa le viti con lo stucco, carteggia con grana 120 e poi 240, arrotonda gli spigoli. Sull\'MDF dai prima un fondo isolante, soprattutto sui bordi tagliati.',
+    p.dr ? 'Incolla il frontale tra le due bocche, con i morsetti. Il cielo invece avvitalo soltanto, con una guarnizione adesiva sotto: è l\'unica strada per rimettere mano all\'altoparlante.' + (p.port2.mens ? ' Per lo stesso motivo fissa la mensola alta con le viti, senza colla, e sigilla i bordi con il silicone.' : '') + ' Pulisci subito la colla che esce. Lascia asciugare una notte.' : 'Incolla il frontale e poi il cielo, con i morsetti. Pulisci subito la colla che esce. Lascia asciugare una notte.',
+    'Rifinisci: chiudi le giunte con un filo di stucco, carteggia con grana 120 e poi 240, arrotonda gli spigoli. Sull\'MDF dai prima un fondo isolante, soprattutto sui bordi tagliati.',
     `Finitura: ${FINITURE[S.finEff].nome.toLowerCase()}, ${S.finLuc}${S.frDiv ? `; frontale ${FINITURE[S.frEff].nome.toLowerCase()}, ${S.frLuc}` : ''}. ${$('finNota').textContent} Togli prima l'altoparlante e copri i fori.` + (S.finLuc === 'laccato' ? ' Per il laccato a specchio: almeno 4 mani, carteggio ad acqua 800-1500 tra le ultime e lucidatura con polish.' : ''),
     `Applica la guarnizione sotto la flangia del driver, collega i faston (+ sul rosso o sul terminale più largo) e avvita in croce senza stringere troppo${p.d.dout > 300 ? ' i bulloni M6' : ''}.`,
     p.al.rad ? `Monta ${p.al.rad.n > 1 ? 'i radiatori passivi' : 'il radiatore passivo'} con la guarnizione, come il woofer. Avvita le masse fino a circa ${n0(p.al.rad.mms)} g di massa mobile ciascuno (somma la massa del cono, dalla scheda, e i pesetti). Con un generatore di toni il woofer si ferma quasi del tutto a ${n0(p.al.fb)} Hz: se succede più in alto aggiungi massa, se più in basso toglila. Con due radiatori usa la stessa massa su entrambi.` : null,
@@ -1538,7 +1578,7 @@ function montaggio() {
     'Monta i piedini e regola l\'amplificatore come indicato nella sezione crossover.'
   ].filter(Boolean);
   $('passi').innerHTML = passi.map(x => `<li>${esc(x)}</li>`).join('');
-  $('attrezzi').innerHTML = ['Trapano avvitatore, punte per legno Ø 3, Ø 5 e svasatore', 'Fresatrice verticale con compasso, oppure seghetto alternativo e lima', 'Almeno 4 morsetti a barra da 60 cm o più', 'Squadra, metro, calibro, matita', 'Pistola per sigillante', 'Levigatrice orbitale o tampone con carta 120 e 240', xo2 ? 'Saldatore da 40 W e stagno' : 'Pinza crimpatrice per faston', 'Mascherina antipolvere: la polvere di MDF è fine e va evitata']
+  $('attrezzi').innerHTML = ['Trapano avvitatore, punte per legno Ø 3 e Ø 5', 'Fresatrice verticale con compasso, oppure seghetto alternativo e lima', 'Almeno 6 morsetti a barra, più lunghi della cassa di 10 cm', 'Squadra, metro, calibro, matita', 'Pistola per sigillante', 'Levigatrice orbitale o tampone con carta 120 e 240', xo2 ? 'Saldatore da 40 W e stagno' : 'Pinza crimpatrice per faston', 'Mascherina antipolvere: la polvere di MDF è fine e va evitata']
     .map(x => `<li>${x}</li>`).join('');
 }
 
@@ -1627,7 +1667,6 @@ const V3 = (() => { try {
   const matCono = new T.MeshStandardMaterial({ color: 0xece4d4, roughness: 0.75, side: T.DoubleSide }), matGomma = new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.55, side: T.DoubleSide }), matAnelli = new T.MeshStandardMaterial({ color: 0xbfae93, roughness: 0.8 }), matCupola = new T.MeshPhysicalMaterial({ color: 0xdd5326, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2 }), matSpider = new T.MeshStandardMaterial({ color: 0xd29a3a, roughness: 0.7, side: T.DoubleSide });
   const matMag = new T.MeshStandardMaterial({ color: 0x55504a, roughness: 0.35, metalness: 0.7 });
   const matTubo = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, side: T.DoubleSide });
-  const matVite = new T.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.3, metalness: 0.9 });
   const matOro = new T.MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.3, metalness: 0.9 });
   const matRosso = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4 });
   const matNeroM = new T.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
@@ -1722,7 +1761,6 @@ const V3 = (() => { try {
     const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000, fondo = Math.min(pr * 0.42, rc * 0.62), V = (x, y) => new T.Vector2(x, y);
     const add = (geo, mat, z, ez, gira) => { const o = new T.Mesh(geo, mat); if (gira !== false) o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * d / 1000; g.add(o); return o; };
     add(new T.LatheGeometry([V(r, -0.0035), V(r, 0.001), V(r * 0.97, 0.0035), V(rc * 0.94, 0.0045), V(rc * 0.9, 0.003), V(rc * 0.9, -0.0035)], 72), matNero, 0, 0);
-    const nv = 8; for (let i = 0; i < nv; i++) { const a = (i + 0.5) / nv * 6.283, o = add(new T.CylinderGeometry(r * 0.022, r * 0.022, 0.003, 12), matVite, 0.0045, 0); o.position.x = Math.cos(a) * (r + rc * 0.94) / 2; o.position.y = Math.sin(a) * (r + rc * 0.94) / 2; }
     add(new T.TorusGeometry(rc * 0.84, rc * 0.075, 14, 72), matGomma, 0.001, 0.62, false);
     add(new T.LatheGeometry([V(rc * 0.8, 0), V(rc * 0.62, -fondo * 0.36), V(rc * 0.42, -fondo * 0.7), V(rc * 0.24, -fondo)], 72), matCono, 0.001, 0.62);
     [0.7, 0.58, 0.46].forEach(k => add(new T.TorusGeometry(rc * k, rc * 0.006, 6, 72), matAnelli, 0.0034 - fondo * (0.8 - k) / 0.56, 0.62, false));
@@ -1738,21 +1776,10 @@ const V3 = (() => { try {
   function tweeterG(dout, d) {
     const g = new T.Group(), r = dout / 2000, rd = Math.min(d / 2000, r * 0.8), V = (x, y) => new T.Vector2(x, y), add = (geo, mat, z, ez) => { const o = new T.Mesh(geo, mat); o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * dout / 1000; g.add(o); return o; };
     add(new T.LatheGeometry([V(r, -0.0025), V(r, 0.001), V(r * 0.95, 0.003), V(r * 0.72, 0.0025), V(rd * 0.6, 0), V(rd * 0.36, -0.002)], 64), matGomma, 0, 0);
-    for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * 6.283, o = add(new T.CylinderGeometry(r * 0.05, r * 0.05, 0.002, 12), matVite, 0.0035, 0); o.position.x = Math.cos(a) * r * 0.84; o.position.y = Math.sin(a) * r * 0.84; }
     add(new T.SphereGeometry(rd * 0.36, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matOro, -0.002, 0.7);
     add(new T.CylinderGeometry(rd * 0.98, rd * 0.98, 0.037, 32), matNero, -0.0215, -0.35);
     return g;
   }
-  // vite: testa sulla faccia (mm), asse a verso l'interno del legno
-  const Y = new T.Vector3(0, 1, 0);
-  function vite(pos, a, L, dir, k, nome) {
-    const g = new T.Group(), rr = L > 40 ? 0.002 : 0.00175;
-    const fusto = new T.Mesh(new T.CylinderGeometry(rr, rr * 0.4, L / 1000, 8), matVite); fusto.position.y = L / 2000; g.add(fusto);
-    const testa = new T.Mesh(new T.CylinderGeometry(rr * 2.1, rr, 0.003, 12), matVite); testa.position.y = 0.0015; g.add(testa);
-    g.quaternion.setFromUnitVectors(Y, new T.Vector3(...a).normalize());
-    return parte(g, pos.map(v => v / 1000), dir, k, nome || 'vite', 'viti');
-  }
-  const lungo = (a0, a1, passo, marg) => { const m0 = a0 + (marg || 40), m1 = a1 - (marg || 40); if (m1 <= m0) return [(a0 + a1) / 2]; const n = Math.max(2, Math.round((m1 - m0) / passo) + 1); return Array.from({ length: n }, (_, i) => m0 + (m1 - m0) * i / (n - 1)); };
   function morsetto(colore, h) {
     const g = new T.Group();
     const base = new T.Mesh(new T.CylinderGeometry(0.0065, 0.0065, 0.006, 24), colore); base.position.y = 0.003; g.add(base);
@@ -2008,7 +2035,7 @@ const V3 = (() => { try {
       });
       const spI = p.imb ? p.imb.sp : 0;
       // si cerca un posto libero: prima sul retro (sopra gli attacchi), poi sdraiato sul fondo
-      const occ = parti.filter(o => o.userData.cat !== 'viti' && o.userData.nome !== 'ovatta').map(o => { o.updateMatrixWorld(true); return new T.Box3().setFromObject(o).expandByScalar(-0.001); });
+      const occ = parti.filter(o => o.userData.nome !== 'ovatta').map(o => { o.updateMatrixWorld(true); return new T.Box3().setFromObject(o).expandByScalar(-0.001); });
       const libero = (pos, rx, ry) => { g.position.set(...pos.map(m)); g.rotation.set(rx || 0, ry || 0, 0); g.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(g); return !occ.some(o => o.intersectsBox(bb)); };
       const ySl0 = !(p.inp.tipo === 'chiusa') && p.port && p.port.tipo === 'slot' ? p.slotH + t : 0;
       const yTopX = yInt0 + I.H - (yc ? yc + t : 0), xLx = -I.W / 2 + (xs ? xs + t : 0);
@@ -2037,30 +2064,6 @@ const V3 = (() => { try {
         p.xoFuori = true;
       }
     }
-    // ---- viti ----
-    const lv = t >= 18 ? 50 : 35, zb = -De / 2 + t / 2, zf = zF - t / 2, yF0 = yInt0 + p.yBaffle0, yF1 = yF0 + p.hBaffle;
-    [[He / 2, -1, 'cielo', [0, 1, 0]], [-He / 2, 1, 'fondo', [0, -1, 0]]].forEach(([y, s, n, dir]) => {
-      [-1, 1].forEach(sx => lungo(-De / 2, De / 2, 150).forEach(z => vite([sx * (We / 2 - t / 2), y, z], [0, s, 0], lv, dir, 1)));
-      lungo(-I.W / 2, I.W / 2, 150).forEach(x => {
-        vite([x, y, zb], [0, s, 0], lv, dir, 1);
-        const tocca = s < 0 ? yF1 >= yInt0 + I.H - 1 : yF0 <= yInt0 + 1;
-        if (tocca) vite([x, y, zf], [0, s, 0], lv, dir, 1);
-      });
-    });
-    [-1, 1].forEach(sx => {
-      lungo(yInt0, yInt0 + I.H, 150).forEach(y => vite([sx * We / 2, y, zb], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-      lungo(yF0, yF1, 150, 30).forEach(y => vite([sx * We / 2, y, zf], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-      if (p.dr) lungo(zB, zF - tb, 150, 30).forEach(z => vite([sx * We / 2, yInt0 + p.dr.yD + t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-      if (p.port2 && p.port2.mens) [zF - 40, zF - p.port2.l + 30].forEach(z => vite([sx * We / 2, yInt0 + I.H - p.port2.alto - t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-      if (refl && p.port.tipo === 'slot') [zF - 40, zF - lO + 40].forEach(z => vite([sx * We / 2, yInt0 + p.slotH + t / 2, z], [-sx, 0, 0], lv, [sx, 0, 0], 1));
-    });
-    WW.forEach(w => { if (w.viti) for (let i = 0; i < w.viti; i++) {
-      const a = Math.PI / 2 + i * 2 * Math.PI / w.viti + Math.PI / w.viti, u = Math.cos(a) * w.cViti / 2, y = yInt0 + p.yBaffle0 + w.y + Math.sin(a) * w.cViti / 2, x = w.x - I.W / 2 + u, L = p.d.dout > 300 ? 50 : 25;
-      if (p.dr) vite([x, yInt0 + p.dr.yD + t + 8, zF - w.z + Math.sin(a) * w.cViti / 2], [0, -1, 0], Math.min(t + 6, 25), [0, 0.8, 0], 1, 'vitiDriver');
-      else if (w.lato) vite([w.lato * (We / 2 + 8), y, zF - w.z + u], [-w.lato, 0, 0], Math.min(L, t + 6), [w.lato, 0, 0], 2.2, 'vitiDriver');
-      else if (p.bp) vite([x, y, zF - tb - p.bp.dr - t - 8], [0, 0, 1], Math.min(t + 6, 25), [0, 0.4, -1], 1.2, 'vitiDriver');
-      else vite([x, y, zF + 8], [0, 0, -1], L, [0, 0, 1], 2.6, 'vitiDriver');
-    } });
     // ---- moduli impilabili sopra la cassa madre: mid, poi tweeter in cima ----
     let hMod = 0;
     if (p.moduli) {
@@ -2115,7 +2118,7 @@ const V3 = (() => { try {
     const e = +S.esploso, k = diag * 0.28 * e;
     parti.forEach(o => {
       const u = o.userData; o.position.copy(u.base).addScaledVector(u.dir, k * u.k);
-      o.visible = S.vis[u.cat] !== false && !(ariaCassa() && (u.cat === 'imb' || u.cat === 'viti')) && !(e < 0.02 && S.vista === 'pieno' && u.nome === 'vitiDriver' && P && (P.bp || P.dr));
+      o.visible = S.vis[u.cat] !== false && !(ariaCassa() && u.cat === 'imb');
       if (u.cat === 'spk') o.children.forEach(c => { if (c.userData.z0 != null) c.position.z = c.userData.z0 + e * c.userData.ez; });
     });
     sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible && e > 0.02; });
@@ -2499,14 +2502,41 @@ const V3 = (() => { try {
   const GIRO = { fondo: 0, sx: 90, dx: 270, davanti: 180 }, lungP = w => w === 'fondo' || w === 'davanti' ? stM.sL : stM.sP;
   function puntoMuro(w, u, y, P) { const zc = ZF + stM.sP / 2, a = stM.sL / 2 - P / 2, b = stM.sP / 2 - P / 2; return w === 'fondo' ? V3n(u, y, zc - b) : w === 'davanti' ? V3n(u, y, zc + b) : V3n(w === 'sx' ? -a : a, y, zc + u); }
   function nelMuro(o, w, u, y) { const [L, H] = o.userData.base, m = lungP(w) / 2 - L / 2 - 0.02; o.userData.w = w; o.userData.u = m < 0 ? 0 : Math.max(-m, Math.min(m, u)); o.userData.y = Stanze.TIPI[o.userData.t].aterra ? 0 : Math.max(0, Math.min(stM.sH - H - 0.01, y)); return puntoMuro(w, o.userData.u, o.userData.y, o.userData.base[2]); }
+  // Punto d'ascolto: davanti alla metà delle casse, vicino al triangolo con lati uguali, lontano dal muro dietro e dal centro della stanza (lì i bassi si annullano)
+  function puntoAscolto() {
+    const [L, P] = inVista('divano') ? mmDi('divano').map(v => v / 1000) : [2, 0.9], cs = arOgg.filter(o => o.userData.tipo === 'casse' && !o.userData.nonEntra).slice(0, 2);
+    const s = cs.length > 1 ? Math.abs(cs[0].position.x - cs[1].position.x) : 0, x0 = cs.length > 1 ? (cs[0].position.x + cs[1].position.x) / 2 : MOB.x, zc = cs.length ? Math.max(...cs.map(o => o.position.z + o.userData.dim.z / 2)) : MOB_Z1;
+    const fine = STANZA.z1 + 0.01, x = Math.max(STANZA.x0 + L / 2, Math.min(STANZA.x1 - L / 2, x0)), a = Math.min(fine - P / 2 - 0.05, Math.max(MOB.via ? zc : MOB_Z1, zc) + 0.8 + P / 2), b = fine - P / 2 - 0.05; let best = null;
+    for (let z = a; z <= b + 0.001; z += 0.05) { const d = z - zc, ang = s ? 2 * Math.atan(s / 2 / d) * 57.3 : 0, muro = fine - z, q = Math.abs((z - ZF) / stM.sP - 0.5);
+      const c = (s ? ((ang - 60) / (ang < 60 ? 30 : 20)) ** 2 : ((d - 2.4) / 1) ** 2) + Math.max(0, (1 - muro) / 0.5) ** 2 + Math.max(0, 0.07 - q) / 0.07 * 0.5 + Math.max(0, (2 - d) / 0.6) ** 2; if (!best || c < best.c) best = { c, z, d, ang, muro }; }
+    return Object.assign({ x: L > STANZA.x1 - STANZA.x0 ? 0 : x, s, L, P }, best || { z: a, d: a - zc, ang: s ? 2 * Math.atan(s / 2 / (a - zc)) * 57.3 : 0, muro: fine - a });
+  }
+  // tasto "Disposizione ideale": rimette al posto migliore casse, amplificatore e arredi, con le misure che hai dato a mobile, arredi e stanza
+  function disposizioneIdeale() {
+    arPos = {}; S.arSu = {}; const q = {}; Object.entries(arIt()).forEach(([k, v]) => { q[k] = Object.assign({}, v); const t = tipoDi(k); if (['divano', 'poltrona', 'tappeto', 'pianta', 'quadro'].includes(k) || ['tavolino', 'lampada', 'credenza', 'libreria'].includes(t)) ['x', 'z', 'r', 'w', 'u', 'y'].forEach(c => delete q[k][c]); if (t === 'tv') Object.assign(q[k], { w: 'fondo', u: 0, y: Math.round(((stM.mH || MOB.H) + 0.25) * 1000) }); }); S.arIt = q;
+    if (S.arMis) { S.arMis = Object.assign({}, S.arMis); delete S.arMis.mX; } S.arCasse = true; $('arCasse').checked = true; salva(); arMsg(''); arCostruisci(); sistemaArredi(); arInfo(); vistaAR(true); render();
+    const I = puntoAscolto(), dv = ARR.find(o => o.userData.id === 'divano' && o.visible), cs = arOgg.filter(o => o.userData.tipo === 'casse' && o.visible), su = cs.filter(o => o.userData.su === 'mobile').length, n1 = v => v.toFixed(1).replace('.', ','), T = [];
+    if (cs.length) T.push(su === cs.length ? (su > 1 ? 'Casse sul mobile' : 'Cassa sul mobile') : su ? `${su} casse sul mobile, le altre a terra` : cs.length > 1 ? 'Casse a terra ai lati del mobile, perché sopra non ci stanno' : 'Cassa a terra accanto al mobile, perché sopra non ci sta');
+    if (cs.length > 1) T.push(`distanti ${n1(I.s)} m tra loro`); if (dv) { const d = I.d + dv.position.z - I.z; T.push(`divano a ${n1(d)} m`); }
+    let t = T.join(', ') + '.'; if (dv && cs.length > 1 && I.ang < 38) t += ' Le casse sono un po\' vicine tra loro per questa distanza: con un mobile più largo l\'effetto stereo migliora.'; if (dv && I.muro < 0.8) t += ' Il divano è vicino al muro dietro: lì i bassi si gonfiano. Una stanza più profonda, o un divano più piccolo, aiuta.';
+    const fuori = ARR.concat(arOgg).filter(o => o.userData.nonEntra).length; if (fuori) t += ` ${fuori === 1 ? 'Un oggetto non ci sta' : fuori + ' oggetti non ci stanno'} con queste misure.`;
+    arMsg(t); toast('Disposizione ideale applicata');
+  }
+  $('ideale').addEventListener('click', disposizioneIdeale);
   // posto di partenza degli arredi dello stile
   function postoArredo(id, [L, H, P]) {
     const q = arIt()[id] || {}, t = tipoDi(id), T0 = Stanze.TIPI[t];
     if (T0.muro) { const w = q.w || (id === 'porta' ? 'dx' : id === 'finestra' ? 'sx' : 'fondo'); return { w, u: q.u != null ? q.u : id === 'porta' ? lungP(w) / 2 - L / 2 - 0.25 : id === 'finestra' ? Math.min(0.2, 0) : id === 'quadro' ? MOB.x : 0, y: q.y != null ? q.y / 1000 : id === 'quadro' ? Math.max(MOB.H + 0.14, 1.6 - H / 2) : id === 'finestra' ? Math.min(0.9, Math.max(0, stM.sH - H - 0.3)) : T0.y / 1000 }; }
     if (q.x != null) return { x: q.x, z: q.z, r: q.r || 0 };
-    if (id === 'divano') return { x: MOB.x, z: Math.min(STANZA.z1 - P / 2 - 0.05, MOB_Z1 + 2.3 + P / 2), r: 180 };
+    const I = t === 'divano' || t === 'poltrona' || t === 'tappeto' || t === 'tavolino' || t === 'lampada' ? puntoAscolto() : null;
+    if (id === 'divano') return { x: I.x, z: I.z, r: 180 };
+    if (t === 'tavolino') return { x: I.x, z: Math.max(MOB_Z1 + 0.4 + P / 2, I.z - I.P / 2 - 0.4 - P / 2), r: 0 };
+    if (t === 'lampada') return { x: Math.max(STANZA.x0 + L / 2 + 0.05, I.x - I.L / 2 - L / 2 - 0.15), z: I.z, r: 0 };
+    if (t === 'credenza' || t === 'libreria') return { x: STANZA.x0 + P / 2 + 0.02, z: ZF + stM.sP * 0.55, r: 90 }; // sul lato, vicino al punto d'ascolto: rompe i riflessi
+    // accanto al divano, girata verso le casse; se non ci sta resta di lato
+    if (id === 'poltrona' && I.x + I.L / 2 + 0.25 + L * 1.35 <= STANZA.x1) return { x: I.x + I.L / 2 + 0.2 + L * 0.7, z: Math.max(MOB_Z1 + 0.9, I.z - 0.35), r: 225 };
     if (id === 'poltrona') return { x: Math.min(STANZA.x1 - 0.62, Math.max(1.75, MOB_X1 + 0.3)), z: Math.min(STANZA.z1 - 0.6, MOB_Z1 + 1.1), r: 225 };
-    if (id === 'tappeto') return { x: MOB.x, z: MOB_Z1 + 0.35 + P / 2, r: 0 };
+    if (id === 'tappeto') return { x: I.x, z: Math.max(MOB_Z1 + 0.15 + P / 2, Math.min(STANZA.z1 - P / 2, (MOB_Z1 + I.z - I.P / 2) / 2)), r: 0 };
     return { x: Math.max(STANZA.x0 + L / 2 + 0.03, MOB_X0 - 0.19 - L / 2), z: STANZA.z0 + 0.04 + P / 2, r: 0 };
   }
   const entraInStanza = o => { const u = o.userData, d = u.dim, y = u.w ? 0 : u.su === 'mobile' ? MOB.H : 0; return d.x <= STANZA.x1 - STANZA.x0 + 0.02 && d.z <= STANZA.z1 - STANZA.z0 + 0.015 && y + d.y <= STANZA.H; };
@@ -2840,8 +2870,8 @@ const V3 = (() => { try {
       const pezzi = {}; let giu = 0, dietro = 0;
       g.children.forEach(o => { const u = o.userData; if (!u.base) return; pezzi[u.ip] = o;
         o.position.set(u.base.x + u.dir.x * k * u.k, u.base.y + u.dir.y * k * u.k, u.base.z + u.dir.z * k * u.k);
-        // da montata viti e imbottitura sono nascoste dentro il legno: si disegnano solo se si possono vedere
-        o.visible = vis(u.cat) && (e > 0 || !vis('mdf') || (u.cat !== 'viti' && u.cat !== 'imb'));
+        // da montata l'imbottitura è nascosta dentro il legno: si disegnano solo se si possono vedere
+        o.visible = vis(u.cat) && (e > 0 || !vis('mdf') || u.cat !== 'imb');
         giu = Math.max(giu, -u.dir.y * k * u.k); dietro = Math.max(dietro, -u.dir.z * k * u.k); });
       g.children.forEach(o => { const u = o.userData; if (!u.sigla) return; const q = pezzi[u.di]; o.visible = !!q && q.visible && e > 0 && S.vis.sigle !== false; if (q) o.position.set(q.position.x + u.off[0], q.position.y + u.off[1], q.position.z + u.off[2]); });
       g.position.set(p0[0], p0[1] + giu, p0[2] + dietro); // si alza e viene avanti: niente pezzi nel pavimento o nel muro
@@ -2870,20 +2900,20 @@ const V3 = (() => { try {
     const dC = cassa && cassa.userData.dim, dA = amp && amp.userData.dim;
     // sul mobile ci vanno tutte, oppure le prime due, se c'è posto
     const nQ = quanteCasse(), entra = n => dC.x * n + (dA ? dA.x : 0) + 0.1 <= MOB.L - 0.04;
-    const casseSu = dC && dC.z <= MOB.P - 0.01 && dC.y <= (S.sezione === 'sub' ? 0.5 : 0.9) ? (entra(nQ) ? nQ : entra(Math.min(2, nQ)) ? Math.min(2, nQ) : 0) : 0;
+    const soloCasse = n => dC.x * n + 0.1 <= MOB.L - 0.04, casseSu = dC && dC.z <= MOB.P - 0.01 && dC.y <= (S.sezione === 'sub' ? 0.5 : 0.9) ? (entra(nQ) || soloCasse(nQ) && nQ <= 2 ? nQ : entra(Math.min(2, nQ)) || soloCasse(Math.min(2, nQ)) ? Math.min(2, nQ) : 0) : 0, ampSu = dA && (!casseSu || entra(casseSu));
     arOgg.forEach(o => {
       const d = o.userData.dim, id = o.userData.id;
-      o.userData.su = o.userData.tipo === 'amp' ? (d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : ID_CASSE.indexOf(id) < casseSu ? 'mobile' : 'pavimento';
+      o.userData.su = o.userData.tipo === 'amp' ? (ampSu && d.z <= MOB.P - 0.01 && d.x <= MOB.L - 0.04 ? 'mobile' : 'pavimento') : ID_CASSE.indexOf(id) < casseSu ? 'mobile' : 'pavimento';
       const scelto = (S.arSu || {})[id]; if (scelto) o.userData.su = scelto;
       if (o.userData.su === 'mobile' && (MOB.via || MOB.H + d.y > STANZA.H)) o.userData.su = 'pavimento';
       const y = o.userData.su === 'mobile' ? MOB.H : 0; let x = MOB.x, z = o.userData.su === 'mobile' ? MOB.z : MOB_Z1 + 0.05 + d.z / 2;
       if (o.userData.su === 'mobile') {
         if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.03) + 0.04 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 - f : MOB_X0 + f; }
-        if (id === 'amp' && nQ === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2;
+        if (id === 'amp' && nQ === 1 && casseSu) x = MOB_X0 + 0.25 + d.x / 2; if (nQ === 1 && casseSu && S.gCassa === 'centrale' && S.sezione !== 'sub') x = id === 'amp' ? MOB_X0 + 0.05 + d.x / 2 : MOB.x;
         z = Math.min(MOB_Z1 - 0.01 - d.z / 2, MOB.z);
       } else {
         if (id !== 'amp') { const i = ID_CASSE.indexOf(id), f = (i >> 1) * (d.x + 0.06) + 0.12 + d.x / 2; x = i % 2 || nQ === 1 ? MOB_X1 + f : MOB_X0 - f; }
-        z = STANZA.z0 + 0.06 + d.z / 2; if (id === 'amp') z = MOB_Z1 + 0.1 + d.z / 2;
+        z = STANZA.z0 + Math.min(0.2, Math.max(0.06, stM.sP * 0.04)) + d.z / 2; if (id === 'amp') { x = MOB_X1 + 0.12 + d.x / 2; z = STANZA.z0 + 0.06 + d.z / 2; }
       }
       const prima = arPos[id];
       o.position.set(x, y, z);
@@ -3369,7 +3399,6 @@ const V3 = (() => { try {
     if (b.dataset.arst) { S.arSt = b.dataset.arst; salva(); arMsg(''); arCostruisci(); arInfo(); vistaAR(true); render(); return; }
     if (b.id === 'arIniz') { S.arIt = {}; S.arMis = {}; arPos = {}; S.arSu = {}; salva(); arMsg(''); arSel = ''; arCostruisci(); arInfo(); vistaAR(true); render(); return; }
     suTasto(e);
-    if (b.id === 'arPosti') { arPos = {}; S.arSu = {}; const q = {}; Object.entries(arIt()).forEach(([k, v]) => { q[k] = Object.assign({}, v); if (DI_SERIE.includes(k)) ['x', 'z', 'r', 'w', 'u', 'y'].forEach(c => delete q[k][c]); }); S.arIt = q; if (S.arMis) { S.arMis = Object.assign({}, S.arMis); delete S.arMis.mX; } salva(); arMsg(''); arCostruisci(); arInfo(); render(); }
   });
   $('arVista').addEventListener('input', suCampo); $('arVista').addEventListener('change', suCampo);
   $('arVista').addEventListener('change', e => {
@@ -3514,7 +3543,8 @@ const INFO = {
   finEff: 'L\'effetto della finitura esterna: venature di legno, carbonio, tinta unita e altri.',
   finCol: 'Il colore della finitura esterna.',
   finLuc: 'Quanto è lucida la superficie: da opaca a laccata a specchio.',
-  frDiv: 'Spunta per dare al frontale un effetto o un colore diverso dal resto della cassa.',
+  frSeg: 'Uguale al corpo: tutta la cassa ha la stessa finitura. Diverso: scegli effetto e colore del frontale dagli stessi colori del corpo; "Come il corpo" copia quelli attuali e poi li ritocchi.',
+  vieN: 'Quante parti della musica dividi tra altoparlanti diversi. 1 via: fa tutto uno solo. 2 vie: woofer e tweeter. 3 vie: woofer, midrange e tweeter. Quando aggiungi una via l\'app mette un altoparlante di partenza dall\'archivio: cambialo quando vuoi.',
   xoModo: 'Sub: solo il woofer, con un amplificatore attivo. Full range: un solo altoparlante senza filtro. 2 vie: woofer e tweeter con crossover passivo. 3 vie: woofer, mid e tweeter.',
   xoFc: 'La frequenza in cui il suono passa dal woofer (o dal mid) al tweeter.',
   xoOrd: 'Quanto velocemente il filtro taglia. Il 2° ordine Linkwitz-Riley è la scelta più sicura.',
@@ -3575,6 +3605,10 @@ aggiungiInfo();
 const NOVITA = [
   { k: 'amp', dove: '#vista3 button[data-v=amp]', area: '#vista3 button[data-v=amp]' },
   { k: 'lab', dove: '#vista3 button[data-v=lab]', area: '#vista3 button[data-v=lab]' },
+  { k: 'guida', dove: '#guida .dom:first-child', area: '#guidaBox' },
+  { k: 'vieN', dove: '#vieT', area: '#vieBox' },
+  { k: 'frSeg', dove: '#frT', area: '#frTit, #frBox' },
+  { k: 'ideale', dove: '#ideale', area: '#ideale' },
   { k: 'subN', dove: '#subNT', area: '#subGruppo' },
   { k: 'camere', dove: '#camereL', area: '#camereL' },
   { k: 'impila', dove: '#impilaL', area: '#impilaL' },
@@ -3725,6 +3759,79 @@ $('labVista').addEventListener('click', e => {
   else if (q.labusa != null) { const c = S.cfr[+q.labusa], x = LAB[+q.labusa]; S.tipo = c.t; S.vbMan = S.fbMan = ''; if (S.sezione === 'sub') { S.subN = x.n; if (x.n > 1) S.subConf = x.conf; } S.vista3 = 'cassa'; S.passo = 3; riempiForm(); ricalcola(); vista3(); window.scrollTo({ top: 0 }); toast(`${x.T.nome}: ora è la tua cassa`); }
 });
 new ResizeObserver(() => { if (S.vista3 === 'lab' && LAB.length) { labGrafico(); labFreq(); } }).observe($('labGraf').parentElement);
+// ---------- Guida: che tipo di cassa ----------
+function guidaOra() { return Guida.consiglia(S.gUso, S.gCassa, S.gMus); }
+function guidaUI() {
+  const el = $('guida'), seg = (k, op) => `<div class="seg" data-gk="${k}">${op.map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div>`;
+  if (!Guida.USI[S.gUso]) S.gUso = ''; if (!(Guida.CASSE[S.gUso] || []).includes(S.gCassa)) S.gCassa = '';
+  const c = guidaOra(); let h = `<b class="dom">Dove la userai?</b>${seg('gUso', Object.entries(Guida.USI))}`;
+  if (S.gUso) h += `<b class="dom">Che cassa vuoi?</b>${seg('gCassa', Guida.CASSE[S.gUso].map(k => [k, Guida.F[k].n]))}`;
+  if (S.gCassa) h += `<b class="dom">Che cosa ascolterai di più?</b>${seg('gMus', Object.entries(Guida.MUSICA))}`;
+  if (c) {
+    const rg = (t, b, p) => `<div><dt>${t}</dt><dd><b>${b}</b>${p}</dd></div>`, SU = { morbido: 'Basso leggero e controllato.', bilanciato: 'Risposta regolare, va bene con tutto.', profondo: 'Scende di più, con una cassa un po\' più grande.', potente: 'Più colpo sui bassi.' };
+    h += `<div class="gCons"><h4>Ti consiglio: ${{ reflex: 'cassa aperta con condotto', chiusa: 'cassa chiusa' }[c.tipo]}</h4><p>${c.perche}</p><dl>${rg('Altoparlanti', c.vie, '')}${rg('Uniti o separati', c.unione[0], c.unione[1])}${rg('Forma', c.f.orient === 'orizzontale' ? 'Orizzontale' : 'Verticale', c.f.forma)}${rg('Suono', Calc.SUONI[c.suono].nome, SU[c.suono])}</dl>
+      <details class="more"><summary>Che differenza c'è con le altre casse</summary><ul class="gForme">${c.forme.map(f => `<li data-g="${f.g}"><b>${f.nome}</b>${f.come} <em>${f.t}</em></li>`).join('')}</ul></details>
+      ${S.gFatto === 'si' ? `<p id="gStato" style="margin:14px 0 0"><b>Consiglio applicato.</b> Ogni scelta resta modificabile nei passi successivi.</p><div class="gTasti"><button type="button" class="pri" data-gfai="avanti">Scegli l'altoparlante</button>${G_PRIMA ? '<button type="button" data-gfai="indietro">Torna a com\'era prima</button>' : ''}</div>`
+      : '<div class="gTasti"><button type="button" class="pri" data-gfai="segui">Segui il consiglio</button><button type="button" data-gfai="ignora">Ignora e personalizza</button></div>'}</div>`;
+  } else h += `<p class="mut" style="margin:14px 0 0">${!S.gUso ? 'Tre risposte e ti dico quale cassa conviene. Se sai già cosa vuoi, vai avanti.' : 'Rispondi per vedere il consiglio.'}</p>`;
+  if (el.dataset.h !== h) { const ap = el.querySelector('details'); const o = ap && ap.open; el.innerHTML = h; el.dataset.h = h; if (o && el.querySelector('details')) el.querySelector('details').open = true; }
+  const p = $('drvPer'); p.hidden = !(c && S.gFatto); if (!p.hidden) p.textContent = `Per la tua cassa (${c.f.n.toLowerCase()}): ${c.f.d ? `${c.f.vie[0] === 'full' ? 'full range' : c.f.vie[0] === 'coax' ? 'coassiale' : 'woofer'} da ${n0(c.f.d[0] / 25.4)}" a ${n0(c.f.d[1] / 25.4)}"` : 'un subwoofer'}, Qts ${c.tipo === 'chiusa' ? 'tra 0,40 e 0,80' : 'tra 0,25 e 0,45'}.`;
+}
+$('guida').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.gk;
+  if (k) { S[k] = b.dataset.v; S.gFatto = ''; if (k === 'gUso' && !(Guida.CASSE[S.gUso] || []).includes(S.gCassa)) S.gCassa = ''; salva(); guidaUI(); dipingi(); if (P) amplificatore(); return; }
+  const f = b.dataset.gfai, c = guidaOra(); if (!c) return;
+  if (f === 'segui') segui(c);
+  if (f === 'ignora') { S.gFatto = 'no'; filtraPer(c); salva(); guidaUI(); passo(1, true); toast('Nessuna modifica: scegli tu altoparlante e cassa'); }
+  if (f === 'avanti') passo(1, true);
+  if (f === 'indietro' && G_PRIMA) { const g = { gUso: S.gUso, gCassa: S.gCassa, gMus: S.gMus, passo: 0, vista3: 'cassa' }; S = Object.assign({}, G_PRIMA, g, { gFatto: '' }); G_PRIMA = null; if (S.sezione === 'comp' && S.comp[S.compSel]) S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); toast('Progetto di prima ripristinato'); }
+});
+const ambitoDi = c => c.uso === 'ht' && c.cassa !== 'sub' ? 'casa' : c.uso; // in home theater torri e centrale usano gli stessi altoparlanti dell'Hi-Fi
+function filtraPer(c) { $('fAmbito').value = ambitoDi(c); $('fMarca').value = ''; $('fTesto').value = ''; riempiMarche(); $('fTipo').value = S.sezione === 'sub' ? 'sub' : (S.comp[S.compSel] || { ruolo: 'woofer' }).ruolo; aggiornaLibreria(); }
+function segui(c) {
+  salva(); G_PRIMA = JSON.parse(JSON.stringify(S)); const f = c.f, messi = [];
+  if (c.cassa === 'sub') { cambiaSezione('sub'); S.subUso = c.uso === 'auto' ? 'auto' : 'casa'; S.subFiltro = 'attivo'; S.subFc = 80; }
+  else {
+    if (S.sezione === 'comp') S.comp[S.compSel].d = S.drv; else S.subDrv = S.drv;
+    const vecchi = S.comp; S.sezione = 'comp';
+    S.comp = f.vie.map((r, i) => { // resta quello che avevi scelto, se la misura va bene
+      const dd = i === 0 ? f.d : r === 'mid' ? [80, 140] : null, q = vecchi.find(x => x.ruolo === r && x.d.nome && (!dd || (diamMm(x.d) >= dd[0] * 0.93 && diamMm(x.d) <= dd[1] * 1.12))); if (q) return { ruolo: r, d: q.d };
+      const d = diPartenza(r, ambitoDi(c), dd, i === 0 ? c.tipo : 'chiusa') || diPartenza(r, '', dd, c.tipo) || vuoto(r); if (d.nome) messi.push(d.nome); return { ruolo: r, d }; });
+    S.compSel = 0; S.drv = S.comp[0].d; S.camere = f.unione === 'camere'; S.impila = false;
+  }
+  Object.assign(S, { tipo: c.tipo, suono: c.suono, prop: f.prop, orient: f.orient, posDrv: f.pos, vbMan: '', fbMan: '', wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', ampUso: c.uso === 'auto' ? 'auto' : 'casa', ampSpl: c.spl, ampSel: '', nCasse: f.casse, attacchi: ['pro', 'strumenti'].includes(c.uso) ? 'speakon' : 'vaschetta', gFatto: 'si' });
+  if (S.t && c.cassa !== 'sub') S.t = c.cassa === 'torre' || c.cassa === 'top' || c.cassa === 'basso' ? '19' : '16';
+  if (c.cassa === 'torre') { const D = driver(DER.main && S.sezione === 'comp' ? S.comp[0].d : S.drv); S.modoMis = 'esatte'; S.wFisso = String(Math.ceil((D.dout + 62) / 10) * 10); S.hFisso = '900'; } // alta e stretta: il volume va in profondità
+  if (c.cassa === 'scrivania') S.ampDist = 1; else if (num(S.ampDist) < 1.5) S.ampDist = 3;
+  riempiForm(); ricalcola();
+  const J = giudiziOra(); // tagli e suono adatti agli altoparlanti messi
+  if (J) { if (J.fcIdeale) S.xoFc = J.fcIdeale; if (J.fc1Ideale) S.xoFc1 = J.fc1Ideale; if (J.suono[S.suono][0] === 'no') S.suono = Object.keys(J.suono).find(k => J.suono[k][0] === 'ok') || S.suono;
+    ['t', 'portaTipo'].forEach(k => { if (J[k][S[k]] && J[k][S[k]][0] !== 'ok') S[k] = Object.keys(J[k]).find(v => J[k][v][0] === 'ok') || S[k]; }); ['doppio', 'rinforzo'].forEach(k => { S[k] = J[k][!!S[k]][0] === 'ok' ? !!S[k] : !S[k]; });
+    const L = ['basso', 'medio', 'forte', 'max']; let i = L.indexOf(S.ampSpl); while (i > 0 && J_AMP && J_AMP.ampSpl[L[i]] && J_AMP.ampSpl[L[i]][0] !== 'ok') i--; S.ampSpl = L[i]; riempiForm(); ricalcola(); }
+  filtraPer(c); salva(); guidaUI(); passo(1, true); toast(messi.length ? `Consiglio applicato. Per iniziare ho messo ${messi.join(', ')}: cambiali quando vuoi` : 'Consiglio applicato');
+}
+// ---------- Verde, arancione, rosso sulle scelte ----------
+function giudiziOra() {
+  if (!P || !P.d) return null; const f = v => (S.sezione === 'comp' && S.comp.find(c => viaDi(c) === v) || {}).d, qtc = {}; Object.entries(Calc.SUONI).forEach(([k, v]) => { qtc[k] = v.qtc; });
+  return Guida.giudizi({ S, P, d: P.d, sub: S.sezione === 'sub', vie: S.xoModo === '3vie' ? 3 : S.xoModo === '2vie' ? 2 : 1, ruolo: DER.ruolo, tw: f('alti'), mid: f('medi'), tipo: P.inp.tipo, qtc, consiglio: S.gFatto === 'si' || S.gFatto === 'no' ? guidaOra() : null });
+}
+function dipingi() { try { guidaUI(); const J = giudiziOra(); if (J) segna(J); } catch (e) { console.error(e); } }
+// J: comando → [colore, motivo] oppure valore → [colore, motivo]
+function segna(J) {
+  const note = new Map();
+  Object.entries(J).forEach(([k, g]) => {
+    const el = k === 'nCasse' ? null : $(k), segs = k === 'nCasse' ? document.querySelectorAll('#ampCasse .seg, #arNum .seg') : el && el.classList.contains('seg') ? [el] : [];
+    if (!el && !segs.length) return; let v = null, posto = null, nome = '';
+    if (segs.length) segs.forEach(s => s.querySelectorAll('button').forEach(b => { const q = g[b.dataset.v || b.dataset.ncasse]; if (!q) { delete b.dataset.g; return; } b.dataset.g = q[0]; if (b.getAttribute('aria-pressed') === 'true') { v = q; posto = s; } }));
+    else if (el.type === 'checkbox') { v = g[el.checked]; posto = el.closest('label'); }
+    else if (el.tagName === 'SELECT') { v = g[el.value]; [...el.options].forEach(o => { if (o.dataset.t0 == null) { o.setAttribute('value', o.value); o.dataset.t0 = o.text; } const q = g[o.value], t = (q ? { ok: '✓ ', quasi: '~ ', no: '✗ ' }[q[0]] : '') + o.dataset.t0; if (o.text !== t) o.text = t; }); posto = el; }
+    else if (Array.isArray(g)) { v = g; posto = el; } else return;
+    if (!posto) return; if (el && !segs.length && el.type !== 'checkbox') { if (v) el.dataset.g = v[0]; else delete el.dataset.g; const l = el.closest('label'), sp = l && (l.querySelector('span') || l); nome = sp ? [...sp.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim() : ''; }
+    const dove = posto.closest('.g2,.g3') || posto.closest('label') || posto, L = note.get(dove) || []; note.set(dove, L); if (posto.closest('[hidden]') && !posto.closest('.fuoriPasso')) return;
+    if (v && v[1] && (v[0] !== 'ok' || segs.length)) L.push(`<span data-g="${v[0]}">${{ ok: '✓', quasi: '≈', no: '✗' }[v[0]]} ${nome ? nome + ': ' : ''}${esc(v[1])}${/[.!]$/.test(v[1]) ? '' : '.'}</span>`);
+  });
+  note.forEach((L, dove) => { let n = dove.nextElementSibling; while (n && n.classList.contains('info')) n = n.nextElementSibling; if (!n || !n.classList.contains('giuN')) { if (!L.length) return; const p = document.createElement('div'); p.className = 'giuN'; p.setAttribute('role', 'status'); (n ? n.before(p) : dove.parentElement.append(p)); n = p; } const h = L.join(''); if (n.innerHTML !== h) n.innerHTML = h; });
+}
 // ---------- Titolo sul palco, passi e sezioni del progetto ----------
 function titoli() {
   const v = document.body.dataset.v || 'cassa', sub = S.sezione === 'sub', mis = P ? `${n0(P.ext.W)} × ${n0(P.ext.H)} × ${n0(P.ext.D)} mm` : '';
@@ -3734,23 +3841,22 @@ function titoli() {
   const T2 = { cassa: P ? `${n0(P.vNet)} litri${scende}, ${mis}` : 'Scegli un altoparlante per cominciare', xo: DIST && DIST.righe && DIST.righe.length ? `${DIST.righe.length} ${DIST.righe.length === 1 ? 'componente' : 'componenti'} sulla basetta` : 'Nessun filtro passivo in questo progetto', amp: a ? `${a.m} ${a.n}` : 'Scegline uno dalla lista', ar: `${st.nome}${S.arSera ? ', luci della sera' : ''}`, lab: P ? `${P.d && P.d.nome ? P.d.nome : 'Lo stesso altoparlante'} in casse diverse` : 'Scegli prima un altoparlante', prog: P ? `${P.d && P.d.nome ? P.d.nome + ', ' : ''}${mis}` : 'Con il solo tweeter non c\'è una cassa: aggiungi un altro altoparlante in Costruisci' }[v];
   if ($('titolo').textContent !== T1) $('titolo').textContent = T1; if ($('sotto').textContent !== T2) $('sotto').textContent = T2;
 }
-const PASSI = [['sezioneBox', 'Tipo'], ['formDrv', 'Altoparlante'], ['spazio', 'Misure'], ['form', 'Suono'], ['finituraBox', 'Aspetto']];
+const PASSI = [['guidaBox', 'Tipo'], ['sezioneBox', 'Altoparlante', 'formDrv'], ['spazio', 'Misure'], ['form', 'Suono'], ['finituraBox', 'Aspetto']];
 function passo(n, su) {
   const vis = PASSI.map((p, i) => i).filter(i => !$(PASSI[i][0]).hidden); if (!vis.includes(n)) n = vis.reduce((x, i) => i <= n ? i : x, vis[0]);
-  S.passo = n; PASSI.forEach(([id], i) => $(id).classList.toggle('fuoriPasso', i !== n));
+  S.passo = n; PASSI.forEach(([id, , id2], i) => [id, id2].forEach(q => q && $(q).classList.toggle('fuoriPasso', i !== n)));
   $('passiBar').innerHTML = vis.map(i => `<button type="button" data-passo="${i}" aria-pressed="${i === n}">${PASSI[i][1]}</button>`).join('');
   const b = $('passiBar').querySelector('[aria-pressed=true]'); if (b) $('passiBar').scrollLeft = b.offsetLeft - $('passiBar').clientWidth / 2 + b.offsetWidth / 2;
   const k = vis.indexOf(n); $('indietro').hidden = k <= 0; $('avanti').textContent = k < vis.length - 1 ? 'Avanti' : 'Vedi il progetto'; $('avanti').dataset.a = k < vis.length - 1 ? vis[k + 1] : 'prog'; $('indietro').dataset.a = vis[k - 1];
-  const c = $('drvChips'); c.hidden = S.sezione !== 'comp' || S.comp.length < 2; if (!c.hidden) c.innerHTML = S.comp.map((q, i) => `<button type="button" data-comp="${i}" aria-pressed="${i === S.compSel}">${RUOLI[q.ruolo]}</button>`).join('');
   if (su) { salva(); const y = document.querySelector('.foglio').getBoundingClientRect().top + scrollY; if (scrollY > y) window.scrollTo({ top: Math.max(0, y - 90) }); }
 }
 $('passiBar').addEventListener('click', e => { const b = e.target.closest('[data-passo]'); if (b) passo(+b.dataset.passo, true); });
 $('avanti').addEventListener('click', e => { const q = e.currentTarget.dataset.a; if (q === 'prog') { document.querySelector('#vista3 [data-v=prog]').click(); return; } passo(+q, true); });
 $('indietro').addEventListener('click', e => passo(+e.currentTarget.dataset.a, true));
-$('drvChips').addEventListener('click', e => { const b = e.target.closest('[data-comp]'); if (b) { selezionaComp(+b.dataset.comp); passo(1); } });
 // una scheda toccata, o un altoparlante aggiunto, porta alla scelta del modello
-document.addEventListener('click', e => { if (e.target.closest('#compLista .compCard') && !e.target.closest('button,input,select,label,.bande')) passo(1, true); });
-$('compAdd').addEventListener('change', () => { if (S.comp[S.compSel] && !S.comp[S.compSel].d.nome) passo(1, true); });
+document.addEventListener('click', e => { if (e.target.closest('#compLista .compCard') && !e.target.closest('button,input,select,label,.bande')) alModello(); });
+$('compAdd').addEventListener('change', () => { if (S.comp[S.compSel] && !S.comp[S.compSel].d.nome) alModello(); });
+function alModello() { const q = document.querySelector('.palco'), y = $('formDrv').getBoundingClientRect().top + scrollY - (getComputedStyle(q).position === 'sticky' && innerWidth < 1000 ? q.offsetHeight : 0) - 10; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
 const SEZIONI = ['risposta', 'misure', 'taglio', 'imbottitura', 'acquisti', 'montaggio'];
 function setSezione(id) {
   if (!SEZIONI.includes(id)) id = 'risposta'; S.sezP = id;
@@ -3784,6 +3890,6 @@ function vista3() {
 $('vista3').addEventListener('click', e => { const v = e.target.closest('button'); if (!v) return; S.vista3 = v.dataset.v; salva(); vista3(); window.scrollTo({ top: 0 }); });
 document.addEventListener('click', e => { const r = e.target.closest('tr[data-ref], li[data-ref]'); if (!r || e.target.closest('a')) return; V3.sel(r.dataset.ref); if (S.vista3 === 'xo') su3D(); });
 if (!S.arSt) S.arSt = 'salotto';
-passo(S.passo || 0);
+dipingi(); passo(S.passo || 0);
 vista3();
 }

@@ -263,6 +263,21 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 @media(max-width:430px){#labTab{font-size:14px}#labTab th,#labTab td{padding:8px 5px}}
 .labC .g2{grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.g3.fin{grid-template-columns:1.45fr .75fr 1.1fr}}
 @media(max-width:430px){#labTab{table-layout:fixed}#labTab td.n{white-space:normal}#labTab th:first-child{width:29%}#labTab th.n{font-size:13px}}@media(max-width:375px){#vista3 button{font-size:10.3px}}
+/* guida e giudizi */
+#guida .dom{margin:16px 0 8px;display:block;font-weight:700;font-size:16px}#guida .dom:first-child{margin-top:8px}
+.gCons{margin-top:20px;border-radius:18px;border:2px solid #1a7f38;padding:16px;background:color-mix(in srgb,#1a7f38 7%,var(--pan))}.gCons h4{margin:0 0 4px;font-size:20px;line-height:1.25}.gCons>p{margin:0 0 12px}
+.gCons dl{margin:0;display:grid;gap:12px}.gCons dt{font-size:13.5px;color:var(--mut);font-weight:600}.gCons dd{margin:1px 0 0}.gCons dd b{display:block}
+.gCons .more{margin-top:12px}.gForme{display:grid;gap:14px;margin:8px 0 0;padding:0;list-style:none}.gForme li{padding-left:22px;position:relative}.gForme li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:12px;border-radius:50%;background:var(--g)}.gForme b{display:block}.gForme em{font-style:normal;font-weight:650;color:var(--gt)}
+[data-g=ok]{--g:#1a7f38;--gt:light-dark(#1a7f38,#62cf82)}[data-g=quasi]{--g:#a86200;--gt:light-dark(#9a5a00,#f0b050)}[data-g=no]{--g:#c0392b;--gt:light-dark(#c0392b,#ff8a7a)}
+.gTasti{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.gTasti button{flex:1 1 200px;min-height:52px}
+.seg button[data-g]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--g);margin-right:7px;vertical-align:.04em}
+.seg button[data-g=ok]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--g)}
+.seg button[data-g][aria-pressed=true]{background:var(--g);color:#fff}.seg button[data-g][aria-pressed=true]::before{background:#fff}
+select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!important}
+.giuN{display:grid;gap:4px;margin:8px 0 0;font-size:14.5px;line-height:1.35;grid-column:1/-1}.giuN:empty{display:none}.giuN span{color:var(--gt);font-weight:600}
+.giuL{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 12px;font-size:14px;color:var(--mut)}.giuL span{display:inline-flex;align-items:center;gap:6px}.giuL span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--g)}
+#ideale{display:none}body[data-v=ar] #ideale{display:grid}body[data-v=ar] #smonta{display:none}#ideale span{max-width:78px}
+.sw.corpo{width:auto;padding:0 16px;border-radius:999px;background:var(--campo);font-size:15px}.sw[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--acc)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -271,6 +286,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
  <header class="palco">
   <div class="testa"><div class="tt"><div class="marcaR"><b id="vista3L">Progettista casse</b></div><h1 id="titolo">La tua cassa</h1></div>
    <button type="button" class="tondo" id="aria" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500c3-3 5 3 8 0s5 3 8 0M3 15c3-3 5 3 8 0s5 3 8 0"/></svg><span>Aria</span></button>
+   <button type="button" class="tondo" id="ideale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 3h4.500v7H3.500zM16 3h4.500v7H16zM5 21v-5.500h14V21M5 18.500h14"/></svg><span>Disposizione ideale</span></button>
    <button type="button" class="tondo" id="smonta" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 17l9 4.500 9-4.500"/></svg><span>Smonta</span></button><p id="sotto"></p></div>
   <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div></div>
   <div class="vbar"><span id="esplosoG" class="esplG"><label for="esploso">Esploso</label><input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35"></span><span id="ariaG" class="esplG" hidden><label for="ariaF">Frequenza</label><input type="range" id="ariaF" min="0" max="1" step="0.005" value="0.3"></span><button type="button" id="vista">Vista iniziale</button></div>
@@ -282,7 +298,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
     <div class="seg soloCassa" id="passiBar" role="group" aria-label="Passi"></div>
     <div id="ampVista" class="xoVista" hidden><h3 class="passo">L'amplificatore</h3><p class="mut">Tocca un amplificatore nella lista per vederlo nel 3D; con "Esploso" togli il coperchio e vedi dentro. L'aspetto è indicativo, le misure e i dati sono quelli dei negozi.</p><div id="ampPosto"></div></div>
     <div id="arVista" class="xoVista" hidden><h3 class="passo">L'impianto nella tua stanza</h3>
-     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, in una stanza che puoi cambiare. Trascina con il dito o il mouse casse, amplificatore, e arredi: non si sovrappongono. Tocca un oggetto, una parete o il pavimento per cambiarne le misure in millimetri; con il cestino rosso lo cancelli. Per ognuno scegli se sta sul mobile o a terra. Ruota la stanza con un dito, avvicinati con due.</p>
+     <p class="mut">Nel 3D qui sopra vedi casse e amplificatore nella loro misura reale, in una stanza che puoi cambiare. Trascina con il dito o il mouse casse, amplificatore, e arredi: non si sovrappongono. Tocca un oggetto, una parete o il pavimento per cambiarne le misure in millimetri; con il cestino rosso lo cancelli. Per ognuno scegli se sta sul mobile o a terra. "Disposizione ideale", in alto, rimette casse, divano e arredi al posto migliore per le misure che hai dato. Ruota la stanza con un dito, avvicinati con due.</p>
      <div class="arBl"><b id="arStT">Tipo di stanza</b><div class="seg" id="arStili"></div></div>
      <p id="arMsg" class="arMsg" role="status" hidden></p>
      <label class="chk" id="arSeraL"><input type="checkbox" id="arSera"> Luci della sera</label>
@@ -293,9 +309,9 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
      <div id="arNum" class="nCasse"><b id="arNumT">Numero di casse</b><div class="seg"></div><p class="mut"></p></div>
      <div id="arPosto" class="arPosto"></div>
      <div class="flags" id="arFlags"><label class="chk" id="arEsplL"><input type="checkbox" id="arEspl"> Esploso</label>
-      <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label><label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label><label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label><label class="chk"><input type="checkbox" data-vis="viti"> Viti</label><label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label><label class="chk"><input type="checkbox" data-vis="sigle"> Sigle pannelli</label></div>
+      <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label><label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label><label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label><label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label><label class="chk"><input type="checkbox" data-vis="sigle"> Sigle pannelli</label></div>
      <ul id="arDati" class="arDati"></ul>
-     <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR</button><button type="button" id="arPosti">Rimetti a posto</button></div>
+     <div class="arBtn"><button type="button" id="arAvvia">📷 Avvia AR</button></div>
     </div>
     <div id="labVista" class="xoVista" hidden><h3 class="passo">Lo stesso altoparlante, casse diverse</h3>
      <p class="mut">Scegli fino a tre soluzioni, muovi la frequenza e guarda come lavorano una accanto all'altra.</p>
@@ -311,8 +327,12 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
      <div class="scroll"><table id="labTab"></table></div>
     </div>
     <div id="xoVista" class="xoVista" hidden><h3 class="passo">Il crossover</h3><p class="mut">Tocca un pezzo nel 3D per sapere cos'è; con "Esploso" lo alzi dalla basetta. Per cambiare gli altoparlanti torna a "Costruisci".</p><div id="xoPosto"></div></div>
+    <div class="spazio soloCassa" id="guidaBox">
+     <h3 class="passo"><i>1</i>Che tipo di cassa ti serve?</h3>
+     <div id="guida"></div>
+    </div>
     <div class="spazio soloCassa" id="sezioneBox">
-     <h3 class="passo"><i>1</i>Che cosa vuoi costruire?</h3>
+     <h3 class="passo"><i>2</i>Sub o altoparlanti a vie?</h3>
      <div class="seg" id="sezione" style="margin-top:8px"><button type="button" data-v="sub">Solo sub</button><button type="button" data-v="comp">Altoparlanti e vie</button></div>
      <p id="sezNota" style="color:var(--mut);font-size:14px;margin:8px 0 0"></p>
      <div id="subBox" class="g2" style="margin-top:8px">
@@ -329,7 +349,9 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
       </div>
       <p id="subNota" style="color:var(--mut);font-size:14px;margin:8px 0 0"></p>
      </div>
-     <div id="compBox" style="margin-top:10px">
+     <div id="compBox" style="margin-top:14px">
+      <div id="vieBox" style="margin-bottom:12px"><b id="vieT" class="tit">Quante vie</b>
+       <div class="seg" id="vieN" style="margin-top:8px"><button type="button" data-v="1">1 via</button><button type="button" data-v="2">2 vie</button><button type="button" data-v="3">3 vie</button></div></div>
       <div id="compLista" class="compLista"></div>
       <label style="margin-top:8px"><span>Aggiungi un altoparlante</span><select id="compAdd"><option value="">+ Aggiungi…</option></select></label>
       <label class="chk" id="camereL" style="margin-top:8px"><input type="checkbox" id="camere" data-k="camere"> Cassa divisa in camere</label>
@@ -338,8 +360,8 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
     </div>
     <form class="ctrl soloCassa" id="formDrv" autocomplete="off">
     <fieldset>
-     <legend class="passo"><i>2</i>Quale altoparlante?</legend>
-     <div class="seg" id="drvChips" hidden style="margin-bottom:12px"></div>
+     <legend class="passo">Quale altoparlante?</legend>
+     <p id="drvPer" class="mut" style="margin:0 0 10px" hidden></p>
      <div class="g2" style="margin-bottom:8px">
       <label><span>Uso</span><select id="fAmbito"><option value="">Tutti</option><option value="casa">Casa e Hi-Fi</option><option value="ht">Home theater e cinema in casa</option><option value="auto">Auto (car audio)</option><option value="pro">Pro, cinema e concerti</option><option value="strumenti">Chitarra e basso</option></select></label>
       <label><span>Tipologia</span><select id="fTipo"><option value="">Tutte</option><option value="sub">Subwoofer</option><option value="woofer">Woofer e mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
@@ -397,6 +419,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
     </form>
     <div class="spazio soloCassa" id="spazio">
      <h3 class="passo"><i>3</i>Quanto grande?</h3>
+     <p class="giuL"><span data-g="ok">ideale</span><span data-g="quasi">si può fare</span><span data-g="no">sconsigliato</span></p>
      <div class="g2 forma" style="margin:8px 0 14px">
       <label><span>Cassa</span><select id="orient" data-k="orient"><option value="verticale">Verticale</option><option value="orizzontale">Orizzontale</option></select></label>
       <label><span>Altoparlanti</span><select id="posDrv" data-k="posDrv"><option value="alto">In alto</option><option value="centro">Al centro</option><option value="basso">In basso</option></select></label>
@@ -424,6 +447,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
     </div>
    <form class="ctrl soloCassa" id="form" autocomplete="off">
     <h3 class="passo"><i>4</i>Come deve suonare?</h3>
+    <p class="giuL"><span data-g="ok">ideale</span><span data-g="quasi">si può fare</span><span data-g="no">sconsigliato</span></p>
     <fieldset>
      <legend>Suono</legend>
      <div class="seg" id="suono"></div>
@@ -431,8 +455,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
     <fieldset>
      <legend>Cassa</legend>
      <div class="seg" id="tipo"><button type="button" data-v="reflex">Bass reflex</button><button type="button" data-v="chiusa">Chiusa</button><button type="button" data-v="radiatore">Radiatore passivo</button><button type="button" data-v="passabanda" id="tipoPB">Passa banda</button><button type="button" data-v="doppio" id="tipoDR">Doppio reflex</button><button type="button" data-v="labirinto" id="tipoTL">Labirinto</button><button type="button" data-v="dipolo" id="tipoDP">Dipolo</button></div>
-     <p id="consiglio" style="color:var(--mut);font-size:14px;margin:6px 0 10px"></p>
-     <div class="g2">
+     <div class="g2" style="margin-top:12px">
       <label><span>Spessore MDF</span><select id="t" data-k="t"><option>12</option><option>16</option><option>18</option><option>19</option><option>22</option><option>25</option><option>30</option></select></label>
       <label id="portaL"><span>Condotto</span><select id="portaTipo" data-k="portaTipo"><option value="slot">Fessura</option><option value="tubo">Tubo tondo</option></select></label>
       <label id="radConfL"><span>Radiatori passivi</span><select id="radConf" data-k="radConf"><option value="uno">1 più grande</option><option value="due">2 uguali</option></select></label>
@@ -465,12 +488,13 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
       <label><span>Lucentezza</span><select id="finLuc" data-k="finLuc"><option value="opaco">Opaco</option><option value="satinato">Satinato</option><option value="lucido">Lucido</option><option value="laccato">Laccato a specchio</option></select></label>
      </div>
      <div class="row" id="finPreset" style="margin-top:8px"></div>
-     <label class="chk"><input type="checkbox" id="frDiv" data-k="frDiv"> Frontale con finitura diversa</label>
-     <div class="g3 fin" id="frBox">
+     <div id="frTit" style="margin-top:18px"><b id="frT" class="tit">Frontale</b>
+      <div class="seg" id="frSeg" style="margin-top:8px"><button type="button" data-v="0">Uguale al corpo</button><button type="button" data-v="1">Diverso</button></div></div>
+     <div id="frBox"><div class="g3 fin" style="margin-top:12px">
       <label><span>Effetto frontale</span><select id="frEff" data-k="frEff"></select></label>
       <label class="col"><span>Colore frontale</span><input type="color" id="frCol" data-k="frCol"></label>
       <label><span>Lucentezza frontale</span><select id="frLuc" data-k="frLuc"><option value="opaco">Opaco</option><option value="satinato">Satinato</option><option value="lucido">Lucido</option><option value="laccato">Laccato a specchio</option></select></label>
-     </div>
+     </div><div class="row" id="frPreset" style="margin-top:8px"></div></div>
      <p id="finNota" style="color:var(--mut);font-size:14px;margin:6px 0 0"></p>
     </div>
     <div id="avvisi" class="soloCassa"></div>
@@ -481,7 +505,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
       <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label>
       <label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label>
       <label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label>
-      <label class="chk"><input type="checkbox" data-vis="viti"> Viti</label>
+      
       <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
       <label class="chk" id="sigleL"><input type="checkbox" data-vis="sigle" id="visSigle"> Sigle pannelli</label>
      </div></div>
@@ -542,6 +566,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
  <div class="two">
   <div id="xoDati"></div>
   <div class="card">
+   <p class="giuL"><span data-g="ok">ideale</span><span data-g="quasi">si può fare</span><span data-g="no">sconsigliato</span></p>
    <p id="xoRiassunto" style="margin:0 0 6px;font-weight:600"></p>
    <label id="xoModoL">Configurazione<select id="xoModo" data-k="xoModo"><option value="sub">Subwoofer con amplificatore attivo</option><option value="full">Full range, senza crossover</option><option value="2vie">2 vie passivo, woofer + tweeter</option><option value="3vie">3 vie passivo, woofer + mid + tweeter</option></select></label>
    <div id="xoFull" class="g2" style="margin-top:10px">
@@ -584,13 +609,14 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
   <div class="card" id="ampCtrl">
    <div id="ampCasse" class="nCasse"><b id="ampNumT">Numero di casse</b><div class="seg"></div><p class="mut"></p></div>
    <h3>Quanto forte vuoi suonare</h3>
+   <p class="giuL"><span data-g="ok">ideale</span><span data-g="quasi">si può fare</span><span data-g="no">sconsigliato</span></p>
    <div class="g2">
-    <label><span>Dove</span><select id="ampUso" data-k="ampUso"><option value="">Dal progetto</option><option value="casa">Casa</option><option value="auto">Auto</option></select></label>
+    <label><span>Dove</span><select id="ampUso" data-k="ampUso"><option value="">Progetto</option><option value="casa">Casa</option><option value="auto">Auto</option></select></label>
     <label><span>Volume voluto</span><select id="ampSpl" data-k="ampSpl"><option value="basso">Tranquillo</option><option value="medio">Medio</option><option value="forte">Forte</option><option value="max">Molto forte</option></select></label>
     <label id="ampStanzaL"><span>Stanza m²</span><input type="number" inputmode="numeric" id="ampStanza" data-k="ampStanza"></label>
     <label id="ampDistL"><span>Ascolto a m</span><input type="number" step="any" inputmode="decimal" id="ampDist" data-k="ampDist"></label>
     <label><span>Cavo casse, m</span><input type="number" step="any" inputmode="decimal" id="cavoL" data-k="cavoL"></label>
-    <label id="ampConfL"><span>Schema</span><select id="ampConf" data-k="ampConf"><option value="integrato">Un integrato</option><option value="prefin">Pre + finale</option><option value="biamp">Un finale per via</option><option value="attivo">DSP + finali, attivo</option></select></label>
+    <label id="ampConfL"><span>Schema</span><select id="ampConf" data-k="ampConf"><option value="integrato">Integrato</option><option value="prefin">Pre + finale</option><option value="biamp">Un finale per via</option><option value="attivo">DSP + finali, attivo</option></select></label>
    </div>
    <h3>Cerca nella lista</h3>
    <div class="g2">
@@ -628,9 +654,9 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798732000"></script>
-<script src="lab.js?v=1798732000"></script>
-<script src="drivers.js?v=1798732000"></script>
+<script src="calc.js?v=1798740000"></script>
+<script src="lab.js?v=1798740000"></script>
+<script src="drivers.js?v=1798740000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -640,7 +666,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
  <div data-arpan="esploso" hidden>
   <div class="seg arEsplR"><button type="button" data-arfai="esplodi">Esploso spento</button><input type="range" id="arK" min="0" max="1" step="0.01" aria-label="Quanto si aprono i pezzi"></div>
   <div class="seg"><button type="button" data-arvis="mdf">Legno</button><button type="button" data-arvis="spk">Altop.</button><button type="button" data-arvis="imb">Imbott.</button></div>
-  <div class="seg"><button type="button" data-arvis="viti">Viti</button><button type="button" data-arvis="xo">Crossover</button><button type="button" data-arvis="sigle">Sigle</button></div>
+  <div class="seg"><button type="button" data-arvis="xo">Crossover</button><button type="button" data-arvis="sigle">Sigle</button></div>
  </div>
  <div data-arpan="mostra" hidden>
   <div class="seg arNumR"><button type="button" data-arfai="meno" aria-label="Una cassa in meno">−</button><span id="arNx"></span><button type="button" data-arfai="piu" aria-label="Una cassa in più">+</button></div>
@@ -650,8 +676,9 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798732000"></script>
-<script src="stanze.js?v=1798732000"></script>
-<script src="app.js?v=1798732000"></script>
+<script src="amp.js?v=1798740000"></script>
+<script src="stanze.js?v=1798740000"></script>
+<script src="guida.js?v=1798740000"></script>
+<script src="app.js?v=1798740000"></script>
 </body>
 </html>
