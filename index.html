@@ -231,7 +231,7 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
  #passiBar{gap:0;justify-content:space-between}#passiBar button{flex:0 1 auto;padding:7px 8px;font-size:clamp(12.5px,3.65vw,15px)}
  .foglio{padding-inline:12px}.spazio,.ctrl,.xoVista,.card{padding-inline:14px}.opz{padding-inline:14px}
  .foglio select,.foglio input:not([type=range]):not([type=checkbox]){font-size:15px}.foglio select,.foglio input{padding-left:11px}.foglio select{padding-right:27px;background-position:right 9px center}
- .ariaInfo{left:8px;right:8px}.ariaInfo .seg button{padding:7px 11px;font-size:13.5px}
+ .ariaInfo{left:6px;right:6px;gap:6px}.ariaInfo .seg button{padding:7px 10px;font-size:14px}.ariaInfo .seg i{display:none}.ariaInfo .seg button::first-letter{text-transform:uppercase}.ariaInfo p{padding:6px 12px;font-size:13px}
  .chartCard{padding:8px}.viaCard{padding:11px 12px}
 }
 @supports(-webkit-touch-callout:none){.foglio select,.foglio input{font-size:16px!important}}
@@ -288,7 +288,7 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 .giuL{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 12px;font-size:14px;color:var(--mut)}.giuL span{display:inline-flex;align-items:center;gap:6px}.giuL span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--g)}
 #ideale{display:none}body[data-v=ar] #ideale{display:grid}body[data-v=ar] #smonta{display:none}#ideale span{max-width:78px}
 .sw.corpo{width:auto;padding:0 16px;border-radius:999px;background:var(--campo);font-size:15px}.sw[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--acc)}
-</style>
+.ariaInfo .seg i{font-style:normal}</style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -670,9 +670,9 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798752000"></script>
-<script src="lab.js?v=1798752000"></script>
-<script src="drivers.js?v=1798752000"></script>
+<script src="calc.js?v=1798762000"></script>
+<script src="lab.js?v=1798762000"></script>
+<script src="drivers.js?v=1798762000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -692,10 +692,11 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798752000"></script>
-<script src="stanze.js?v=1798752000"></script>
-<script src="prezzi.js?v=1798752000"></script>
-<script src="guida.js?v=1798752000"></script>
-<script src="app.js?v=1798752000"></script>
+<script src="realismo.js?v=1798762000"></script>
+<script src="amp.js?v=1798762000"></script>
+<script src="stanze.js?v=1798762000"></script>
+<script src="prezzi.js?v=1798762000"></script>
+<script src="guida.js?v=1798762000"></script>
+<script src="app.js?v=1798762000"></script>
 </body>
 </html>

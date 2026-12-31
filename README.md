@@ -2,6 +2,8 @@
 
 Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parametri Thiele-Small dell'altoparlante.
 
+- Grafica realistica (`realismo.js`): legno con venature in rilievo, ombre morbide, riflessi, altoparlanti e isolanti con la loro forma vera
+- Onde nella stanza calcolate dalla posizione di ogni cono, con direzione, frequenze di ogni via e rimbalzi su pareti, soffitto e pavimento
 - Guida iniziale: uso, tipo di cassa e musica, poi un consiglio spiegato (reflex, chiusa, labirinto, tromba...) da seguire o ignorare
 - Numero di casse e budget (tutto l'impianto, solo le casse o solo l'amplificatore) con costi stimati; prezzi degli altoparlanti in `prezzi.js` (288 letti nei negozi, gli altri stimati)
 - Il budget è un tetto rigido: l'app sceglie altoparlanti, cassa e amplificatore dentro la cifra e si ricalcola da sola; sui prezzi stimati tiene da parte il 30 %

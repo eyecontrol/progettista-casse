@@ -1703,23 +1703,23 @@ const V3 = (() => { try {
   const box = $('v3d');
   if (!window.THREE) { $('v3dmsg').textContent = 'Il 3D non si è caricato: controlla la connessione.'; return { costruisci() {}, finitura() {}, crossover() {}, amp() {}, modo() {}, sel() {} }; }
   $('v3dmsg').remove();
-  const T = THREE, scene = new T.Scene();
+  const T = THREE, scene = new T.Scene(); Reale.avvia(T);
   const cam = new T.PerspectiveCamera(35, 1, 0.01, 50);
   const ren = new T.WebGLRenderer({ antialias: true, alpha: true });
-  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
+  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); ren.shadowMap.enabled = true; Reale.renderer(ren);
   box.appendChild(ren.domElement);
   const ctl = new T.OrbitControls(cam, ren.domElement); ctl.enableDamping = true;
-  scene.add(new T.HemisphereLight(0xffffff, 0x7fa3ac, 0.62));
-  const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(-1.2, 3, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.004; sun.shadow.radius = 5; scene.add(sun, sun.target);
-  const fill = new T.DirectionalLight(0xe6f4f8, 0.32); fill.position.set(3, 1.2, 1.5); scene.add(fill);
+  scene.add(new T.HemisphereLight(0xffffff, 0x7fa3ac, 0.16));
+  const sun = new T.DirectionalLight(0xfff3e2, 1.15); sun.position.set(-1.2, 3, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.004; sun.shadow.radius = 6; scene.add(sun, sun.target);
+  const fill = new T.DirectionalLight(0xcfe6f0, 0.16); fill.position.set(3, 1.2, 1.5); scene.add(fill);
   const matMdf = new T.MeshStandardMaterial({ color: 0xd2ae7e, roughness: 0.85 });
   const matMdf2 = new T.MeshStandardMaterial({ color: 0xc49c6b, roughness: 0.85 });
-  const matFin = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
-  const matFr = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 });
+  const matFin = Reale.scava(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 })), matFr = Reale.scava(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.6 }));
   const MAT_LEGNO = [matMdf, matMdf2, matFin, matFr];
-  const matNero = new T.MeshStandardMaterial({ color: 0x1d1b19, roughness: 0.5, metalness: 0.2 });
-  const matCono = new T.MeshStandardMaterial({ color: 0xece4d4, roughness: 0.75, side: T.DoubleSide }), matGomma = new T.MeshStandardMaterial({ color: 0x191a1c, roughness: 0.55, side: T.DoubleSide }), matAnelli = new T.MeshStandardMaterial({ color: 0xbfae93, roughness: 0.8 }), matCupola = new T.MeshPhysicalMaterial({ color: 0xdd5326, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2 }), matSpider = new T.MeshStandardMaterial({ color: 0xd29a3a, roughness: 0.7, side: T.DoubleSide });
-  const matMag = new T.MeshStandardMaterial({ color: 0x55504a, roughness: 0.35, metalness: 0.7 });
+  const matNero = new T.MeshStandardMaterial({ color: 0x232425, roughness: 0.42, metalness: 0.55 });
+  const matCono = new T.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.82, side: T.DoubleSide, bumpMap: Reale.tramaCarta(), bumpScale: 0.0006 }), matGomma = new T.MeshPhysicalMaterial({ color: 0x1b1c1e, roughness: 0.48, clearcoat: 0.12, clearcoatRoughness: 0.5, side: T.DoubleSide }), matFlTw = new T.MeshStandardMaterial({ color: 0x1f2022, roughness: 0.5, metalness: 0.35, side: T.DoubleSide }), matCupola = new T.MeshPhysicalMaterial({ color: 0x1b1c1e, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.25 }), matSpider = new T.MeshStandardMaterial({ color: 0xd29a3a, roughness: 0.8, side: T.DoubleSide });
+  const matVite = new T.MeshStandardMaterial({ color: 0x3b3c3e, roughness: 0.3, metalness: 0.9 }), matBuco = new T.MeshStandardMaterial({ color: 0x050505, roughness: 0.9 }), matAcc = new T.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.32, metalness: 0.95 });
+  const matMag = new T.MeshStandardMaterial({ color: 0x34322f, roughness: 0.6, metalness: 0.25 });
   const matTubo = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, side: T.DoubleSide });
   const matOro = new T.MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.3, metalness: 0.9 });
   const matRosso = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4 });
@@ -1738,42 +1738,17 @@ const V3 = (() => { try {
   function rnd(seed) { let x = seed || 1; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; }
   function texFinitura(eff, col) {
     const key = eff + col; if (cacheTex[key]) return cacheTex[key];
+    if (Reale.legnoVero(eff)) { const t = new T.CanvasTexture(Reale.telaLegno(eff, col)); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return cacheTex[key] = t; }
     const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
     const g = cv.getContext('2d'), r = rnd(7);
     g.fillStyle = col; g.fillRect(0, 0, N, N);
-    const venature = (n, amp, f1, contr, lw, alpha) => {
-      for (let i = 0; i < n; i++) {
-        const y0 = r() * N, ph = r() * 6.28, a = amp * (0.5 + r()), k = Math.round(f1 + r() * 2);
-        g.strokeStyle = tono(col, (r() < 0.55 ? -1 : 0.6) * contr * (0.4 + r())); g.globalAlpha = alpha * (0.4 + r() * 0.6);
-        g.lineWidth = lw * (0.4 + r() * 1.6); g.beginPath();
-        for (let x = 0; x <= N; x += 4) { const y = y0 + a * Math.sin(x / N * 6.283 * k + ph) + a * 0.12 * Math.sin(x / N * 6.283 * (k * 2 + 1) + ph * 2); x ? g.lineTo(x, y) : g.moveTo(x, y); }
-        g.stroke();
-        g.save(); g.translate(0, N); g.stroke(); g.restore(); g.save(); g.translate(0, -N); g.stroke(); g.restore();
-      }
-      g.globalAlpha = 1;
-    };
-    const strisce = (n, dark, light, amp) => {
-      for (let i = 0; i < n; i++) { const y = i * N / n; g.fillStyle = i % 2 ? tono(col, light) : tono(col, dark); g.globalAlpha = 0.7; g.beginPath(); g.moveTo(0, y);
-        for (let x = 0; x <= N; x += 8) g.lineTo(x, y + amp * Math.sin(x / N * 6.283 * 2 + i));
-        for (let x = N; x >= 0; x -= 8) g.lineTo(x, y + N / n * (0.5 + 0.4 * Math.sin(i * 1.7)) + amp * Math.sin(x / N * 6.283 * 2 + i + 0.5));
-        g.fill(); }
-      g.globalAlpha = 1;
-    };
     switch (eff) {
-      case 'rovere': venature(140, 3, 1, 0.35, 1.2, 0.5); for (let i = 0; i < 60; i++) { g.fillStyle = tono(col, 0.35); g.globalAlpha = 0.35; g.fillRect(r() * N, r() * N, 6 + r() * 16, 1.5); } g.globalAlpha = 1; break;
-      case 'noce': venature(110, 7, 1, 0.4, 1.3, 0.5); venature(10, 9, 1, -0.0 + 0.35, 6, 0.15); break;
-      case 'ciliegio': venature(160, 4, 1, 0.22, 0.9, 0.45); break;
-      case 'wenge': venature(220, 2, 1, 0.8, 1.4, 0.65); break;
-      case 'acero': venature(120, 3, 1, 0.12, 0.8, 0.4); break;
-      case 'ebano': strisce(14, -0.5, 0.45, 6); venature(80, 3, 1, 0.3, 1, 0.4); break;
-      case 'zebrano': strisce(22, -0.65, 0.15, 10); venature(60, 4, 1, 0.25, 1, 0.35); break;
-      case 'radica': for (let i = 0; i < 260; i++) { const x = r() * N, y = r() * N, rr = 3 + r() * 22; g.strokeStyle = tono(col, (r() - 0.6) * 0.9); g.globalAlpha = 0.45; g.lineWidth = 1 + r() * 2; g.beginPath(); g.ellipse(x, y, rr, rr * (0.4 + r() * 0.6), r() * 3, 0, 6.283); g.stroke(); } g.globalAlpha = 1; break;
       case 'carbonio': { const c = 16; for (let y = 0; y < N; y += c) for (let x = 0; x < N; x += c) { const o = ((x + y) / c) % 2; const gr = o ? g.createLinearGradient(x, y, x + c, y) : g.createLinearGradient(x, y, x, y + c); gr.addColorStop(0, tono(col, -0.5)); gr.addColorStop(0.5, tono(col, 0.35)); gr.addColorStop(1, tono(col, -0.5)); g.fillStyle = gr; g.fillRect(x, y, c, c); } break; }
       case 'martellato': for (let i = 0; i < 700; i++) { const x = r() * N, y = r() * N, rr = 4 + r() * 10, gr = g.createRadialGradient(x - rr * 0.3, y - rr * 0.3, 0, x, y, rr); gr.addColorStop(0, tono(col, 0.45)); gr.addColorStop(1, tono(col, -0.35)); g.fillStyle = gr; g.globalAlpha = 0.5; g.beginPath(); g.arc(x, y, rr, 0, 6.283); g.fill(); } g.globalAlpha = 1; break;
       case 'pietra': for (let i = 0; i < 9000; i++) { g.fillStyle = tono(col, (r() - 0.5) * 1.4); g.globalAlpha = 0.6; const z = 1 + r() * 3; g.fillRect(r() * N, r() * N, z, z); } g.globalAlpha = 1; break;
       default: break;
     }
-    const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / 600, 1 / 600); tx.anisotropy = 4;
+    const tx = new T.CanvasTexture(cv); tx.flipY = false; tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.anisotropy = 8;
     cacheTex[key] = tx; return tx;
   }
   const LUCE = { opaco: [0.9, 0, 0.6], satinato: [0.55, 0.25, 0.4], lucido: [0.28, 0.7, 0.15], laccato: [0.12, 1, 0.03] };
@@ -1781,57 +1756,68 @@ const V3 = (() => { try {
     const l = LUCE[luc] || LUCE.satinato;
     mat.map = eff === 'tinta' ? null : texFinitura(eff, col);
     mat.color.set(eff === 'tinta' ? col : 0xffffff);
+    Reale.mettiRilievo(mat, eff, mat.map && mat.map.image);
     mat.roughness = l[0]; mat.clearcoat = l[1]; mat.clearcoatRoughness = l[2];
     mat.metalness = eff === 'martellato' ? 0.6 : eff === 'carbonio' ? 0.15 : 0;
     mat.needsUpdate = true;
   }
   function finitura() {
     applicaFinitura(matFin, S.finEff, S.finCol, S.finLuc);
-    matCupola.color.set(S.frDiv && S.frEff === 'tinta' ? S.frCol : '#1b1c1e');
     if (S.frDiv) applicaFinitura(matFr, S.frEff, S.frCol, S.frLuc); else applicaFinitura(matFr, S.finEff, S.finCol, S.finLuc);
     applicaVista(); render();
   }
   function applicaVista() {
     const tr = S.vista === 'trasp' || (ariaCassa() && S.vista === 'pieno'), se = S.vista === 'sezione';
-    MAT_LEGNO.forEach(mt => { mt.transparent = tr; mt.opacity = tr ? (ariaCassa() ? 0.13 : 0.22) : 1; mt.depthWrite = !tr; mt.side = se ? T.DoubleSide : T.FrontSide; mt.needsUpdate = true; });
+    MAT_LEGNO.forEach(mt => { mt.transparent = tr; mt.opacity = tr ? (ariaCassa() ? 0.13 : 0.22) : 1; mt.depthWrite = !tr; mt.side = se ? T.DoubleSide : T.FrontSide; mt.needsUpdate = true; }); matLinea.visible = tr;
     ren.clippingPlanes = se ? [taglio] : [];
   }
 
+  let nLastra = 0;
   function lastra(a, b, sp, foriFn, mat) {
     // pannello a×b (mm) spessore sp con fori, piano XY, estruso su Z, origine al centro
     const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(a, 0); sh.lineTo(a, b); sh.lineTo(0, b); sh.lineTo(0, 0);
     if (foriFn) foriFn((x, y, d) => { const h = new T.Path(); h.absarc(x, y, d / 2, 0, Math.PI * 2, true); sh.holes.push(h); },
       (x, y, w, h) => { const q = new T.Path(); q.moveTo(x, y); q.lineTo(x, y + h); q.lineTo(x + w, y + h); q.lineTo(x + w, y); q.lineTo(x, y); sh.holes.push(q); });
-    const g = new T.ExtrudeGeometry(sh, { depth: sp, bevelEnabled: false, curveSegments: 48 });
-    g.translate(-a / 2, -b / 2, -sp / 2); g.scale(0.001, 0.001, 0.001);
-    const m = new T.Mesh(g, mat || matMdf);
-    m.add(new T.LineSegments(new T.EdgesGeometry(g, 30), matLinea));
+    // spigoli smussati di 0,8 mm: prendono la luce come il legno vero, le misure esterne restano quelle
+    const s = Math.min(0.8, sp / 6), g = new T.ExtrudeGeometry(sh, { depth: sp - 2 * s, bevelEnabled: true, bevelThickness: s, bevelSize: s, bevelOffset: -s, bevelSegments: 2, curveSegments: 48 }); g.translate(-a / 2, -b / 2, s - sp / 2);
+    // venatura lungo il lato più lungo; ogni pannello è tagliato da un punto diverso della tavola
+    const uv = g.attributes.uv, no = g.attributes.normal, q = Math.sin(++nLastra * 12.9898) * 43758.5453, o1 = (q - Math.floor(q)) * 700, o2 = nLastra * 173.7 % 500, gira = b > a;
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i), f = gira && Math.abs(no.getZ(i)) > 0.5; uv.setXY(i, (f ? v : u) + o1, (f ? u : v) + o2); }
+    g.scale(0.001, 0.001, 0.001);
+    const m = new T.Mesh(g, mat || matMdf), sg = new T.ExtrudeGeometry(sh, { depth: sp, bevelEnabled: false, curveSegments: 24 }); sg.translate(-a / 2, -b / 2, -sp / 2); sg.scale(0.001, 0.001, 0.001);
+    m.add(new T.LineSegments(new T.EdgesGeometry(sg, 30), matLinea)); sg.dispose();
     return m;
   }
   function parte(obj, pos, dir, k, nome, cat) { obj.position.set(...pos); obj.userData = { base: new T.Vector3(...pos), dir: new T.Vector3(...dir), k: k || 1, nome, cat: cat || 'mdf' }; grp.add(obj); parti.push(obj); return obj; }
   // altoparlante a pezzi veri: flangia, sospensione, cono, parapolvere, cestello, centratore, bobina, magnete (ultimo).
   // ez = quanto si allontana ogni pezzo quando la cassa è smontata (in diametri)
-  function altoparlante(d, cut, prof) {
+  function altoparlante(d, cut, prof, nv, cv) {
     const g = new T.Group(), r = d / 2000, rc = cut / 2000, pr = prof / 1000, fondo = Math.min(pr * 0.42, rc * 0.62), V = (x, y) => new T.Vector2(x, y);
     const add = (geo, mat, z, ez, gira) => { const o = new T.Mesh(geo, mat); if (gira !== false) o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * d / 1000; g.add(o); return o; };
-    add(new T.LatheGeometry([V(r, -0.0035), V(r, 0.001), V(r * 0.97, 0.0035), V(rc * 0.94, 0.0045), V(rc * 0.9, 0.003), V(rc * 0.9, -0.0035)], 72), matNero, 0, 0);
-    add(new T.TorusGeometry(rc * 0.84, rc * 0.075, 14, 72), matGomma, 0.001, 0.62, false);
-    add(new T.LatheGeometry([V(rc * 0.8, 0), V(rc * 0.62, -fondo * 0.36), V(rc * 0.42, -fondo * 0.7), V(rc * 0.24, -fondo)], 72), matCono, 0.001, 0.62);
-    [0.7, 0.58, 0.46].forEach(k => add(new T.TorusGeometry(rc * k, rc * 0.006, 6, 72), matAnelli, 0.0034 - fondo * (0.8 - k) / 0.56, 0.62, false));
-    const cap = add(new T.SphereGeometry(rc * 0.25, 36, 20, 0, Math.PI * 2, 0, Math.PI / 2), matCupola, -fondo * 0.9, 0.95); cap.scale.y = Math.min(1, (fondo * 0.9 + 0.002) / (rc * 0.25));
-    const zb = -pr * 0.58, lung = Math.hypot(rc * 0.42, -zb); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, o = add(new T.BoxGeometry(rc * 0.13, lung, 0.003), matNero, zb / 2 - 0.002, 0, false), rm = rc * 0.68; o.position.x = Math.cos(a) * rm; o.position.y = Math.sin(a) * rm; const da = new T.Vector3(Math.cos(a) * rc * 0.42, Math.sin(a) * rc * 0.42, -zb).normalize(); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), da); }
-    add(new T.CylinderGeometry(rc * 0.5, rc * 0.5, 0.004, 48), matNero, zb, 0);
-    add(new T.LatheGeometry([V(rc * 0.44, 0), V(rc * 0.38, 0.003), V(rc * 0.32, 0), V(rc * 0.26, 0.003), V(rc * 0.2, 0)], 48), matSpider, zb * 0.82, 0.3);
-    add(new T.CylinderGeometry(rc * 0.17, rc * 0.17, pr * 0.2, 32, 1, true), matRame, zb * 0.95, 0.44);
-    add(new T.CylinderGeometry(rc * 0.42, rc * 0.42, pr * 0.38, 48), matMag, -pr * 0.8, -0.16);
+    // flangia pressofusa con gradino e spigolo tondo
+    const b = Math.min(0.0022, (r - rc * 0.92) * 0.2); add(new T.LatheGeometry([V(rc * 0.9, -0.0035), V(r, -0.0035), V(r, 0.0042 - b), ...Reale.arco(5, k => V(r - b + b * Math.cos(k * 1.571), 0.0042 - b + b * Math.sin(k * 1.571))), V(rc * 0.985, 0.0042), V(rc * 0.97, 0.0028), V(rc * 0.935, 0.0028), V(rc * 0.925, 0.0052), V(rc * 0.905, 0.0052), V(rc * 0.9, 0.003), V(rc * 0.9, -0.0035)], 96), matNero, 0, 0);
+    const n = +nv > 2 && +nv < 17 ? +nv : d > 200 ? 8 : d > 130 ? 6 : 4, rv = +cv > cut * 0.96 && +cv < d * 0.99 ? cv / 2000 : (r + rc) / 2, R = Math.max(0.0016, Math.min(0.0055, (r - rc) * 0.42)); const vt = Reale.viti(n, Math.min(rv, r - R * 1.1), 0.0042, R, matVite, matBuco); vt.userData.z0 = 0; vt.userData.ez = 0; g.add(vt);
+    // sospensione a mezza onda, cono di carta con nervature, parapolvere bombato
+    add(new T.LatheGeometry([V(rc * 0.915, 0.002), ...Reale.arco(18, k => V(rc * (0.835 + 0.065 * Math.cos(k * Math.PI)) * 1, 0.0022 + rc * 0.062 * Math.sin(k * Math.PI))).reverse(), V(rc * 0.745, 0.0005)], 96), matGomma, 0.001, 0.62);
+    add(new T.LatheGeometry(Reale.arco(44, k => { const x = 0.775 - 0.535 * k, h = [0.24, 0.44, 0.64].reduce((t, c) => t + Math.exp(-Math.pow((k - c) / 0.016, 2)), 0); return V(rc * x, -fondo * (Math.pow(k, 0.86)) + h * rc * 0.011); }), 96), matCono, 0.001, 0.62);
+    const Rp = rc * 0.29, hp = rc * 0.105; add(new T.LatheGeometry([V(Rp * 1.05, -rc * 0.012), V(Rp, 0), ...Reale.arco(14, k => V(Rp * Math.cos(k * 1.5707), hp * Math.sin(k * 1.5707))).slice(1, -1), V(0.00001, hp)], 64), matCupola, 0.001 - fondo * Math.pow((0.775 - 0.29) / 0.535, 0.86) + rc * 0.008, 0.95);
+    // cestello a razze con anello, centratore, bobina, magnete con piastre in acciaio
+    const zb = -pr * 0.58, lung = Math.hypot(rc * 0.42, -zb); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, o = add(new T.BoxGeometry(rc * 0.15, lung, 0.004), matNero, zb / 2 - 0.002, 0, false), rm = rc * 0.68; o.position.x = Math.cos(a) * rm; o.position.y = Math.sin(a) * rm; const da = new T.Vector3(Math.cos(a) * rc * 0.42, Math.sin(a) * rc * 0.42, -zb).normalize(); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), da); }
+    add(new T.LatheGeometry([V(rc * 0.24, 0), V(rc * 0.52, 0), V(rc * 0.52, 0.006), V(rc * 0.47, 0.007), V(rc * 0.24, 0.004), V(rc * 0.24, 0)], 64), matNero, zb, 0);
+    add(new T.LatheGeometry(Reale.arco(48, k => V(rc * (0.46 - 0.27 * k), 0.0022 * Math.sin(k * 6 * 6.283))), 64), matSpider, zb * 0.82, 0.3);
+    add(new T.CylinderGeometry(rc * 0.17, rc * 0.17, pr * 0.2, 48, 1, true), matRame, zb * 0.95, 0.44);
+    const mg = new T.Group(), Rm = rc * 0.42, h = pr * 0.38, pz = (geo, mt, z) => { const o = new T.Mesh(geo, mt); o.rotation.x = Math.PI / 2; o.position.z = z; mg.add(o); }, disco = (R, h, b) => new T.LatheGeometry([V(rc * 0.07, -h / 2), V(R - b, -h / 2), V(R, -h / 2 + b), V(R, h / 2 - b), V(R - b, h / 2), V(rc * 0.07, h / 2), V(rc * 0.07, -h / 2)], 64);
+    pz(disco(Rm * 0.94, h * 0.16, h * 0.02), matAcc, h * 0.42); pz(disco(Rm, h * 0.62, h * 0.04), matMag, h * 0.03); pz(disco(Rm * 0.94, h * 0.2, h * 0.05), matAcc, -h * 0.4); mg.position.z = -pr * 0.8; mg.userData.z0 = -pr * 0.8; mg.userData.ez = -0.16 * d / 1000; g.add(mg);
     return g;
   }
-  // tweeter: flangia a tromba bassa e cupola d'ottone
+  // tweeter: flangia a tromba bassa con viti, anello e cupola
   function tweeterG(dout, d) {
     const g = new T.Group(), r = dout / 2000, rd = Math.min(d / 2000, r * 0.8), V = (x, y) => new T.Vector2(x, y), add = (geo, mat, z, ez) => { const o = new T.Mesh(geo, mat); o.rotation.x = Math.PI / 2; o.position.z = z; o.userData.z0 = z; o.userData.ez = ez * dout / 1000; g.add(o); return o; };
-    add(new T.LatheGeometry([V(r, -0.0025), V(r, 0.001), V(r * 0.95, 0.003), V(r * 0.72, 0.0025), V(rd * 0.6, 0), V(rd * 0.36, -0.002)], 64), matGomma, 0, 0);
-    add(new T.SphereGeometry(rd * 0.36, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), matOro, -0.002, 0.7);
-    add(new T.CylinderGeometry(rd * 0.98, rd * 0.98, 0.037, 32), matNero, -0.0215, -0.35);
+    const rt = Math.min(rd * 0.42, 0.0165), b = 0.0012; add(new T.LatheGeometry([V(r, -0.0025), V(r, 0.0032 - b), ...Reale.arco(4, k => V(r - b + b * Math.cos(k * 1.571), 0.0032 - b + b * Math.sin(k * 1.571))), V(r * 0.7, 0.0032), ...Reale.arco(12, k => V(r * 0.66 + (rt * 1.22 - r * 0.66) * k, 0.003 - 0.0052 * Math.pow(k, 2.2))), V(rt * 1.2, -0.004)], 96), matFlTw, 0, 0);
+    const R = Math.max(0.0014, Math.min(0.0028, r * 0.05)), vt = Reale.viti(4, r * 0.86, 0.0032, R, matVite, matBuco); vt.userData.z0 = 0; vt.userData.ez = 0; g.add(vt);
+    add(new T.LatheGeometry(Reale.arco(10, k => V(rt * (1.22 - 0.24 * k), -0.0028 + 0.0012 * Math.sin(k * Math.PI))), 64), matGomma, 0, 0.7);
+    add(new T.LatheGeometry([...Reale.arco(16, k => V(Math.max(0.00001, rt * Math.cos(k * 1.5708)), rt * 0.42 * Math.sin(k * 1.5708)))], 64), matOro, -0.0028, 0.7);
+    add(new T.CylinderGeometry(rd * 0.98, rd * 0.98, 0.037, 48), matNero, -0.0215, -0.35);
     return g;
   }
   function morsetto(colore, h) {
@@ -1874,7 +1860,7 @@ const V3 = (() => { try {
   function costruisci(p) {
     ariaPronta = false;
     if (grp) { scene.remove(grp); grp.traverse(o => { o.geometry && o.geometry.dispose(); }); }
-    grp = new T.Group(); parti = []; sigleSp = []; scene.add(grp);
+    grp = new T.Group(); parti = []; sigleSp = []; nLastra = 0; scene.add(grp);
     const m = v => v / 1000, { W: We, H: He, D: De } = p.ext, t = p.t, tb = p.tb, I = p.int, refl = !!p.port;
     const nic = p.nic || 0, WW = p.fori.woofers || [p.fori.woofer], zF = De / 2 - nic; // faccia del frontale (arretrata nel push-pull)
     const yInt0 = -He / 2 + t; // fondo interno
@@ -1967,11 +1953,10 @@ const V3 = (() => { try {
     const zR = zA + (pg && p.port.tipo === 'slot' ? p.slotH + t : 0);
     // imbottitura con il colore del materiale, sulle pareti utili
     if (p.imb && !p.dp) {
-      const sp = p.imb.sp, col = new T.Color(p.imb.colore);
-      const mI = new T.MeshStandardMaterial({ color: col, roughness: 1 });
+      const sp = p.imb.sp;
       const yTop = yInt0 + I.H - (yc ? yc + t : 0), xL = -I.W / 2 + (xs ? xs + t : 0), xR = I.W / 2, Wu = xR - xL, Hu = yTop - yInt0;
       const zIn0 = zR, zIn1 = zF - tb, Du = zIn1 - zIn0, zC = (zIn0 + zIn1) / 2, chiusa = p.inp.tipo === 'chiusa';
-      const strato0 = (w, h, dd, pos, dir, k) => dd > 5 && w > 5 && h > 5 ? parte(new T.Mesh(new T.BoxGeometry(m(w), m(h), m(dd)), mI), pos.map(m), dir, k || 0.75, 'imb', 'imb') : null;
+      const strato0 = (w, h, dd, pos, dir, k) => dd > 5 && w > 5 && h > 5 ? parte(Reale.isolante(p.imb.mat, p.imb.colore, w, h, dd, dir), pos.map(m), dir, k || 0.75, 'imb', 'imb') : null;
       // uno strato lungo z si interrompe dove passa un ostacolo (rinforzo, camera del mid, tubi, condotto)
       const ostI = ostacoli.concat(p.bp || p.dr ? [] : [...WW.filter(w => !w.lato).map(w => [w, p.d.cut / 2, p.d.prof]), ...(p.fori.mid && !p.camMid ? [[p.fori.mid, p.fori.mid.d / 2, p.fori.mid.prof || 65]] : [])].map(([w, q, pr]) => { const x = w.x - I.W / 2, y = yInt0 + p.yBaffle0 + w.y; return { x0: x - q, x1: x + q, y0: y - q, y1: y + q, z0: zF - pr, z1: zF - tb }; })); // anche i cestelli
       // toglie da uno strato i punti occupati: prima lungo il lato più grande, così restano pezzi grandi come quelli che si tagliano davvero
@@ -2007,7 +1992,7 @@ const V3 = (() => { try {
         if (p.camTw) zFine = Math.min(zFine, zIn1 - p.camTw.Do - 5);
         if (p.brace) zFine = Math.min(zFine, zR0 - 2);
         const dd = zFine - zIn0 - sp;
-        if (dd > 10 && Wu - 2 * sp - 20 - lat > 20) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wu - 2 * sp - 20 - Math.max(0, lat)), m(Hu - 2 * sp - 20), m(dd)), new T.MeshStandardMaterial({ color: col, roughness: 1, transparent: true, opacity: 0.35 }));
+        if (dd > 10 && Wu - 2 * sp - 20 - lat > 20) { const nuv = Reale.ovatta(p.imb.mat, p.imb.colore, Wu - 2 * sp - 20 - Math.max(0, lat), Hu - 2 * sp - 20, dd);
           parte(nuv, [m(xC), m(yInt0 + Hu / 2), m(zIn0 + sp + dd / 2)], [0, 0, 0], 0, 'ovatta', 'imb'); }
       }
       }
@@ -2017,7 +2002,7 @@ const V3 = (() => { try {
     const zDv = p.bp ? zF - tb - p.bp.dr - t : 0; // faccia posteriore del divisorio del passa banda
     // un altoparlante per foro; segno = verso del cono quando l'aria della cassa si comprime
     WW.forEach((w, i) => {
-      const nome = 'driver' + (i || ''), y = m(yInt0 + p.yBaffle0 + w.y), x = m(w.x - I.W / 2), g = altoparlante(p.d.dout, p.d.cut, p.d.prof); let o;
+      const nome = 'driver' + (i || ''), y = m(yInt0 + p.yBaffle0 + w.y), x = m(w.x - I.W / 2), g = altoparlante(p.d.dout, p.d.cut, p.d.prof, p.d.nViti, p.d.cViti); let o;
       if (p.dr) {
         const yd = yInt0 + p.dr.yD, z = m(zF - w.z); g.rotation.x = (w.inv ? 1 : -1) * Math.PI / 2; o = parte(g, [x, m(yd + t + 4), z], [0, 0.8, 0], 1, nome, 'spk'); o.userData.segno = w.inv ? 1 : -1;
         if (p.tun) { const u = p.tun, q = new T.Group(), add = (o, x, y, z) => { o.position.set(m(x), m(y), m(z)); q.add(o); };
@@ -2025,7 +2010,7 @@ const V3 = (() => { try {
           [-1, 1].forEach(sg => { const f = lastra(u.D, u.H, t, null, matMdf2); f.rotation.y = Math.PI / 2; add(f, sg * (u.W / 2 + t / 2), 0, -u.D / 2); });
           [-1, 1].forEach(sg => { const f = lastra(u.W + 2 * t, u.D + t, t, null, matMdf2); f.rotation.x = -Math.PI / 2; add(f, 0, sg * (u.H / 2 + t / 2), -(u.D + t) / 2); });
           q.rotation.x = -Math.PI / 2; parte(q, [x, m(yd), z], [0, -0.3, 0], 1, 'tunnel' + i);
-          const g2 = altoparlante(p.d.dout, p.d.cut, p.d.prof); g2.rotation.x = -Math.PI / 2; parte(g2, [x, m(yd - u.Do - 4), z], [0, -0.6, 0], 1, 'driverT' + i, 'spk').userData.segno = -1; }
+          const g2 = altoparlante(p.d.dout, p.d.cut, p.d.prof, p.d.nViti, p.d.cViti); g2.rotation.x = -Math.PI / 2; parte(g2, [x, m(yd - u.Do - 4), z], [0, -0.6, 0], 1, 'driverT' + i, 'spk').userData.segno = -1; }
         return;
       }
       if (w.lato) { g.rotation.y = w.lato * Math.PI / 2; o = parte(g, [w.lato * m(We / 2 + 4), y, m(zF - w.z)], [w.lato, 0, 0], 2.2, nome, 'spk'); o.userData.segno = -1; }
@@ -2037,7 +2022,7 @@ const V3 = (() => { try {
         [-1, 1].forEach(sg => { const f = lastra(u.D, u.H, t, null, matMdf2); f.rotation.y = Math.PI / 2; add(f, sg * (u.W / 2 + t / 2), 0, zi + k * u.D / 2); });
         [-1, 1].forEach(sg => { const f = lastra(u.W + 2 * t, u.D + t, t, null, matMdf2); f.rotation.x = -Math.PI / 2; add(f, 0, sg * (u.H / 2 + t / 2), zi + k * (u.D + t) / 2); });
         parte(q, [x, y, 0], [0, 0, k * 0.4], 1, 'tunnel' + i);
-        const g2 = altoparlante(p.d.dout, p.d.cut, p.d.prof); if (p.bp) g2.rotation.y = Math.PI;
+        const g2 = altoparlante(p.d.dout, p.d.cut, p.d.prof, p.d.nViti, p.d.cViti); if (p.bp) g2.rotation.y = Math.PI;
         parte(g2, [x, y, m(zi + k * (u.Do + 4))], [0, 0, k * 0.9], 1, 'driverT' + i, 'spk').userData.segno = p.bp ? 1 : -1;
       }
     });
@@ -2056,7 +2041,7 @@ const V3 = (() => { try {
       parte(g, [x0, y0, 0], [0, 0, -0.4], 1, nome);
       if (p.imb) { // riempimento soffice, dietro al magnete
         const dd = Math.min(c.D * 0.5, c.D - 25);
-        if (dd > 8) { const nuv = new T.Mesh(new T.BoxGeometry(m(c.W - 6), m(c.H - 6), m(dd)), new T.MeshStandardMaterial({ color: new T.Color(p.imb.colore), roughness: 1, transparent: true, opacity: 0.45 }));
+        if (dd > 8) { const nuv = Reale.ovatta(p.imb.mat, p.imb.colore, c.W - 6, c.H - 6, dd);
           parte(nuv, [x0, y0, m(zi - c.D + dd / 2 + 2)], [0, 0, -0.4], 1, 'ovatta', 'imb'); }
       }
     }
@@ -2138,7 +2123,7 @@ const V3 = (() => { try {
         }
         if (p.imb) { // ovatta soffice dietro al magnete
           const Wc = c ? c.W : Wi, Hc = c ? c.H : Hi, Dc = c ? c.D : md.Di, dd = Math.min(Dc * 0.5, Dc - md.foro.prof - 8);
-          if (dd > 8) { const nuv = new T.Mesh(new T.BoxGeometry(m(Wc - 6), m(Hc - 6), m(dd)), new T.MeshStandardMaterial({ color: new T.Color(p.imb.colore), roughness: 1, transparent: true, opacity: 0.45 }));
+          if (dd > 8) { const nuv = Reale.ovatta(p.imb.mat, p.imb.colore, Wc - 6, Hc - 6, dd);
             parte(nuv, [0, m(yc), m(zi - Dc + dd / 2 + 2)], su(0, 0, -0.4), 1, 'ovatta', 'imb'); }
         }
         if (md.k === 'mid') parte(altoparlante(md.foro.dout, md.foro.d, md.foro.prof), [0, m(yc), m(De / 2 + 4)], su(0, 0, 2), 1, nm('mid'), 'spk');
@@ -2175,12 +2160,13 @@ const V3 = (() => { try {
     sigleSp.forEach(({ sp, o, off }) => { sp.position.copy(o.position).add(off); sp.visible = S.vis.sigle !== false && o.visible && e > 0.02; });
   }
   // suolo che raccoglie solo l'ombra
-  const suolo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3, color: 0x0b2d38 })); suolo.rotation.x = -Math.PI / 2; suolo.receiveShadow = true; scene.add(suolo);
+  const suolo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.5, color: 0x01080b })); suolo.rotation.x = -Math.PI / 2; suolo.receiveShadow = true; scene.add(suolo);
+  const contatto = Reale.contatto(0x04161c, 0.7); scene.add(contatto);
   let baseY = 0;
   function sistemaSuolo() {
-    const c = !!grp && grp.visible && !!P, e = +S.esploso; suolo.visible = c; if (!c) return;
+    const c = !!grp && grp.visible && !!P, e = +S.esploso; suolo.visible = c; if (!c) { contatto.visible = false; return; }
     const giu = Math.max(0, ...parti.map(o => -o.userData.dir.y * o.userData.k)) * diag * 0.28 * e;
-    suolo.scale.set(diag * 9, diag * 9, 1); suolo.position.y = baseY - giu - 0.002;
+    suolo.scale.set(diag * 9, diag * 9, 1); suolo.position.y = baseY - giu - 0.002; contatto.visible = c && e < 0.02 && S.vis.mdf !== false; contatto.position.set(0, baseY - 0.0012, 0); contatto.userData.misura(P.ext.W / 1000, P.ext.D / 1000, diag * 0.09); 
     const q = diag * 1.5, s = sun.shadow.camera; sun.position.set(-diag * 1.1, diag * 2.6 + hModV, diag * 2.1); sun.target.position.set(0, hModV, 0); Object.assign(s, { left: -q, right: q, top: q, bottom: -q, near: diag * 0.3, far: diag * 7 }); s.updateProjectionMatrix();
   }
   // tasto Smonta: apre e richiude con un movimento
@@ -2196,10 +2182,13 @@ const V3 = (() => { try {
     if (S.vista3 === 'xo') { const dX = diagXo || 0.3; cam.position.set(dX * 0.1, dX * 1.25, dX * 1.0); ctl.target.set(0, dX * 0.06 * (+S.esplXo || 0), 0); ctl.update(); return; }
     { const str = Math.max(1, 1.02 / Math.min(1.1, cam.aspect || 1)); cam.position.set(diag * 1.18 * str, diag * 0.62 * str + hModV, diag * 1.72 * str); ctl.target.set(0, hModV - diag * 0.03, 0); } ctl.update(); }
   function dimensiona() { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); render(); }
-  let raf = 0;
+  let raf = 0, tFot = 0, nFot = 0, sFot = 0; const PR = Math.min(2, devicePixelRatio || 1); let pr = PR;
+  // se il telefono fatica mentre l'immagine si muove si abbassa un po' la risoluzione; da ferma torna piena
+  function ritmo(t, mosso) { const d = t - tFot; tFot = t; if (!mosso) { nFot = sFot = 0; if (pr < PR) { pr = PR; ren.setPixelRatio(pr); return true; } return false; } if (d > 4 && d < 400) { sFot += d; if (++nFot >= 16) { if (sFot / nFot > 42 && pr > 1) { pr = Math.max(1, pr - 0.35); ren.setPixelRatio(pr); } nFot = sFot = 0; } } return false; }
   function render() { ombreDaRifare = true; disegna(); }
   let ombreDaRifare = true;
-  function disegna() { cancelAnimationFrame(raf); raf = requestAnimationFrame(t => { const anim = ariaAttiva() && !xr; if (anim) { try { ariaPasso(t); } catch (e) { console.error(e); ariaOn = ondeOn = false; } } ren.shadowMap.autoUpdate = !anim; if (anim && ombreDaRifare) ren.shadowMap.needsUpdate = true; ombreDaRifare = false; sistemaSuolo(); $('smonta').setAttribute('aria-pressed', +$('esploso').value > 0.02); if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; $('sottoV').hidden = true; arMsg(''); azioni(null); az.hidden = true; azK = ''; panK = ''; quote.forEach(b => { b.hidden = true; }); } ren.render(S.vista3 === 'ar' ? scAR : scene, cam); const m = ctl.update(); if (m || anim) disegna(); }); }
+  let avvio = 0; // prima compare la pagina, poi si prepara la grafica
+  function disegna() { if (avvio < 2) { if (!avvio) { avvio = 1; requestAnimationFrame(() => setTimeout(() => { scene.environment = Reale.ambiente(ren, 'studio'); avvio = 2; render(); }, 30)); } return; } cancelAnimationFrame(raf); raf = requestAnimationFrame(t => { const anim = ariaAttiva() && !xr; if (anim) { try { ariaPasso(t); } catch (e) { console.error(e); ariaOn = ondeOn = false; } } ren.shadowMap.autoUpdate = !anim; if (anim && ombreDaRifare) ren.shadowMap.needsUpdate = true; ombreDaRifare = false; sistemaSuolo(); $('smonta').setAttribute('aria-pressed', +$('esploso').value > 0.02); if (S.vista3 === 'ar') { try { arFotogramma(); } catch (e) { console.error(e); } } else if (!pan.hidden || !quote[0].hidden) { pan.hidden = true; $('sottoV').hidden = true; arMsg(''); azioni(null); az.hidden = true; azK = ''; panK = ''; quote.forEach(b => { b.hidden = true; }); } { const ar = S.vista3 === 'ar', l = ar ? sole : sun; cam.updateMatrixWorld(); Reale.sole.value.copy(l.position).sub(l.target.position).transformDirection(cam.matrixWorldInverse); ren.render(ar ? scAR : scene, cam); } const m = ctl.update(); if (ritmo(t, m || anim)) disegna(); if (m || anim) disegna(); }); }
   ctl.addEventListener('change', disegna);
   const ro3 = new ResizeObserver(dimensiona); ro3.observe(box);
   $('esploso').addEventListener('input', e => { if (S.vista3 === 'ar') { arSetK(e.target.value); return; } if (S.vista3 === 'amp') { S.esplAmp = e.target.value; salva(); aggiornaAmp(); render(); return; } if (S.vista3 === 'xo') { S.esplXo = e.target.value; salva(); aggiornaXo(); render(); return; } S.esploso = e.target.value; salva(); aggiorna(); render(); });
@@ -2508,8 +2497,8 @@ const V3 = (() => { try {
   const MOB = { L: 1.8, P: 0.45, H: 0.62, x: 0, z: -0.055 }, STANZA = { x0: -2.6, x1: 2.6, z0: -0.29, z1: 2.6, H: 2.8 };
   let MOB_X0 = 0, MOB_X1 = 0, MOB_Z0 = 0, MOB_Z1 = 0, ARR = [], grpSt = null, grpFisso = null, mobG = null, stFatta = '', stM = null, arSel = '';
   Stanze.avvia(T, texFinitura);
-  const cielo = new T.HemisphereLight(0xffffff, 0x7a746c, 0.62), sole = new T.DirectionalLight(0xffffff, 0.62), luce2 = new T.DirectionalLight(0xffe0c0, 0.22);
-  sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048); sole.shadow.bias = -0.0008; luce2.position.set(2, 1.5, 3); scAR.add(cielo, sole, sole.target, luce2);
+  const cielo = new T.HemisphereLight(0xffffff, 0x7a746c, 0.62), sole = new T.DirectionalLight(0xffffff, 0.62), luce2 = new T.DirectionalLight(0xffe0c0, 0.1);
+  sole.castShadow = true; sole.shadow.mapSize.set(2048, 2048); sole.shadow.bias = -0.0008; sole.shadow.normalBias = 0.01; sole.shadow.radius = 5; luce2.position.set(2, 1.5, 3); scAR.add(cielo, sole, sole.target, luce2);
   const ZF = -0.3, chiaveSt = () => S.arSt + JSON.stringify(S.arMis || {});
   // Arredi: S.arIt tiene solo quello che l'utente ha cambiato. { t, L, P, H, col, x, z, r } a terra, { w, u, y } sui muri (u = centro lungo la parete), via = tolto.
   const DI_SERIE = ['porta', 'finestra', 'divano', 'poltrona', 'pianta', 'quadro', 'tappeto'];
@@ -2522,6 +2511,7 @@ const V3 = (() => { try {
   const nomeArr = id => { const t = tipoDi(id), n = t === 'quadro' && Stanze.dati(S.arSt).quadro === 'schermo' ? 'Schermo' : Stanze.TIPI[t].n, uguali = idArredi().filter(q => tipoDi(q) === t && inVista(q)); return uguali.length > 1 ? `${n} ${uguali.indexOf(id) + 1}` : n; };
   function stanza() {
     stFatta = chiaveSt();
+    if (!scAR.environment) scAR.environment = Reale.ambiente(ren, 'stanza');
     const d = Stanze.dati(S.arSt), M = stM = Stanze.misure(S.arSt, S.arMis), lib = M.sL / 2 - M.mL / 2 - 0.02;
     Object.assign(MOB, { L: M.mL, P: M.mP, H: M.mH, x: Math.max(-lib, Math.min(lib, +(S.arMis || {}).mX || 0)), z: -0.28 + M.mP / 2 }); Object.assign(STANZA, { x0: -M.sL / 2 + 0.01, x1: M.sL / 2 - 0.01, z1: ZF - 0.01 + M.sP, H: M.sH });
     MOB.via = !!(S.arMis || {}).mVia; bordiMob();
@@ -2646,12 +2636,14 @@ const V3 = (() => { try {
     const a = o.userData.w ? o.rotation.y : 0, d = Math.max(3.2, 1.5 + 1.9 * Math.max(L, H)); cam.position.set(c.x + Math.sin(a) * d + Math.cos(a) * 0.4, c.y + (o.userData.w ? 0.5 : d * 0.85), c.z + Math.cos(a) * d - Math.sin(a) * 0.4); ctl.target.copy(c); ctl.update();
   }
   // ---- Aria e onde: l'aria che si muove nella cassa, il suono che parte dal frontale e le onde nella stanza ----
-  let ultimaV = '', ariaOn = false, ondeOn = false, ariaFaseT = 0, ariaFi = 0, MO = null, ariaK = '', ondaK = '';
+  let ultimaV = '', ariaOn = false, ondeOn = false, ariaFaseT = 0, ariaFi = 0, MO = null, ariaK = '';
   const inCassa = () => S.vista3 !== 'xo' && S.vista3 !== 'amp' && S.vista3 !== 'ar';
   function ariaCassa() { return ariaOn && inCassa() && !!grp && !!P && !!P.al && !document.body.classList.contains('soloTw'); }
   function ariaAttiva() { return ariaCassa() || (ondeOn && S.vista3 === 'ar'); }
-  const fAria = () => Math.max(20, Math.min(200, +S.fAria || 40)), fas = (z, fi) => z.re * Math.cos(fi) - z.im * Math.sin(fi);
-  const info = document.createElement('div'); info.className = 'ariaInfo'; info.hidden = true; info.innerHTML = '<div class="seg" id="ondaModo"><button type="button" data-v="onda">Onda 2D</button><button type="button" data-v="vol">Onda 3D</button><button type="button" data-v="mappa">Mappa bassi</button></div><p aria-live="off"></p>'; box.append(info);
+  // nella stanza la frequenza ha una scala sua: fino a 2000 Hz con le vie, 300 con il solo sub, 200 nella mappa dei bassi
+  const fMax = () => S.vista3 !== 'ar' || S.ondaModo === 'mappa' ? 200 : S.sezione === 'sub' ? 300 : 2000;
+  const fAria = () => Math.max(20, Math.min(fMax(), S.vista3 === 'ar' && S.ondaModo !== 'mappa' ? +S.fOnda || (S.sezione === 'sub' ? 80 : 400) : +S.fAria || 40)), fas = (z, fi) => z.re * Math.cos(fi) - z.im * Math.sin(fi);
+  const info = document.createElement('div'); info.className = 'ariaInfo'; info.hidden = true; info.innerHTML = '<div class="seg" id="ondaModo"><button type="button" data-v="onda"><i>Onda </i>2D</button><button type="button" data-v="vol"><i>Onda </i>3D</button><button type="button" data-v="mappa">Mappa<i> bassi</i></button></div><div class="seg" id="ondaTipo"><button type="button" data-c="0"><i>Un </i>colpo</button><button type="button" data-c="1">Nota<i> continua</i></button></div><p aria-live="off"></p>'; box.append(info);
   const discoTex = (() => { const q = document.createElement('canvas'); q.width = q.height = 64; const x = q.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(q); })();
   const grpAria = new T.Group(); grpAria.visible = false; scene.add(grpAria);
   let punti3 = null, gusci = [], gA = null, pezziMossi = [];
@@ -2692,7 +2684,7 @@ const V3 = (() => { try {
   }
   function ariaTesto() {
     const f = fAria(), t = info.lastChild; let s;
-    if (S.vista3 === 'ar') { const l = ondaDati; const q = l ? Math.abs(l.db) : 0; s = `${n0(f)} Hz, onda di ${n1(343 / f)} m` + (l && l.dove ? `. ${l.dove[0].toUpperCase() + l.dove.slice(1)} ${q > 1.5 ? `${n0(q)} dB ${l.db > 0 ? 'in più' : 'in meno'}` : 'nella media'}` : ''); }
+    if (S.vista3 === 'ar') { const l = ondaDati; const q = l ? Math.abs(l.db) : 0; s = `${n0(f)} Hz, onda di ${343 / f < 1 ? n0(34300 / f) + ' cm' : n1(343 / f) + ' m'}` + (S.ondaModo === 'mappa' ? '' : `, rallentata ${n0(343 / vSchermo(f))} volte`) + (l && l.dove ? `. ${l.dove[0].toUpperCase() + l.dove.slice(1)} ${q > 1.5 ? `${n0(q)} dB ${l.db > 0 ? 'in più' : 'in meno'}` : 'nella media'}` : ''); }
     else { const oltre = MO.xdMax > P.d.xmax * 1.08; s = `${n0(f)} Hz: il cono si muove di ±${n1(MO.xdMax)} mm` + (MO.tipo === 'labirinto' ? `, l'aria alla bocca di ±${n0(MO.xpMax)} mm` : MO.tipo === 'doppio' ? `, l'aria nei condotti di ±${n0(MO.xpMax)} mm sotto e ±${n0(Math.hypot(MO.xp2.re, MO.xp2.im))} mm sopra` : MO.tipo === 'reflex' || MO.tipo === 'passabanda' ? `, l'aria nel condotto di ±${n0(MO.xpMax)} mm (${n1(MO.v)} m/s)` : MO.tipo === 'radiatore' ? `, il radiatore di ±${n1(MO.xpMax)} mm` : '') + (oltre ? `. Troppo: il limite è ±${n1(P.d.xmax)} mm` : ''); }
     if (t.textContent !== s) t.textContent = s;
   }
@@ -2700,7 +2692,7 @@ const V3 = (() => { try {
   function ariaPasso(t) {
     const dt = Math.min(0.05, Math.max(0, (t - ariaFaseT) / 1000)); ariaFaseT = t; const f = fAria(); ariaFi += dt * 6.283 * 0.55 * Math.sqrt(f / 40); const fi = ariaFi;
     ariaMoto();
-    if (S.vista3 === 'ar') { ondaPasso(fi); ariaTesto(); return; }
+    if (S.vista3 === 'ar') { if (!P || !MO) return; ondaPasso(dt); ariaTesto(); return; }
     if (!ariaPronta) ariaCrea();
     coniDi(parti, fi); const G = geoA, xd = fas(MO.vd, fi) * 1000 * 1.6, xp = fas(MO.vp, fi) * 1000, pr = fas(MO.pr, fi) * MO.prA, xq = MO.xp2 ? fas(MO.vp2, fi) * 1000 : 0, prQ = MO.xp2 ? fas(MO.pr2, fi) * MO.prB : 0, DR = !!MO.xp2, pX = xp, pos = punti3.geometry.attributes.position.array, col = punti3.geometry.attributes.color.array, { imb, rc } = gA;
     const cl = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -2723,57 +2715,58 @@ const V3 = (() => { try {
   }
   const p3z0 = (q, G) => P.dr && q.d ? G.zB + 3 : q.d ? G.zd + P.t + 3 : G.zR + 3, p3z1 = (q, G) => P.bp && !q.d ? G.zd - 3 : G.zF - G.tb - 3;
   // ---- Onde nella stanza: somma delle casse e delle immagini riflesse da pareti, pavimento e soffitto (rigide, senza mobili) ----
-  let onda = null, ondaDati = null; const ORE = 1.0, NX = 64, NZ = 56, COL_ONDA = 'vec3 blu = vec3(0.13,0.45,0.95), aran = vec3(1.0,0.42,0.16), bi = vec3(0.96,0.98,0.96);';
-  // il centro del cono di una cassa, nella stanza
-  function centroCassa(o) { const d = o.children[0].children.find(c => c.userData.nome === 'driver'), v = new T.Vector3(); o.updateMatrixWorld(true); if (d) d.getWorldPosition(v); else v.set(o.position.x, o.position.y + o.userData.dim.y / 2, o.position.z); return [v.x, v.y, v.z]; }
-  function ondaCampo() {
-    const f = fAria(), k = 2 * Math.PI * f / 343, sp = arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(centroCassa), hC = Math.min(1, ...arOgg.filter(o => o.visible && o.userData.tipo !== 'amp').map(o => o.userData.dim.y));
-    const alt = sp.length ? sp.reduce((t, q) => t + q[1], 0) / sp.length : ORE, vol = S.ondaModo === 'vol';
-    const x0 = -stM.sL / 2, A = stM.sL, B = stM.sP, C = stM.sH, key = [f, vol, hC, sp.flat().map(v => v.toFixed(2)), A, B, C, ARR.filter(o => /divano|poltrona/.test(o.userData.t) && o.visible).map(o => o.position.toArray().map(v => v.toFixed(2)))].join('|');
-    if (key === ondaK && onda) return; ondaK = key;
-    const R = 0.84, asse = (v, L) => { const o = []; for (let n = -1; n <= 1; n++) for (let q = 0; q < 2; q++) o.push([(1 - 2 * q) * v + 2 * n * L, Math.pow(R, Math.abs(n - q) + Math.abs(n))]); return o; };
-    const im = []; sp.forEach(([x, y, z]) => { const X = asse(x - x0, A), Z = asse(z - ZF, B), Y = [[y, 1], [-y, R], [2 * C - y, R]]; X.forEach(a => Z.forEach(b => Y.forEach(c => { const g = a[1] * b[1] * c[1]; if (g > 0.3) im.push(a[0], c[0], b[0], g); }))); });
-    const campo = (x, y, z) => { let re = 0, i2 = 0; for (let i = 0; i < im.length; i += 4) { const dx = x - im[i], dy = y - im[i + 1], dz = z - im[i + 2], r = Math.max(0.25, Math.sqrt(dx * dx + dy * dy + dz * dz)), g = im[i + 3] / r, a = k * r; re += g * Math.cos(a); i2 += g * Math.sin(a); } return [re, i2]; };
-    if (!onda || onda.A !== A || onda.B !== B) { if (onda) { scAR.remove(onda.o); onda.o.geometry.dispose(); }
-      const ge = new T.PlaneGeometry(A - 0.04, B - 0.04, NX - 1, NZ - 1); ge.rotateX(-Math.PI / 2); ge.setAttribute('ri', new T.BufferAttribute(new Float32Array(NX * NZ * 2), 2));
-      const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { fi: { value: 0 }, mappa: { value: 0 }, amp: { value: 0.08 } },
-        vertexShader: 'attribute vec2 ri; uniform float fi; uniform float mappa; uniform float amp; varying float v; void main(){ float onda = ri.x*cos(fi) + ri.y*sin(fi); v = mix(clamp(onda,-1.6,1.6), length(ri), mappa); vec3 p = position; p.y += v * amp; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
-        fragmentShader: 'uniform float mappa; varying float v; void main(){ vec3 blu = vec3(0.13,0.45,0.95), aran = vec3(1.0,0.42,0.16), bi = vec3(0.96,0.98,0.96); vec3 c; float a; if (mappa > 0.5) { float q = clamp(v / 1.5, 0.0, 1.0); c = q < 0.5 ? mix(blu, bi, q*2.0) : mix(bi, aran, q*2.0-1.0); a = 0.72; } else { float q = clamp(abs(v), 0.0, 1.0); c = mix(bi, v > 0.0 ? aran : blu, smoothstep(0.0,0.6,q)); a = 0.10 + 0.50*q; } gl_FragColor = vec4(c, a); }' });
-      const o = new T.Mesh(ge, mt); o.position.set(0, ORE, ZF + B / 2); o.renderOrder = 5; o.raycast = () => {}; scAR.add(o); onda = { o, A, B }; }
-    const at = onda.o.geometry.attributes.ri, ps = onda.o.geometry.attributes.position; let s = 0; for (let i = 0; i < ps.count; i++) { const q = campo(ps.getX(i) + A / 2, alt, ps.getZ(i) + B / 2); at.array[i * 2] = q[0]; at.array[i * 2 + 1] = q[1]; s += q[0] * q[0] + q[1] * q[1]; }
-    const rms = Math.sqrt(s / ps.count) || 1; for (let i = 0; i < at.array.length; i++) at.array[i] /= rms; at.needsUpdate = true; onda.o.position.y = alt; onda.o.material.uniforms.amp.value = Math.min(0.12, hC * 0.17); if (vol) ondaVolume(campo, rms, sp, f, A, B, C);
+  let onde = null, ondaDati = null, ondaT = 0, sorgPrima = ''; const ORE = 1.0;
+  // le sorgenti vere di una cassa: ogni cono, tweeter e bocca, dove sono adesso e verso dove guardano; ognuna suona solo le sue frequenze
+  const vA = new T.Vector3(), vB = new T.Vector3(), qA = new T.Quaternion(), qW = new T.Quaternion();
+  function sorgentiDi(o, f) {
+    const B = (P.xo && P.xo.bande) || {}, banda = v => { const b = B[v]; if (!b) return 1; let g = 1; if (b[0]) g /= 1 + Math.pow(b[0] / f, 4); if (b[1]) g /= 1 + Math.pow(f / b[1], 4); return g; };
+    const out = [], w = P.ext.W / 1000, agg = (c, loc, dir, a, g, fase) => { c.updateWorldMatrix(true, false); vA.set(...loc).applyMatrix4(c.matrixWorld); c.getWorldQuaternion(qW); vB.set(...dir).applyQuaternion(qW).normalize(); out.push({ p: vA.toArray(), n: vB.toArray(), a, g, fase: fase || 0, w }); }, W = o.children[0];
+    const bassi = B.bassi || !B.alti || S.sezione === 'sub' ? banda('bassi') : 0, xb = P.bp || P.dr, cono = P.d.cut / 2000 * 0.84, mod = z => z ? Math.hypot(z.re, z.im) : 0, Vd = mod(MO.xd) * P.d.sd || 1, cD = P.fori.woofers ? P.fori.woofers.length : 1;
+    const Fd = Math.atan2(-MO.xd.im, -MO.xd.re), vicino = Math.min(1.4, 0.6 * Math.pow(Math.max(1, f / (P.d.fs || 40)), -1) + 0.4);
+    W.children.forEach(c => { const u = c.userData; if (u.cat !== 'spk' || !u.nome) return;
+      if (/^driver/.test(u.nome)) { if (xb || /T/.test(u.nome)) return; const s = u.nome === 'driver' || /^driver\d+$/.test(u.nome); if (s) { agg(c, [0, 0, 0.004], (u.segno || -1) > 0 && Math.abs(u.dir.x) < 0.5 ? [0, 0, -1] : [0, 0, 1], cono, bassi / Math.sqrt(cD), 0); if (P.dp) agg(c, [0, 0, -P.ext.D / 1000], [0, 0, -1], cono, bassi * 0.8, Math.PI); } }
+      else if (/^radiatore/.test(u.nome)) agg(c, [0, 0, 0.004], [0, 0, 1], cono, bassi * Math.min(1.2, mod(MO.xp) * MO.sp / Vd) * (f > 250 ? 0 : 1), Math.atan2(MO.xp.im, MO.xp.re) - Fd);
+      else if (/mid/.test(u.nome)) agg(c, [0, 0, 0.004], [0, 0, 1], 0.045, banda('medi')); else if (/tweeter/i.test(u.nome)) agg(c, [0, 0, 0.004], [0, 0, 1], 0.0125, banda('alti')); });
+    // bocche dei condotti (anche quella del labirinto, sul retro): contano solo ai bassi
+    const G = geoA, bocca = (x, y, z, dz, a, xp, sp) => { const g = bassi * Math.min(1.4, mod(xp) * sp / Vd) * (f > 250 ? 0 : 1); if (g > 0.05) agg(W, [x / 1000, y / 1000, z / 1000], [0, 0, dz], a, g, Math.atan2(xp.im, xp.re) - (xb ? 0 : Fd)); };
+    if (G && P.port && P.port.tipo === 'slot') bocca(0, G.yInt0 + P.slotH / 2, G.zF, 1, P.slotH / 2000, MO.xp, MO.sp); if (G && P.port && P.port.tipo === 'tubo') { const n = P.fori.tubi.length; P.fori.tubi.forEach(t => bocca(t.x - P.int.W / 2, G.yInt0 + P.yBaffle0 + t.y, G.zF, 1, P.port.dia / 2000, MO.xp, MO.sp / n)); }
+    if (G && P.port2 && MO.xp2) bocca(0, G.yInt0 + P.int.H - P.port2.alto / 2, G.zF, 1, P.port2.alto / 2000, MO.xp2, MO.sp2); if (G && P.tl) bocca(0, G.yInt0 + P.tl.s / 2, -P.ext.D / 2, -1, P.tl.s / 2000, MO.xp, MO.sp);
+    if (!out.length || out.every(q => q.g < 0.03)) { const d = W.children.find(c => c.userData.cat === 'spk') || W; agg(d, [0, 0, 0], [0, 0, 1], cono, 1); }
+    return out;
+  }
+  function statoOnda() {
+    const f = fAria(), cs = arOgg.filter(o => o.visible && o.userData.tipo !== 'amp'), sorg = P && MO ? cs.flatMap(o => sorgentiDi(o, f)) : [], d = Stanze.dati(S.arSt), M = stM, tp = q => (q && q[0]) || 'intonaco', R = (q) => Reale.riflette(tp(q), f), mu = M.muri || {};
+    sorg.forEach(q => { q.p = q.p.map(v => Math.round(v * 500) / 500); });
+    return { cs, st: { f, sorg, x0: -M.sL / 2, z0: ZF, A: M.sL, B: M.sP, C: M.sH, R: [R(mu.sx || M.lati || d.lati), R(mu.dx || M.lati || d.lati), R(M.pav || d.pav), 0.95, R(mu.fondo || M.par || d.par), R(mu.davanti || M.lati || d.lati)] } };
+  }
+  // velocità del suono sullo schermo (m/s): lenta quanto basta per seguirla con gli occhi
+  const vSchermo = f => Math.min(2.4, 1.6 * 343 / f);
+  function ondaPasso(dt) {
+    if (!onde) onde = Reale.creaOnde(scAR); const { cs, st } = statoOnda(), f = st.f, modo = S.ondaModo || 'onda', cont = modo === 'mappa' || S.ondaCont ? 1 : 0; ondaT += dt * vSchermo(f) / 343; if (ondaT > 60) ondaT = 0;
+    // quando sposti una cassa il colpo riparte da lì
+    const k = [f, cont, st.A, st.B].join() + st.sorg.map(q => q.p.map(v => v.toFixed(2))).join(); if (k !== sorgPrima) { if (!cont && sorgPrima && !arDrag) ondaT = 0; sorgPrima = k; }
+    const alt = st.sorg.length ? st.sorg.reduce((t, q) => t + q.p[1] * q.g, 0) / st.sorg.reduce((t, q) => t + q.g, 0) : ORE, hC = Math.min(1, ...cs.map(o => o.userData.dim.y)), t = ondaT, per = Reale.periodo(st);
+    onde.gr.visible = !!st.sorg.length; if (!st.sorg.length) return;
+    onde.aggiorna(st, { modo, tipo: cont, t, alt, amp: Math.min(0.11, hC * 0.2), px: ren.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)), ora: performance.now() });
+    // i coni si muovono nell'istante in cui parte l'onda
+    const s = Reale.segnale(cont ? t : t % per, f, cont), am = P.d.cut / 2000 * 0.13; cs.forEach(o => o.children[0].children.forEach(c => { const u = c.userData; if (u.cat === 'spk' && /^driver|^mid/.test(u.nome)) muovi(c, (u.segno > 0 ? -1 : 1) * s * am * (/^mid/.test(u.nome) ? 0.35 : 1)); }));
     const div = ARR.find(o => o.userData.t === 'divano' && o.visible) || ARR.find(o => o.userData.t === 'poltrona' && o.visible); ondaDati = null;
-    if (div && sp.length) { const q = campo(div.position.x + A / 2, ORE, div.position.z - ZF); ondaDati = { dove: div.userData.t === 'divano' ? 'sul divano' : 'sulla poltrona', db: 20 * Math.log10(Math.hypot(...q) / rms) }; }
+    if (div) { const l = onde.livello(st); ondaDati = { dove: div.userData.t === 'divano' ? 'sul divano' : 'sulla poltrona', db: 10 * Math.log10([[0, 0], [0.3, 0], [-0.3, 0], [0, 0.2], [0, -0.2]].reduce((t, [a, b]) => t + Math.pow(l.c(div.position.x + a, ORE, div.position.z + b), 2), 0) / 5 / l.rms / l.rms) }; }
   }
-  // onda 3D: puntini in tutta la stanza (pressione punto per punto) e fronti sferici che partono dalle casse e toccano pareti, soffitto e pavimento
-  let vol3 = null;
-  function ondaVolume(campo, rms, sp, f, A, B, C) {
-    if (!vol3) { vol3 = new T.Group(); scAR.add(vol3); }
-    while (vol3.children.length) { const o = vol3.children[0]; vol3.remove(o); o.geometry.dispose(); o.material.dispose(); }
-    const s = Math.cbrt(A * B * C / 4200), nx = Math.max(4, Math.round(A / s)), ny = Math.max(4, Math.round(C / s)), nz = Math.max(4, Math.round(B / s)), n = nx * ny * nz, pos = new Float32Array(n * 3), ri = new Float32Array(n * 2), R = rnd(31); let i = 0;
-    for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) for (let k = 0; k < nz; k++, i++) { const X = (x + 0.5 + (R() - 0.5) * 0.7) * A / nx, Y = (y + 0.5 + (R() - 0.5) * 0.7) * C / ny, Z = (k + 0.5 + (R() - 0.5) * 0.7) * B / nz, q = campo(X, Y, Z); pos[i * 3] = X - A / 2; pos[i * 3 + 1] = Y; pos[i * 3 + 2] = Z + ZF; ri[i * 2] = q[0] / rms; ri[i * 2 + 1] = q[1] / rms; }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('ri', new T.BufferAttribute(ri, 2));
-    const pt = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { fi: { value: 0 }, px: { value: 1 } }, vertexShader: 'attribute vec2 ri; uniform float fi; uniform float px; varying float v; void main(){ v = clamp(ri.x*cos(fi) + ri.y*sin(fi), -1.4, 1.4); vec4 q = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = min(px * 0.02, px * (0.028 + 0.055 * abs(v)) / max(0.3, -q.z)); }', fragmentShader: 'varying float v; void main(){ ' + COL_ONDA + ' float r = length(gl_PointCoord - 0.5); if (r > 0.5) discard; float q = min(1.0, abs(v)); gl_FragColor = vec4(mix(bi, v > 0.0 ? aran : blu, smoothstep(0.05, 0.5, q)), (0.14 + 0.66 * q) * smoothstep(0.5, 0.32, r)); }' }));
-    pt.frustumCulled = false; pt.renderOrder = 5; vol3.add(pt);
-    const lam = 343 / f, diagS = Math.hypot(A, B, C), nF = Math.min(8, Math.ceil(diagS / lam) * 2);
-    sp.slice(0, 4).forEach(q => { for (let j = 0; j < nF; j++) { const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(j % 2 ? 0x2f86ff : 0xff7a33) }, a: { value: 0 }, lo: { value: V3n(-A / 2, 0, ZF) }, hi: { value: V3n(A / 2, C, ZF + B) } }, vertexShader: 'varying vec3 w; varying float f; void main(){ vec4 m = modelMatrix * vec4(position, 1.0); w = m.xyz; vec4 q = viewMatrix * m; f = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-q.xyz))); gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float a; uniform vec3 lo; uniform vec3 hi; varying vec3 w; varying float f; void main(){ vec3 d = min(w - lo, hi - w); float m = min(d.x, min(d.y, d.z)); if (m < 0.0) discard; gl_FragColor = vec4(c, a * (0.05 + 0.55 * pow(f, 3.0) + 0.75 * smoothstep(0.05, 0.0, m))); }' });
-      const o = new T.Mesh(new T.SphereGeometry(1, 72, 40), m); o.position.set(q[0], q[1], q[2]); o.raycast = () => {}; o.frustumCulled = false; o.renderOrder = 6; o.userData = { j, nF, lam, diagS }; vol3.add(o); } });
-  }
-  function ondaPasso(fi) { ondaCampo(); const vol = S.ondaModo === 'vol'; onda.o.visible = !vol; if (vol3) { vol3.visible = vol; if (vol) vol3.children.forEach(o => { if (o.isPoints) { o.material.uniforms.fi.value = fi; o.material.uniforms.px.value = ren.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); return; } const u = o.userData, tot = u.nF * u.lam / 2, r = ((fi / 6.283 * u.lam + u.j * u.lam / 2) % tot + tot) % tot; o.visible = r > 0.05 && r < u.diagS; o.scale.setScalar(Math.max(0.01, r)); o.material.uniforms.a.value = Math.min(1, r * 3) * Math.max(0.18, 1 - r / u.diagS); }); } onda.o.material.uniforms.fi.value = fi; onda.o.material.uniforms.mappa.value = S.ondaModo === 'mappa' ? 1 : 0; arOgg.forEach(w => { if (w.userData.tipo !== 'amp' && w.visible) coniDi(w.children[0].children, fi); }); }
   // accende, spegne e tiene in ordine i comandi quando cambia scheda
   function ariaVista() {
     const v = S.vista3, si = ariaAttiva(), ar = v === 'ar'; $('aria').hidden = v === 'xo' || v === 'amp' || (v !== 'ar' && !P); $('aria').querySelector('span').textContent = ar ? 'Onde' : 'Aria'; $('aria').setAttribute('aria-pressed', si);
-    $('ariaG').hidden = !si; $('esplosoG').hidden = si; info.hidden = !si; info.firstChild.hidden = !ar; $('ariaF').value = Math.log10(fAria() / 20); $('ariaF').setAttribute('aria-valuetext', n0(fAria()) + ' Hz');
-    info.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ondaModo || 'onda')));
-    grpAria.visible = ariaCassa(); if (!(si && ar)) { if (onda) onda.o.visible = false; if (vol3) vol3.visible = false; } applicaVista(); if (v !== 'cassa' && v !== 'prog' && !inCassa()) ren.clippingPlanes = [];
+    $('ariaG').hidden = !si; $('esplosoG').hidden = si; info.hidden = !si; info.firstChild.hidden = !ar; $('ariaF').max = Math.log10(fMax() / 20); $('ariaF').value = Math.log10(fAria() / 20); $('ariaF').setAttribute('aria-valuetext', n0(fAria()) + ' Hz');
+    info.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ondaModo || 'onda'))); $('ondaTipo').hidden = !ar || S.ondaModo === 'mappa'; info.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', !!+b.dataset.c === !!S.ondaCont));
+    grpAria.visible = ariaCassa(); if (!(si && ar) && onde) onde.gr.visible = false; applicaVista(); if (v !== 'cassa' && v !== 'prog' && !inCassa()) ren.clippingPlanes = [];
   }
   function ariaTocca(si) {
-    if (S.vista3 === 'ar') { ondeOn = si; if (si) { S.arEspl = false; } arMostra(); } else { ariaOn = si; if (si) { cancelAnimationFrame(animE); S.esploso = 0; $('esploso').value = 0; } }
+    if (S.vista3 === 'ar') { ondeOn = si; ondaT = 0; if (si) { S.arEspl = false; } arMostra(); } else { ariaOn = si; if (si) { cancelAnimationFrame(animE); S.esploso = 0; $('esploso').value = 0; } }
     ariaFaseT = performance.now(); ariaVista(); if (grp) aggiorna(); if (S.vista3 !== 'ar' && si) vistaIniziale(); render(); salva();
   }
   $('aria').addEventListener('click', () => ariaTocca(!ariaAttiva()));
-  $('ariaF').addEventListener('input', e => { S.fAria = Math.round(20 * Math.pow(10, +e.target.value)); $('ariaF').setAttribute('aria-valuetext', n0(S.fAria) + ' Hz'); salva(); render(); });
-  info.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; S.ondaModo = b.dataset.v; salva(); ariaVista(); render(); });
+  $('ariaF').addEventListener('input', e => { { const v = 20 * Math.pow(10, +e.target.value), q = v > 1000 ? 50 : v > 100 ? 10 : 1; S[S.vista3 === 'ar' && S.ondaModo !== 'mappa' ? 'fOnda' : 'fAria'] = Math.round(v / q) * q; } $('ariaF').setAttribute('aria-valuetext', n0(fAria()) + ' Hz'); salva(); render(); });
+  info.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) S.ondaCont = !!+b.dataset.c; else S.ondaModo = b.dataset.v; ondaT = 0; salva(); ariaVista(); render(); });
   // chiamata a ogni fotogramma: quote accanto agli spigoli e arredi appesi nascosti se il muro è di spalle
   function arFotogramma() {
     cam.updateMatrixWorld();
@@ -3297,9 +3290,9 @@ const V3 = (() => { try {
       ov.hidden = true; if (ios) return quickLook();
       return arMsg('L\'AR non parte su questo telefono (' + (e && e.name || '') + ': ' + (e && e.message || e) + '). Cose da controllare: 1) apri l\'app in Chrome vero (dal menu ⋮ "Apri in Chrome", non dentro Claude o un\'altra app); 2) installa o aggiorna "Google Play Services per AR" dal Play Store; 3) dai a Chrome il permesso della fotocamera. Intanto puoi usare la stanza virtuale.'); }
     arMsg('');
-    const rx = new T.WebGLRenderer({ antialias: true, alpha: true }); rx.setPixelRatio(devicePixelRatio || 1); rx.setSize(innerWidth, innerHeight); rx.xr.enabled = true; rx.xr.setReferenceSpaceType('local');
+    const rx = new T.WebGLRenderer({ antialias: true, alpha: true }); rx.setPixelRatio(devicePixelRatio || 1); rx.setSize(innerWidth, innerHeight); Reale.renderer(rx); rx.xr.enabled = true; rx.xr.setReferenceSpaceType('local');
     const sc = new T.Scene(), cx = new T.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 30);
-    sc.add(new T.HemisphereLight(0xffffff, 0x777766, 1)); const dl = new T.DirectionalLight(0xffffff, 0.6); dl.position.set(1, 3, 2); sc.add(dl);
+    try { sc.environment = Reale.ambiente(rx, 'stanza'); } catch (e) {} sc.add(new T.HemisphereLight(0xffffff, 0x777766, 0.35)); const dl = new T.DirectionalLight(0xffffff, 0.6); dl.position.set(1, 3, 2); sc.add(dl);
     const ret = new T.Mesh(new T.RingGeometry(0.06, 0.08, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xff6a1a })); ret.matrixAutoUpdate = false; ret.visible = false; sc.add(ret);
     // oggetti nuovi per la sessione, ognuno con il suo posto
     const tutti = arOgg.slice(), prima = tutti.find(o => o.userData.tipo === 'casse');
@@ -3616,7 +3609,7 @@ const INFO = {
   ampOrd: 'Il più adatto prima mette in alto quelli con la potenza più vicina all\'ideale; puoi ordinare anche per prezzo o potenza.',
   d_watt: 'La potenza continua (RMS) che l\'altoparlante regge, dalla sua scheda. Serve per consigliare l\'amplificatore giusto.',
   vista3L: 'Le cinque schede. Costruisci: un passo alla volta, dall\'altoparlante alla finitura. Crossover: la basetta del filtro con i pezzi veri, lo schema e la lista dei componenti. Ampli: quale amplificatore serve e quali vanno bene. Stanza: casse e amplificatore nella tua stanza, anche con la fotocamera. Progetto: risposta, misure, taglio, imbottitura, spesa e montaggio.',
-  ariaF: 'Muovi la frequenza. Nella cassa i puntini sono l\'aria: arancio compressa, blu dilatata. Cono e condotto si muovono come dicono i dati del tuo altoparlante, al volume massimo pulito, rallentati e un po\' ingranditi. All\'accordo il cono quasi si ferma e lavora il condotto. Nella stanza le onde hanno la lunghezza vera e rimbalzano su pareti, soffitto e pavimento. 2D: un piano all\'altezza delle casse. 3D: il suono in tutta la stanza, anche verso l\'alto e il basso. Mappa: dove i bassi sono forti (arancio) o deboli (blu). Calcolo semplificato: non conta i mobili.',
+  ariaF: 'Muovi la frequenza. Nella cassa i puntini sono l\'aria: arancio compressa, blu dilatata. Cono e condotto si muovono come dicono i dati del tuo altoparlante, al volume massimo pulito, rallentati e un po\' ingranditi. All\'accordo il cono quasi si ferma e lavora il condotto. Nella stanza ogni onda parte dal punto vero di ogni cono, tweeter e condotto, nella direzione in cui guarda la cassa: se la sposti, l\'onda la segue. Ogni via suona solo le sue frequenze. Le onde hanno la lunghezza e la velocità vere (rallentate) e rimbalzano su pareti, soffitto e pavimento, più o meno forti secondo il materiale. Colpo: un suono breve, per vedere da dove parte e dove rimbalza. Nota: un suono che continua. 2D: un piano all\'altezza degli altoparlanti. 3D: l\'aria di tutta la stanza e i fronti dell\'onda. Mappa: dove i bassi sono forti (arancio) o deboli (blu). Calcolo semplificato: fino a tre rimbalzi, e mobili e divano non fermano l\'onda.',
   arSera: 'Abbassa la luce della stanza e accende una luce calda dietro il mobile, per vedere come sta l\'impianto di sera.',
   adattaSp: 'Con le misure esatte il volume ottimale si recupera prima senza toccare il suono: se la cassa è grande uso pannelli più spessi (al massimo il 50 % in più di peso), se è piccola pannelli più sottili e, in cassa chiusa, un riempimento più denso che fa sembrare il volume fino al 15 % più grande. Solo dopo entra la camera morta.',
   fullHp: 'Di partenza è acceso un 2° ordine Linkwitz-Riley; puoi cambiarlo o scegliere Nessuno. Un condensatore in serie (1° ordine) o un condensatore più una bobina (2° ordine) tolgono al full range i bassi profondi: si usa quando c\'è un sub, così il cono si muove meno, distorce meno e regge più volume.',

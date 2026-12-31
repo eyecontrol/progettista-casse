@@ -100,7 +100,7 @@ const Stanze = (() => {
   const mat = (col, ru, me) => memo('m' + col + ru + me, () => new T.MeshStandardMaterial({ color: col, roughness: ru == null ? 0.8 : ru, metalness: me || 0 }));
   const luminoso = col => memo('l' + col, () => new T.MeshBasicMaterial({ color: col }));
   const matSup = ([tipo, col]) => memo('s' + tipo + col, () => new T.MeshStandardMaterial({ roughness: tipo === 'spina' || tipo === 'assi' ? 0.6 : 0.95, map: tela(512, 512, (c, w, h, r) => { c.fillStyle = col; c.fillRect(0, 0, w, h); SUP[tipo][2](c, w, h, r, col); }) }));
-  const matLegno = (eff, col) => eff === 'tinta' ? mat(col, 0.35) : memo('w' + eff + col, () => { const t = new T.CanvasTexture(legno(eff, col).image); t.anisotropy = 4; return new T.MeshStandardMaterial({ map: t, roughness: 0.55 }); });
+  const matLegno = (eff, col) => eff === 'tinta' ? mat(col, 0.35) : memo('w' + eff + col, () => { const t = new T.CanvasTexture(legno(eff, col).image); t.anisotropy = 8; return new T.MeshStandardMaterial({ map: t, roughness: 0.55 }); });
   // piano con il disegno in scala reale
   function piano(w, h, sup) { const g = new T.PlaneGeometry(w, h), [a, b] = SUP[sup[0]], uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (a ? w / a : 1), uv.getY(i) * (b ? h / b : 1)); const m = new T.Mesh(g, matSup(sup)); m.receiveShadow = true; return m; }
   function box(g, w, h, d, x, y, z, m) { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; }
