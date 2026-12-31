@@ -75,7 +75,7 @@ const Guida = (() => {
         p.doppio = tra(0.24, 0.46) ? [70, 'Rende molto, ma è difficile da accordare bene'] : [36, `Con ${qt} le due camere non lavorano bene`];
         p.labirinto = tra(0.28, 0.52) ? [74, 'Basso naturale, ma cassa grande e lunga da costruire'] : [44, `Con ${qt} la linea viene irregolare`];
         p.dipolo = q >= 0.7 ? [90, `${qt}: adatto a lavorare senza cassa`] : q >= 0.5 ? [62, `${qt}: funziona, con bassi leggeri`] : [24, `${qt} è troppo basso: senza cassa i bassi si annullano`]; }
-      if (c) { if (p[c.tipo] && p[c.tipo][0] >= 50) { p[c.tipo][0] += 24; p[c.tipo][1] = `Consigliata per il tuo uso. ${p[c.tipo][1]}`; } c.forme.forEach(o => { if (o.g === 'no' && p[o.k]) { p[o.k][0] = Math.min(49, p[o.k][0]); p[o.k][1] = o.t; } }); }
+      if (c) { const ct = c.tipoC || c.tipo; if (p[ct] && p[ct][0] >= 50) { p[ct][0] += 24; p[ct][1] = `Consigliata per il tuo uso. ${p[ct][1]}`; } c.forme.forEach(o => { if (o.g === 'no' && p[o.k]) { p[o.k][0] = Math.min(49, p[o.k][0]); p[o.k][1] = o.t; } }); }
       if (ruolo === 'mid') p.chiusa = [120, 'Un midrange lavora sempre in cassa chiusa']; G.tipo = daPunti(p); }
     { const m = c ? c.mus : '', T = { morbido: 'Basso leggero e controllato', bilanciato: 'Risposta regolare, adatta a tutto', profondo: 'Scende di più, con una cassa più grande', potente: 'Più colpo, meno profondità' };
       const B = { acustica: [98, 80, 62, 30], rock: [64, 98, 66, 60], pop: [74, 98, 76, 58], elettronica: [34, 70, 82, 98], film: [48, 76, 98, 62], '': [74, 98, 76, 56] }[m], p = {};

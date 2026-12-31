@@ -273,6 +273,12 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 [data-g=ok]{--g:#1a7f38;--gt:light-dark(#1a7f38,#62cf82)}[data-g=quasi]{--g:#a86200;--gt:light-dark(#9a5a00,#f0b050)}[data-g=no]{--g:#c0392b;--gt:light-dark(#c0392b,#ff8a7a)}
 #gSpesa .nCasse{margin:0}#gSpesa .nCasse>b{font-size:16px}#gSpesa label{margin-top:12px}#gBudR{margin-top:8px}#gBudQ{width:100%;display:block}#gBudQv{font-weight:600;font-variant-numeric:tabular-nums}
 .gCosti{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.gCosti h5{margin:0 0 6px;font-size:17px}.gCosti>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0}.gCosti>div>b{white-space:nowrap;font-variant-numeric:tabular-nums}.gCosti small{display:block;color:var(--mut);font-size:13.5px;overflow-wrap:anywhere}.gCosti .gSub{border-top:1px solid var(--line)}.gCosti .gSub span{font-weight:650}.gCosti .gSub small{font-weight:400}.gCosti .gTot{border-top:2px solid var(--ink);font-size:19px;font-weight:750}.gCosti p{margin:8px 0 0}.gCosti .mut{font-size:13.5px}.gEsito{padding:10px 12px;border-radius:12px;font-weight:650;border:1.5px solid var(--g);background:color-mix(in srgb,var(--g) 12%,var(--pan))}
+.mostra{position:absolute;left:14px;right:14px;bottom:6px;z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}.mostra>*{pointer-events:auto}#v3d:has(.ariaInfo:not([hidden])) .mostra{display:none}
+.mosR{display:flex;gap:6px;max-width:100%}.mosR .seg{flex-wrap:nowrap;background:#0c313cd9;border-radius:22px;padding:3px}.mosR .seg button,#mosB{color:#fff;font-size:14px;font-weight:600;min-height:40px;padding:6px 11px;border-radius:20px;white-space:nowrap}.mosR .seg button[aria-pressed=true],#mosB[aria-expanded=true]{background:#fff;color:#12333d}#mosB{background:#0c313cd9;border:0;border-radius:22px;padding-inline:14px}#mosB[aria-expanded=true]{background:#fff}
+.mosP{width:100%;max-width:420px;background:#0c313cf0;color:#fff;border-radius:18px;padding:12px 14px}.mosP .flags{margin-top:4px}.mosP .chk{color:#fff;min-height:42px}.mosP .chk input:not(:checked){background:#ffffff40}.mosP .info{color:#fff;background:#ffffff1f}
+#gN button{flex:1 1 40px!important;min-width:40px;padding-inline:0}#gN{width:100%!important;max-width:340px}
+.gPer{margin:8px 0 0;font-size:14.5px}#gTipoS button[data-no]{opacity:.62}
+#avzBox{margin-top:12px}#avzB{background:#6d28d9;color:#fff;border:0;width:100%;min-height:52px;font-weight:700;font-size:16px;border-radius:16px}#avzB[aria-expanded=true]{border-radius:16px 16px 0 0}#avzP{border:2px solid #6d28d9;border-top:0;border-radius:0 0 16px 16px;padding:14px}#avzP label{margin-top:14px}#avzP small{display:block;margin-top:5px;color:var(--mut);font-size:14px}
 .gTasti{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.gTasti button{flex:1 1 200px;min-height:52px}
 .seg button[data-g]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--g);margin-right:7px;vertical-align:.04em}
 .seg button[data-g=ok]:not([aria-pressed=true]){box-shadow:inset 0 0 0 1.5px var(--g)}
@@ -292,7 +298,13 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
    <button type="button" class="tondo" id="aria" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500c3-3 5 3 8 0s5 3 8 0M3 15c3-3 5 3 8 0s5 3 8 0"/></svg><span>Aria</span></button>
    <button type="button" class="tondo" id="ideale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 3h4.500v7H3.500zM16 3h4.500v7H16zM5 21v-5.500h14V21M5 18.500h14"/></svg><span>Disposizione ideale</span></button>
    <button type="button" class="tondo" id="smonta" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 17l9 4.500 9-4.500"/></svg><span>Smonta</span></button><p id="sotto"></p></div>
-  <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div></div>
+  <div id="v3d"><div id="v3dmsg">Carico il 3D…</div><div id="xoVuoto" hidden>Questo progetto non ha un crossover passivo da costruire. Il riquadro qui sotto spiega perché e come aggiungerne uno.</div><div class="mostra soloCassa" id="mostra"><div class="mosP" id="mosP" hidden><div><b id="mosT">Cosa mostrare</b></div><div class="flags" id="flags">
+   <label class="chk"><input type="checkbox" data-vis="mdf"><span>Legno</span></label>
+   <label class="chk"><input type="checkbox" data-vis="spk"><span>Altoparlanti</span></label>
+   <label class="chk"><input type="checkbox" data-vis="imb"><span>Imbottitura</span></label>
+   <label class="chk"><input type="checkbox" data-vis="xo"><span>Crossover</span></label>
+   <label class="chk" id="sigleL"><input type="checkbox" data-vis="sigle" id="visSigle"><span>Sigle pannelli</span></label></div></div>
+   <div class="mosR"><div class="seg" id="vistaModo" role="group" aria-label="Vista"><button type="button" data-v="pieno">Pieno</button><button type="button" data-v="trasp">Trasparente</button><button type="button" data-v="sezione">Sezione</button></div><button type="button" id="mosB" aria-expanded="false" aria-controls="mosP">Mostra</button></div></div></div>
   <div class="vbar"><span id="esplosoG" class="esplG"><label for="esploso">Esploso</label><input type="range" id="esploso" min="0" max="1" step="0.01" value="0.35"></span><span id="ariaG" class="esplG" hidden><label for="ariaF">Frequenza</label><input type="range" id="ariaF" min="0" max="1" step="0.005" value="0.3"></span><button type="button" id="vista">Vista iniziale</button></div>
  </header>
  <div class="foglio">
@@ -334,6 +346,7 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
     <div class="spazio soloCassa" id="guidaBox">
      <h3 class="passo"><i>1</i>Che tipo di cassa ti serve?</h3>
      <div id="guida"></div>
+     <div id="gTipoB" hidden><b class="dom" id="gTipoT">Com'è fatta la cassa?</b><div class="seg" id="gTipoS"></div><p id="gTipoP" class="gPer"></p></div>
      <div id="gSpesa" hidden>
       <div class="nCasse"><b class="dom" id="gNT">Quante casse vuoi?</b><div class="seg" id="gN"><button type="button" data-gn="1">1</button><button type="button" data-gn="2">2</button><button type="button" data-gn="3">3</button><button type="button" data-gn="4">4</button><button type="button" data-gn="5">5</button><button type="button" data-gn="6">6</button></div></div>
       <div><b class="dom" id="gBudT">Quanto vuoi spendere?</b><div class="seg" id="gBudM"><button type="button" data-gbm="tutto">Tutto l'impianto</button><button type="button" data-gbm="casse">Solo le casse</button><button type="button" data-gbm="amp">Solo l'amplificatore</button></div></div>
@@ -352,6 +365,8 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
       <label id="subFiltroL"><span>Filtro</span><select id="subFiltro" data-k="subFiltro"><option value="attivo">Ampli attivo</option><option value="passivo">Passivo in cassa</option></select></label>
       <label><span>Taglio Hz</span><input type="number" inputmode="numeric" id="subFc" data-k="subFc"></label>
      </div>
+     <div id="avzBox"><button type="button" id="avzB" aria-expanded="false" aria-controls="avzP">Modalità avanzata</button>
+      <div id="avzP" hidden><div><b class="tit" id="avzT">Scegli le marche</b></div><p class="mut" id="avzN"></p><div id="avzL"></div><p id="avzE" class="gEsito" hidden></p></div></div>
      <div id="subGruppo" style="margin-top:14px">
       <b id="subNT" class="tit">Quanti sub uguali</b>
       <div class="seg" id="subN" style="margin-top:8px"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button></div>
@@ -511,17 +526,6 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
     </div>
     <div id="avvisi" class="soloCassa"></div>
     <div class="avanti soloCassa"><button type="button" class="ind" id="indietro">Indietro</button><button type="button" class="pri" id="avanti">Avanti</button></div>
-    <details class="opz soloCassa" id="vbarCassa"><summary>Cosa mostrare nel 3D</summary><div class="vbar2">
-     <div class="vgrp"><b class="vl">Vista</b><div class="seg" id="vistaModo"><button type="button" data-v="pieno">Pieno</button><button type="button" data-v="trasp">Semitrasparente</button><button type="button" data-v="sezione">Sezione</button></div></div>
-     <div class="vgrp"><b class="vl">Mostra nel 3D</b><div class="flags" id="flags">
-      <label class="chk"><input type="checkbox" data-vis="mdf"> Legno</label>
-      <label class="chk"><input type="checkbox" data-vis="spk"> Altoparlanti</label>
-      <label class="chk"><input type="checkbox" data-vis="imb"> Imbottitura</label>
-      
-      <label class="chk"><input type="checkbox" data-vis="xo"> Crossover e morsetti</label>
-      <label class="chk" id="sigleL"><input type="checkbox" data-vis="sigle" id="visSigle"> Sigle pannelli</label>
-     </div></div>
-    </div></details>
     <main id="prog" class="soloProg">
     <div class="kfig" id="kfig"></div>
 <nav class="scroll" aria-label="Sezioni">
@@ -666,9 +670,9 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798746000"></script>
-<script src="lab.js?v=1798746000"></script>
-<script src="drivers.js?v=1798746000"></script>
+<script src="calc.js?v=1798751000"></script>
+<script src="lab.js?v=1798751000"></script>
+<script src="drivers.js?v=1798751000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -688,10 +692,10 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798746000"></script>
-<script src="stanze.js?v=1798746000"></script>
-<script src="prezzi.js?v=1798746000"></script>
-<script src="guida.js?v=1798746000"></script>
-<script src="app.js?v=1798746000"></script>
+<script src="amp.js?v=1798751000"></script>
+<script src="stanze.js?v=1798751000"></script>
+<script src="prezzi.js?v=1798751000"></script>
+<script src="guida.js?v=1798751000"></script>
+<script src="app.js?v=1798751000"></script>
 </body>
 </html>
