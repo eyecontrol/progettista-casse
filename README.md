@@ -11,8 +11,8 @@ Webapp per progettare casse acustiche (bass reflex o chiuse) partendo dai parame
 - Configurazioni: subwoofer, full range, 2 vie e 3 vie (woofer + mid in camera chiusa + tweeter) con crossover calcolato
 - Vista 3D con esploso, aria in movimento nella cassa e onde nella stanza (2D, 3D e mappa dei bassi)
 - 2 o 4 sub uguali: affiancati, contrapposti, push-pull, isobarici
-- Doppio reflex (passa banda del 6° ordine) con piano di taglio e 3D
-- Confronta: lo stesso altoparlante in casse diverse, con dimostrazione animata (anche labirinto e dipolo)
+- Doppio reflex, labirinto e dipolo per sub, con piano di taglio e 3D
+- Confronta: lo stesso altoparlante in casse diverse, con dimostrazione animata
 - Amplificatore consigliato, stanza virtuale personalizzabile e AR con la fotocamera
 - Lista di taglio, DXF, disegni quotati, crossover, morsetti, lista della spesa e montaggio
 

@@ -182,6 +182,8 @@
         xl = 20 * Math.log10(p / 2e-5);
         if (tipo === 'reflex' || tipo === 'radiatore') xl -= 20 * Math.log10(Math.max(0.1, Math.abs(1 - (fb / f) ** 2)));
         if (tipo === 'passabanda' || tipo === 'doppio') xl += 6;
+        if (tipo === 'dipolo' && o.giro) xl += 20 * Math.log10(Math.max(0.05, 2 * Math.abs(Math.sin(Math.PI * f * o.giro / 343))));
+        if (tipo === 'labirinto') xl += f < fb ? -20 * Math.log10(Math.max(1, (fb / f) ** 2)) : 3;
       }
       const lim = [amp, term, xl].filter(v => v != null), max = lim.length ? Math.min(...lim) : null;
       out.push({ f, amp, term, xl, max, chi: max == null ? '' : max === xl ? 'cono' : max === term ? 'bobina' : 'amplificatore' });

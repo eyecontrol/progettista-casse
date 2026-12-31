@@ -299,6 +299,8 @@
   function progetta1(inp) {
     if (inp.tipo === 'passabanda') return progettaPB(inp);
     if (inp.tipo === 'doppio') return progettaDR(inp);
+    if (inp.tipo === 'labirinto') return progettaTL(inp);
+    if (inp.tipo === 'dipolo') return progettaDP(inp);
     // più altoparlanti: se servono pannelli più grandi del volume ideale, si accorda la cassa sul volume che c'è davvero
     if (inp.driver.sg && !(inp.wFisso > 0 && inp.hFisso > 0 && inp.dFisso > 0) && !(inp.manuale && inp.manuale.vb)) {
       let p = progetta1b(inp), v0 = p.vNet;
@@ -315,7 +317,7 @@
   function progetta1b(inp) {
     const fisse = inp.wFisso > 0 && inp.hFisso > 0 && inp.dFisso > 0;
     const p0 = progetta0(inp);
-    if (!fisse || inp.adattaSp === false) return p0;
+    if (!fisse || inp.adattaSp === false || p0.tl || p0.dp) return p0;
     const vObj = p0.vObiettivo, t0 = inp.t;
     const grezzo = q => q.camera ? q.vNet + q.camera.v : q.vNet; // volume utile senza camera morta
     const vol = q => grezzo(q) * (q.kImb || 1);
@@ -1128,6 +1130,113 @@
     };
   }
 
+  // ---------- Labirinto (linea di trasmissione) e dipolo ----------
+  const cq = (re, im) => ({ re, im: im || 0 }), qs = (a, b) => cq(a.re + b.re, a.im + b.im), qm = (a, b) => cq(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re), qk = (a, k) => cq(a.re * k, a.im * k);
+  const qd = (a, b) => { const q = b.re * b.re + b.im * b.im; return cq((a.re * b.re + a.im * b.im) / q, (a.im * b.re - a.re * b.im) / q); };
+  const qch = z => cq(Math.cosh(z.re) * Math.cos(z.im), Math.sinh(z.re) * Math.sin(z.im)), qsh = z => cq(Math.sinh(z.re) * Math.cos(z.im), Math.cosh(z.re) * Math.sin(z.im));
+  // linea di area S (cm²) e lunghezza L (m), chiusa a un capo, altoparlante a pos·L dal capo chiuso (attenua le armoniche; M. J. King consiglia tra 1/5 e 1/3),
+  // assorbente leggero: attenuazione di 0,4 neper (ipotesi: ovatta soffice) su tutta la linea alla frequenza di accordo, che cresce con la radice di f
+  function reteLabirinto(d, q, f) {
+    const s = cq(0, f / d.fs), Zc = cq(2 * Math.PI * d.fs * (d.vas / 1000) / (C * q.S / 1e4)), r = Math.sqrt(q.S / 1e4 / Math.PI), Le = q.L + 0.6 * r;
+    const gm = cq(0.4 / Le * Math.sqrt(f / q.fL), 2 * Math.PI * f / C), a = q.L * q.pos, b = Le - a, th = z => qd(qsh(z), qch(z));
+    const Z1 = qd(Zc, th(qk(gm, a))), Z2 = qm(Zc, th(qk(gm, b))), Zr = qd(qm(Z1, Z2), qs(Z1, Z2));
+    const Zd = qs(qs(cq(1 / d.qts), s), qd(cq(1), s)), ud = qd(cq(1), qs(Zd, Zr)), up = qd(qm(ud, qd(Z1, qs(Z1, Z2))), qch(qk(gm, b)));
+    return { s, ud, up, net: cq(ud.re - up.re, ud.im - up.im), c: qm(ud, Zr) };
+  }
+  // dipolo: l'onda dietro fa un percorso più lungo di q.D metri e arriva in opposizione
+  function reteDipolo(d, q, f) {
+    const s = cq(0, f / d.fs), ud = qd(cq(1), qs(qs(cq(1 / d.qts), s), qd(cq(1), s))), k = 2 * Math.PI * f * q.D / C;
+    return { s, ud, up: cq(0), net: qm(ud, cq(1 - Math.cos(k), Math.sin(k))), c: cq(0) };
+  }
+  const livR = r => { const z = qm(r.net, r.s); return 20 * Math.log10(Math.max(1e-9, Math.hypot(z.re, z.im))); };
+  const TLK = { morbido: { k: 2.6, p: 1.2 }, bilanciato: { k: 3, p: 2 }, profondo: { k: 4.2, p: 2 }, potente: { k: 2, p: 4 } };
+
+  // Costruzione del labirinto: divisori paralleli al frontale piegano la linea su e giù. Il capo chiuso è in alto dietro al frontale,
+  // la bocca è sul retro: in basso con 3 tratti, in alto con 2 o 4. Lunghezza dell'asse = tratti × (altezza interna + spessore).
+  function progettaTL(inp) {
+    const d = inp.driver, t = inp.t, tb = inp.doppio ? 2 * t : t, avvisi = [], sg = d.sg || null, tun = sg && sg.iso ? tunnelIso(d, t, tb) : null;
+    const v1 = d.vd > 0 ? d.vd : vDriverStimato(d), nic = sg && sg.inv ? Math.ceil(d.prof + 12) : 0, vDrv = sg ? v1 * sg.dentro + (tun ? tun.vOut * sg.U : 0) : v1;
+    const cel = tun ? Math.max(d.dout, tun.Wo) : d.dout, r0 = (PROPORZIONI[inp.prop] || PROPORZIONI.aurea).r, orizz = inp.orient === 'orizzontale', gW = griglia(sg ? sg.U : 1, cel, cel, sg && (sg.U === 4 || orizz) ? 2 : 1);
+    const minW = Math.max(gW.w + 10 - (nic || tun ? 0 : 2 * t), gW.w - cel + d.cut + 40), sMin = (tun ? tun.Do + d.prof : d.prof - tb) + 25, K = TLK[inp.suono] || TLK.bilanciato;
+    const F = { W: inp.wFisso > 0 ? inp.wFisso - 2 * t : 0, H: inp.hFisso > 0 ? inp.hFisso - 2 * t : 0, D: inp.dFisso > 0 ? inp.dFisso - t - tb - nic : 0 };
+    const M = { W: inp.maxW > 0 ? inp.maxW - 2 * t : 1e9, H: inp.maxH > 0 ? inp.maxH - 2 * t : 1e9, D: inp.maxD > 0 ? inp.maxD - t - tb - nic : 1e9 };
+    const tutteFisse = !!(F.W && F.H && F.D), gr = Array.from({ length: 26 }, (_, i) => 12 * Math.pow(20, i / 25)), rapp = Math.max(1.2, Math.max(r0[0], r0[1]) / r0[2]);
+    let best = null, bv = 1e9; const visti = new Set();
+    const prova = (n, W, s, H) => {
+      W = Math.round(W); s = Math.round(s); H = Math.round(H); const key = [n, W, s, H].join(); if (visti.has(key)) return; visti.add(key);
+      const D = n * s + (n - 1) * t, S = W * s / 100, L = n * (H + t) / 1000, r = Math.sqrt(S / 1e4 / Math.PI), fL = C / (4 * (L + 0.6 * r));
+      const hMin = Math.max(gW.h + 20 - (nic || tun ? 0 : t), s * 1.3); let pen = 0;
+      if (H < hMin) pen += 20 + (hMin - H) / 10; if (W < minW - 1) pen += 40; if (s < sMin - 1) pen += 40;
+      ['W', 'H', 'D'].forEach(k => { const v = { W, H, D }[k]; if (v > M[k]) pen += 10 + 20 * Math.log2(v / M[k]); if (F[k]) pen += 60 * Math.abs(Math.log2(v / F[k])); });
+      if (pen >= bv) return;
+      const y = Math.max(gW.h / 2 + 5, Math.min(0.3 * L * 1000, H - gW.h / 2 - 5)), q = { S, L, fL, pos: y / 1000 / L };
+      const c = gr.map(f => livR(reteLabirinto(d, q, f))); let i3 = c.findIndex(v => v > -3); if (i3 < 1) return;
+      const f3 = gr[i3] * Math.pow(gr[i3 - 1] / gr[i3], Math.min(1, (c[i3] + 3) / Math.max(0.01, c[i3] - c[i3 - 1]))), pk = Math.max(...c), giu = c.reduce((a, v, i) => gr[i] > f3 * 1.1 && gr[i] < 150 ? Math.min(a, v) : a, 0);
+      const v = pen + K.k * Math.log2(f3) + 0.5 * Math.log2(S * L / 10 / d.vas + 0.3) + Math.max(0, pk - K.p) + Math.max(0, -3 - giu) * 0.7 + 0.5 * Math.abs(Math.log2(H / D / rapp)) + 0.5 * Math.max(0, H - 1500) / 300;
+      if (v < bv) { bv = v; best = { n, W, s, H, D, q, y, pen }; }
+    };
+    for (const n of [2, 3, 4]) for (const kw of F.W ? [1] : [1, 1.2, 1.45]) {
+      const W = F.W ? Math.max(F.W, minW) : minW * kw;
+      for (const k of F.D ? [1] : [0.6, 0.8, 1, 1.4, 2, 2.8]) {
+        const s = F.D ? Math.max(sMin, (F.D - (n - 1) * t) / n) : Math.max(sMin, d.sd * k * 100 / W);
+        if (F.H) prova(n, W, s, F.H); else for (let r = 0.7; r <= 2; r *= 1.1) { const S = W * s / 1e6; prova(n, W, s, (C / (4 * r * d.fs) - 0.6 * Math.sqrt(S / Math.PI)) * 1000 / n - t); }
+        if (M.H < 1e9) prova(n, W, s, M.H); if (M.D < 1e9) prova(n, W, Math.max(sMin, (M.D - (n - 1) * t) / n), Math.min(M.H, 900));
+      }
+    }
+    if (!best) { const n = 2, W = Math.round(minW), s = Math.round(sMin), H = Math.round(gW.h + 150), L = n * (H + t) / 1000, S = W * s / 100; best = { n, W, s, H, D: n * s + (n - 1) * t, y: gW.h / 2 + 5, q: { S, L, fL: C / (4 * (L + 0.6 * Math.sqrt(S / 1e4 / Math.PI))), pos: 0.3 }, pen: 50 }; }
+    if (best.pen < 5 && !tutteFisse) { const z = best; [-0.06, -0.03, 0.03, 0.06].forEach(k => { if (!F.H) prova(z.n, z.W, z.s, z.H * (1 + k)); if (!F.D) prova(z.n, z.W, Math.max(sMin, z.s * (1 + 2 * k)), z.H); }); }
+    const { n, W, s, H, D, q, y } = best, cv = curva(f => livR(reteLabirinto(d, q, f))), V = q.S * q.L / 10;
+    const dims = { W, H, D }, ext = { W: W + 2 * t, H: H + 2 * t, D: D + t + tb + nic }, bassoOut = n % 2 === 1;
+    const al = { tipo: 'labirinto', vb: V, fb: q.fL, ok: true, curva: cv }, NM = [['W', 'larghezza'], ['H', 'altezza'], ['D', 'profondità']];
+    avvisi.push(`La linea è lunga ${q.L.toFixed(2).replace('.', ',')} m, piegata in ${n} tratti. La bocca è dietro, in ${bassoOut ? 'basso' : 'alto'}: lascia almeno 15 cm dal muro.`);
+    if (cv.picco > 4 || !cv.f3) avvisi.push('Con questo altoparlante il labirinto non dà una risposta regolare: prova un altro suono, oppure il reflex.');
+    if (d.qts > 0 && d.qts < 0.3) avvisi.push(`Qts ${d.qts}: per il labirinto vanno meglio altoparlanti con Qts tra 0,3 e 0,5.`);
+    let stretto = false; const fm = NM.filter(([k]) => inp['max' + k] > 0 && ext[k] > inp['max' + k] + 1);
+    if (fm.length) { stretto = true; avvisi.push(`La cassa non entra nello spazio: servono almeno ${fm.map(([k, nn]) => `${nn} ${Math.ceil(ext[k])} mm`).join(', ')}.`); }
+    const alz = NM.filter(([k]) => F[k] && Math.abs(ext[k] - inp[k.toLowerCase() + 'Fisso']) > n);
+    if (alz.length) avvisi.push(`Con le misure scelte il labirinto non si può piegare: ho portato ${alz.map(([k, nn]) => `la ${nn} a ${Math.round(ext[k])} mm`).join(', ')}.`);
+    const fori = { woofers: gW.c.map(c => ({ x: W / 2 - gW.w / 2 + c.x, y: H - y - gW.h / 2 + c.y, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout, inv: nic > 0 && (c.a + c.b) % 2 === 1, tun: !!tun })) };
+    fori.woofer = fori.woofers[0];
+    const riv = rivestimento({ W, H, D: s }, inp.materiale, 'passabanda', inp.suono), P = [], tag = (nome, qta, a, b, sp, extra) => P.push(Object.assign({ nome, qta, a: Math.round(a), b: Math.round(b), sp }, extra || {}));
+    tag('Cielo e fondo', 2, ext.W, ext.D, t, { id: 'cf' }); tag('Fianchi', 2, H, ext.D, t, { id: 'fi' });
+    if (inp.doppio) { tag('Frontale esterno', 1, W, H, t, { id: 'fr', fori: true }); tag('Frontale interno', 1, W, H, t, { id: 'fr2', fori: true }); } else tag('Frontale', 1, W, H, t, { id: 'fr', fori: true });
+    tag('Divisori del labirinto', n - 1, W, H - s, t, { id: 'pl' });
+    tag('Retro (con la bocca aperta)', 1, W, H - s, t, { id: 're', terminale: true });
+    if (tun) panTunnel(tag, tun, sg.U, t, d.cut);
+    let at = inp.attacchi || 'vaschetta', sz = at === 'vaschetta' ? (inp.terminale || 60) + 24 : 31; const hR = H - s; if (sz + 10 > hR) { at = 'banana'; sz = 26; }
+    const term = { at, sz, y: Math.round(Math.max(sz / 2 + 5, Math.min(Math.min(hR * 0.25, 160), hR - sz / 2 - 5))) };
+    return { inp, d, al, ebp: ebp(d), term, vNet: V - vDrv, vDrv, vPort: 0, vBrace: 0, gross: V, vReale: W * H * D / 1e6, int: dims, ext, t, tb, port: null, brace: null, hBaffle: H, yBaffle0: 0, slotH: 0,
+      fori, pannelli: P, avvisi, tutteFisse, forzati: [], stretto, riv, vImb: riv.vSolido, vObiettivo: V - vDrv, f3Obiettivo: cv.f3, camera: null, mid: null, camMid: null, camTw: null, bp: null,
+      tl: Object.assign({ n, s, y, bassoOut }, q), retroY: bassoOut ? s : 0, sg, tun, nic, dietro: 0, vInv: 0 };
+  }
+
+  // Costruzione del dipolo: pannello frontale con due ali, cielo e fondo profondi uguali, dietro aperto; una traversa irrigidisce e porta i morsetti.
+  function progettaDP(inp) {
+    const d = inp.driver, t = inp.t, tb = inp.doppio ? 2 * t : t, avvisi = [], sg = d.sg || null, tun = sg && sg.iso ? tunnelIso(d, t, tb) : null, nic = sg && sg.inv ? Math.ceil(d.prof + 12) : 0;
+    const cel = tun ? Math.max(d.dout, tun.Wo) : d.dout, orizz = inp.orient === 'orizzontale', gW = griglia(sg ? sg.U : 1, cel, cel, sg && (sg.U === 4 || orizz) ? 2 : 1), hT = 110;
+    const dietro = (tun ? tun.Do + d.prof : d.prof - tb) + 30, min = { W: gW.w + 20, H: gW.h + 20, D: Math.max(120, dietro) };
+    const fis = k => inp[k.toLowerCase() + 'Fisso'] > 0 ? inp[k.toLowerCase() + 'Fisso'] : 0, NM = [['W', 'larghezza', 2 * t], ['H', 'altezza', 2 * t], ['D', 'profondità', tb + nic]], dims = {};
+    const id = { W: Math.max(450, gW.w - cel + d.dout * 1.5), D: 250 }; id.H = Math.max(id.W * (orizz ? 0.75 : 1.15), gW.h + 40 + hT);
+    NM.forEach(([k, , e]) => { let v = fis(k) ? fis(k) - e : id[k]; if (!fis(k) && inp['max' + k] > 0) v = Math.min(v, inp['max' + k] - e); dims[k] = Math.round(Math.max(v, min[k])); });
+    const { W, H, D } = dims, ext = { W: W + 2 * t, H: H + 2 * t, D: D + tb + nic }, q = { D: (Math.min(W, H) / 2 + D) / 1000 }, cv = curvaBanda(f => livR(reteDipolo(d, q, f)));
+    const al = { tipo: 'dipolo', vb: 0, fb: 0, fc: d.fs, qtc: d.qts, ok: true, curva: cv }; let stretto = false;
+    avvisi.push('Il dipolo va messo ad almeno 60-100 cm dal muro dietro: più è vicino, più i bassi si cancellano.');
+    if (d.qts < 0.5) avvisi.push(`Qts ${d.qts}: per il dipolo servono altoparlanti con Qts alto, da 0,6 in su. Con questo i bassi calano presto e va corretto molto con l'equalizzatore.`);
+    const fm = NM.filter(([k]) => inp['max' + k] > 0 && ext[k] > inp['max' + k] + 1); if (fm.length) { stretto = true; avvisi.push(`Il pannello non entra nello spazio: servono almeno ${fm.map(([k, nn]) => `${nn} ${Math.ceil(ext[k])} mm`).join(', ')}.`); }
+    const alz = NM.filter(([k]) => fis(k) && ext[k] > fis(k) + 1); if (alz.length) avvisi.push(`Le misure scelte sono troppo piccole: ho portato ${alz.map(([k, nn]) => `la ${nn} a ${Math.round(ext[k])} mm`).join(', ')}.`);
+    const yc = Math.max(gW.h / 2 + 10, Math.min(H - gW.h / 2 - 10, (H + hT) / 2));
+    const fori = { woofers: gW.c.map(c => ({ x: W / 2 - gW.w / 2 + c.x, y: yc - gW.h / 2 + c.y, d: d.cut, viti: d.nViti, dViti: d.dViti, cViti: d.cViti, dout: d.dout, inv: nic > 0 && (c.a + c.b) % 2 === 1, tun: !!tun })) };
+    fori.woofer = fori.woofers[0];
+    const riv = Object.assign(rivestimento(dims, inp.materiale, 'passabanda', inp.suono), { pareti: [], area: 0, vSolido: 0 }), P = [], tag = (nome, qta, a, b, sp, extra) => P.push(Object.assign({ nome, qta, a: Math.round(a), b: Math.round(b), sp }, extra || {}));
+    tag('Cielo e fondo', 2, ext.W, ext.D, t, { id: 'cf' }); tag('Ali laterali', 2, H, ext.D, t, { id: 'fi' });
+    if (inp.doppio) { tag('Pannello frontale esterno', 1, W, H, t, { id: 'fr', fori: true }); tag('Pannello frontale interno', 1, W, H, t, { id: 'fr2', fori: true }); } else tag('Pannello frontale', 1, W, H, t, { id: 'fr', fori: true });
+    tag('Traversa dietro, con i morsetti', 1, W, hT, t, { id: 're', terminale: true }); if (tun) panTunnel(tag, tun, sg.U, t, d.cut);
+    let at = inp.attacchi || 'vaschetta', sz = at === 'vaschetta' ? (inp.terminale || 60) + 24 : 31; if (sz + 10 > hT) { at = 'speakon'; sz = 31; }
+    return { inp, d, al, ebp: ebp(d), term: { at, sz, y: hT / 2 }, vNet: 0, vDrv: 0, vPort: 0, vBrace: 0, gross: 0, vReale: 0, int: dims, ext, t, tb, port: null, brace: null, hBaffle: H, yBaffle0: 0, slotH: 0,
+      fori, pannelli: P, avvisi, tutteFisse: !!(fis('W') && fis('H') && fis('D')), forzati: [], stretto, riv, vImb: 0, vObiettivo: 0, f3Obiettivo: cv.f3, camera: null, mid: null, camMid: null, camTw: null, bp: null,
+      dp: Object.assign({ hT }, q), retroY: 0, sg, tun, nic, dietro: 0, vInv: 0 };
+  }
+
   function panTunnel(tag, tun, U, t, cut) {
     tag('Tunnel isobarico: parete con foro', U, tun.W, tun.H, t, { id: 'ur', foroMod: { x: tun.W / 2, y: tun.H / 2, d: cut } });
     tag('Tunnel isobarico: fianchi', 2 * U, tun.D, tun.H, t, { id: 'uf' });
@@ -1153,7 +1262,13 @@
     const righe = r.pareti.map(([n, a, b]) => `${n.charAt(0).toUpperCase() + n.slice(1)}: ${Math.round(a)} × ${Math.round(b)} mm, ${(a * b / 1e6).toFixed(2).replace('.', ',')} m²`);
     const out = { mat: r.mat, nome: m.nome, colore: m.colore, sp: r.sp, m2: r.area, pareti: r.pareti, righe, grammi: 0 };
     const bocca = p.port ? Math.round(Math.max(50, (p.port.tipo === 'slot' ? p.slotH : p.port.dia) * 1.5)) : 0;
-    if (p.bp) {
+    if (p.tl) {
+      out.grammi = m.gL ? Math.round(p.tl.S * p.tl.L / 10 * 2 / 3 * 8 / 10) * 10 : 0;
+      out.sintesi = `${m.nome} da ${cm} cm sui fianchi di tutta la linea` + (out.grammi ? `, più ${out.grammi} g dello stesso materiale sciolto e soffice nei primi due terzi, dal capo chiuso in poi (circa 8 g per litro).` : '.');
+      out.note = ['L\'ultimo terzo, verso la bocca, resta libero: lì l\'aria deve muoversi.', 'La quantità si regola a orecchio: più materiale dà un basso più asciutto e meno onde nella risposta, meno materiale dà più basso.'];
+    } else if (p.dp) {
+      out.sintesi = 'Nessuna imbottitura: il dipolo è aperto dietro.'; out.note = ['Le ali e il pannello non devono vibrare: se battendo con le nocche suonano, aggiungi un listello dietro.'];
+    } else if (p.bp) {
       out.sintesi = `${m.nome} da ${cm} cm sulle pareti delle due camere, senza riempire il volume.`;
       out.note = [`Tieni libere le bocche interne dei tubi per almeno ${bocca} mm e lo spazio davanti al cono.`, 'Non riempire la camera con i tubi: smorzerebbe l\'accordo.'];
     } else if (p.inp.tipo === 'chiusa') {
@@ -1174,7 +1289,7 @@
       out.note.push(m.gL ? `Camera del ${n} (${c.vReal.toFixed(2).replace('.', ',')} L): riempila di ${m.nome.toLowerCase()} senza pressarlo, circa ${Math.max(5, Math.round(c.vReal * r.gL / 5) * 5)} g, lasciando 2 cm liberi dietro al magnete.`
         : `Camera del ${n} (${c.vReal.toFixed(2).replace('.', ',')} L): riveti le pareti interne con ${m.nome.toLowerCase()} e aggiungi un po' di ovatta sciolta: in una camera così piccola serve a fermare il suono che torna sul cono.`);
     });
-    out.note.push(`Spessore calcolato per assorbire le onde stazionarie dentro una cassa lunga ${Math.max(p.int.H, p.int.W, p.int.D)} mm. Il volume occupato dalle fibre (${p.vImb.toFixed(2).replace('.', ',')} L) è già aggiunto alla cassa: il suono non cambia.`);
+    if (!p.dp) out.note.push(`Spessore calcolato per assorbire le onde stazionarie dentro una cassa lunga ${Math.max(p.int.H, p.int.W, p.int.D)} mm. Il volume occupato dalle fibre (${p.vImb.toFixed(2).replace('.', ',')} L) è già aggiunto alla cassa: il suono non cambia.`);
     return out;
   }
 
@@ -1211,7 +1326,7 @@
     const d = p.d;
     if (xo.modo === 'sub') {
       const lp = xo.fcSub || 80;
-      const sub = p.inp.tipo !== 'chiusa' ? Math.round(p.al.fb * 0.8) : null;
+      const sub = p.al.fb ? Math.round(p.al.fb * 0.8) : p.dp ? Math.round(Math.max(20, p.d.fs * 0.8)) : null;
       const out = { modo: 'sub', lp, sub, uso: xo.uso || 'auto', filtro: xo.filtro || 'attivo' };
       // in casa con un amplificatore normale: passa basso passivo 2° ordine Linkwitz-Riley dentro la cassa
       if (out.uso === 'casa' && out.filtro === 'passivo') {
@@ -1486,6 +1601,7 @@
   function motoGrezzo(p, f) {
     const cx = (re, im) => ({ re, im: im || 0 }), sm = (a, b) => cx(a.re + b.re, a.im + b.im), ml = (a, b) => cx(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
     const dv = (a, b) => { const q = b.re * b.re + b.im * b.im; return cx((a.re * b.re + a.im * b.im) / q, (a.im * b.re - a.re * b.im) / q); };
+    if (p.tl || p.dp) { const r = p.tl ? reteLabirinto(p.d, p.tl, f) : reteDipolo(p.d, p.dp, f); return { tipo: p.al.tipo, xd: dv(r.ud, r.s), up: dv(r.up, r.s), c: r.c }; }
     const d = p.d, al = p.al, s = cx(0, f / d.fs), tipo = p.port2 ? 'doppio' : p.bp ? 'passabanda' : p.port ? 'reflex' : al.rad ? 'radiatore' : 'chiusa';
     let Zd = sm(sm(cx(1 / d.qts), s), dv(cx(1), s)); const Cab = (p.bp ? al.vf : al.vb) / d.vas, Zc = dv(cx(1), ml(s, cx(Cab)));
     if (tipo === 'doppio') { // up = condotto basso, up2 = condotto alto (positivi quando l'aria esce); c e c2 = compressione delle due camere
@@ -1504,14 +1620,14 @@
   }
   function moto(p, f) {
     const mod = z => Math.hypot(z.re, z.im), da = p.al.fb ? p.al.fb : 20; let mx = 0, vx = 0;
-    let sp = 0; if (p.port) sp = p.port.tipo === 'slot' ? p.slotH * p.int.W / 100 : p.fori.tubi.reduce((t, q) => t + Math.PI * p.port.dia * p.port.dia / 400, 0); else if (p.al.rad) sp = p.al.rad.n * p.al.rad.sd;
+    let sp = 0; if (p.port) sp = p.port.tipo === 'slot' ? p.slotH * p.int.W / 100 : p.fori.tubi.reduce((t, q) => t + Math.PI * p.port.dia * p.port.dia / 400, 0); else if (p.al.rad) sp = p.al.rad.n * p.al.rad.sd; else if (p.tl) sp = p.tl.S;
     for (let i = 0; i <= 60; i++) { const q = da * Math.pow(Math.max(200, da * 2) / da, i / 60), g = motoGrezzo(p, q); mx = Math.max(mx, mod(g.xd)); if (p.port) vx = Math.max(vx, 2 * Math.PI * q * mod(g.up) * p.d.sd / sp / 1000, g.up2 ? 2 * Math.PI * q * mod(g.up2) * p.d.sd / p.port2.sp / 1000 : 0); }
     const k = Math.min(p.d.xmax / mx, vx ? (p.port.vmax || 17) / vx : 1e9), m = motoGrezzo(p, f), sc = (z, q) => ({ re: z.re * q, im: z.im * q });
     const xp = sp ? sc(m.up, k * p.d.sd / sp) : { re: 0, im: 0 };
     return { tipo: m.tipo, xd: sc(m.xd, k), xp, sp, xdMax: mod(m.xd) * k, xpMax: mod(xp), v: 2 * Math.PI * f * mod(xp) / 1000, comp: sc(m.c, k), fb: p.al.fb || 0, xp2: m.up2 ? sc(m.up2, k * p.d.sd / p.port2.sp) : null, sp2: m.up2 ? p.port2.sp : 0, comp2: m.c2 ? sc(m.c2, k) : null };
   }
 
-  const api = { motoGrezzo, gruppo, collegamenti, CONF_SUB, moto, distinta, scegliPezzo, bsc, rispDoppio, allineamentoDoppio, CATALOGO: { BOB, CON, ELE, RES }, rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
+  const api = { motoGrezzo, gruppo, collegamenti, CONF_SUB, moto, distinta, scegliPezzo, bsc, reteLabirinto, reteDipolo, rispDoppio, allineamentoDoppio, CATALOGO: { BOB, CON, ELE, RES }, rispPassaBanda, allineamentoPB, rispRadiatore, datiRadiatore, RADIATORI, SUONI, PROPORZIONI, TUBI, ebp, rispChiusa, rispReflex, allineamento, areaCondotto, lunghezzaCondotto,
     velocita, fbOttimale, progetta, cameraMid, MATERIALI, rivestimento, imbottitura, crossover, xoFormule, nesting, dxf, disegnaFori, vDriverStimato };
   if (typeof module !== 'undefined') module.exports = api; else g.Calc = api;
 })(this);

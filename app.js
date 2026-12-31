@@ -422,7 +422,7 @@ function riassuntoComp(c) {
   const b = xo.bande && xo.bande[v];
   const bTxt = b => b[0] && b[1] ? `da ${n0(b[0])} a ${n0(b[1])} Hz` : b[1] ? `fino a ${n0(b[1])} Hz` : b[0] ? `da ${n0(b[0])} Hz` : 'senza filtri';
   if (d === DER.main) {
-    out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo', passabanda: 'passa banda', doppio: 'doppio reflex' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
+    out.push(`cassa ${{ reflex: 'reflex', radiatore: 'con radiatore passivo', passabanda: 'passa banda', doppio: 'doppio reflex', labirinto: 'a labirinto', dipolo: 'aperta (dipolo)' }[P.inp.tipo] || 'chiusa'} ${n1(P.vNet)} L${P.al.fb ? ', accordo ' + n0(P.al.fb) + ' Hz' : ''}`);
     if (xo.full && !b) out.push(xo.diretto ? 'collegato diretto' : [xo.hp ? `passa alto ${n0(xo.fcHp)} Hz` : '', xo.bsc ? `baffle step −${n0(xo.bsc.db)} dB` : '', xo.zobel ? 'Zobel' : ''].filter(Boolean).join(' + '));
     else if (b) out.push(bTxt(b) + (xo.full && xo.bsc ? ` + baffle step −${n0(xo.bsc.db)} dB` : ''));
   } else if (v === 'medi') {
@@ -549,7 +549,7 @@ function driver(src) {
   return d;
 }
 // i contrapposti stanno sui fianchi: nel passa banda, dove gli altoparlanti sono sul divisorio, diventano push-pull
-const SOLO_SUB = { passabanda: 1, doppio: 1 }, tipoOra = () => SOLO_SUB[S.tipo] && S.sezione !== 'sub' ? 'reflex' : S.tipo;
+const SOLO_SUB = { passabanda: 1, doppio: 1, labirinto: 1, dipolo: 1 }, CAMERE2 = { passabanda: 1, doppio: 1 }, tipoOra = () => SOLO_SUB[S.tipo] && S.sezione !== 'sub' ? 'reflex' : S.tipo;
 const confSub = (t, c) => { c = c || S.subConf || 'affiancati'; return SOLO_SUB[t] && c === 'contrapposti' ? 'pushpull' : c; };
 const NOTA_CONF = {
   affiancati: 'Tutti sul frontale, uno accanto all\'altro. Serve il doppio del volume di uno solo e si guadagnano 6 dB di volume massimo, 3 a pari watt.',
@@ -564,7 +564,7 @@ function gruppoUI() {
   const cs = $('subConf'); [...cs.options].forEach(o => { o.hidden = o.disabled = !!SOLO_SUB[t] && o.value === 'contrapposti'; }); cs.value = c;
   const l = Calc.collegamenti(num(S.drv.z) || 8, n), h = '<option value="auto">Automatico</option>' + l.map(x => `<option value="${x.k}">${x.nome}, ${n1(x.z)} Ω</option>`).join('');
   const k = $('subColl'); if (k.innerHTML !== h) k.innerHTML = h; k.value = l.some(x => x.k === S.subColl) ? S.subColl : 'auto';
-  const g = P && P.d && P.d.sg; $('subNota').textContent = (SOLO_SUB[t] && c === 'pushpull' ? 'Metà degli altoparlanti è girata, con il magnete nell\'altra camera e i fili invertiti: i difetti dei due coni si compensano e tutto resta dentro la cassa.' : NOTA_CONF[c]) + (g ? ` Collegamento: ${g.collNome.toLowerCase()}, l'amplificatore vede ${n1(g.z)} Ω.` : '');
+  const g = P && P.d && P.d.sg; $('subNota').textContent = (CAMERE2[t] && c === 'pushpull' ? 'Metà degli altoparlanti è girata, con il magnete nell\'altra camera e i fili invertiti: i difetti dei due coni si compensano e tutto resta dentro la cassa.' : NOTA_CONF[c]) + (g ? ` Collegamento: ${g.collNome.toLowerCase()}, l'amplificatore vede ${n1(g.z)} Ω.` : '');
 }
 function input() {
   return {
@@ -596,9 +596,9 @@ function ricalcola() {
   document.querySelectorAll('#suono button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.suono));
   document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tipo));
   const pbOk = S.sezione === 'sub', tipoV = tipoOra(), refl = tipoV === 'reflex';
-  $('tipoPB').hidden = $('tipoDR').hidden = !pbOk; if (!pbOk && SOLO_SUB[S.tipo]) document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'reflex'));
+  ['tipoPB', 'tipoDR', 'tipoTL', 'tipoDP'].forEach(k => { $(k).hidden = !pbOk; }); if (!pbOk && SOLO_SUB[S.tipo]) document.querySelectorAll('#tipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'reflex'));
   $('vbManL').hidden = $('rinforzo').closest('label').hidden = !!SOLO_SUB[tipoV];
-  $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = S.tipo === 'chiusa'; $('radConfL').hidden = $('radVasL').hidden = S.tipo !== 'radiatore';
+  $('portaL').hidden = !refl; $('nTubiL').hidden = !refl || S.portaTipo !== 'tubo'; $('fbManL').hidden = S.tipo === 'chiusa' || tipoV === 'labirinto' || tipoV === 'dipolo'; $('radConfL').hidden = $('radVasL').hidden = S.tipo !== 'radiatore';
   DER = deriva();
   aggiornaSezioni();
   const vie = S.xoModo === '2vie' || S.xoModo === '3vie', solo = S.xoModo === 'solo' && DER.ruolo !== 'full' && DER.ruolo !== 'coax';
@@ -657,8 +657,8 @@ function disegnaTutto() {
   } else if (es && p.tutteFisse && S.ottimizza !== false && p.vNet < p.vObiettivo * 0.97) $('misNota').textContent += ` Il volume è meno dell'ottimale (${n1(p.vObiettivo)} L): una camera morta non può aggiungerlo, serve una cassa più grande.`;
   $('consiglio').textContent = `EBP ${n0(e)}: ` + (e < 50 ? 'meglio cassa chiusa.' : e > 100 ? 'meglio bass reflex.' : 'vanno bene sia chiusa sia reflex.');
   $('kfig').innerHTML = [
-    ['Volume netto', n1(p.vNet) + ' L', 1],
-    [p.al.fb ? 'Accordo Fb' : 'Risonanza Fc', n1(p.al.fb || p.al.fc) + ' Hz'],
+    p.dp ? ['Volume', 'aperto', 1] : ['Volume netto', n1(p.vNet) + ' L', 1],
+    [p.tl ? 'Accordo linea' : p.al.fb ? 'Accordo Fb' : p.dp ? 'Risonanza Fs' : 'Risonanza Fc', n1(p.al.fb || p.al.fc) + ' Hz'],
     ['F3 (−3 dB)', c.f3 ? n0(c.f3) + ' Hz' : '—', 1],
     ['Esterno mm', `<span style="font-size:.64em;white-space:nowrap">${n0(p.ext.W)}×${n0(p.ext.H)}×${n0(p.ext.D)}</span>`],
     ['Peso legno', n0(p.peso) + ' kg'],
@@ -671,7 +671,16 @@ function disegnaTutto() {
   $('rispTitolo').textContent = `Bassi fino a ${c.f3 ? n0(c.f3) : '—'} Hz a −3 dB` + (c.picco > 0.5 ? `, con ${n1(c.picco)} dB di rinforzo a ${n0(c.fPicco)} Hz` : '');
   const r = [];
   r.push(['F3 / F6 / F10', `${n0(c.f3)} / ${n0(c.f6)} / ${n0(c.f10)} Hz`]);
-  if (p.dr) {
+  if (p.tl) {
+    const q = p.tl;
+    r.push(['Linea', `${n2(q.L)} m in ${q.n} tratti, accordata a ${n1(q.fL)} Hz`]);
+    r.push(['Sezione della linea', `${n0(p.int.W)} × ${n0(q.s)} mm (${n0(q.S)} cm²)`]);
+    r.push(['Altoparlante lungo la linea', `a ${n0(q.y)} mm dal capo chiuso (${n0(q.pos * 100)} %)`]);
+    r.push(['Bocca', `dietro, in ${q.bassoOut ? 'basso' : 'alto'}, ${n0(p.int.W)} × ${n0(q.s)} mm`]);
+  } else if (p.dp) {
+    r.push(['Percorso tra davanti e dietro', `${n0(p.dp.D * 100)} cm`]);
+    r.push(['Qts dell\'altoparlante', n2(p.d.qts)]);
+  } else if (p.dr) {
     const cv = p.al.curva, q = p.port2;
     r.push(['Banda a −3 dB', `${n0(cv.f3)} – ${cv.fh ? n0(cv.fh) : '300+'} Hz`]);
     r.push(['Guadagno nella banda', `${cv.picco >= 0 ? '+' : ''}${n1(cv.picco)} dB`]);
@@ -710,7 +719,7 @@ function disegnaTutto() {
   if (p.d.sg) { const g = p.d.sg; r.unshift(['Altoparlanti', `${g.n} ${Calc.CONF_SUB[g.conf]}`], ['Collegamento', `${g.collNome.toLowerCase()}, ${n1(g.z)} Ω`]); }
   r.push(['EBP (Fs / Qes)', n0(e)]);
   $('rispDati').innerHTML = `<div class="card"><table>${r.map(([a, b]) => `<tr><th>${a}</th><td class="n">${b}</td></tr>`).join('')}</table></div>
-   <p class="mut" style="margin-top:10px">${p.dr ? `Il doppio reflex suona solo dai due condotti e sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo. Sotto i ${n0(p.al.fb)} Hz il cono è libero: usa sempre il filtro subsonico.` : ''}${p.bp ? `Il passa banda suona solo dalla fessura: sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo, per questo è adatto al sub in auto. Il passa basso dell'amplificatore va a ${n0(num(S.subFc) || 80)} Hz o meno.` : ''}${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
+   <p class="mut" style="margin-top:10px">${p.tl ? `Valori stimati con ovatta soffice nella linea. Sotto i ${n0(p.al.fb)} Hz il cono è meno frenato: usa il filtro subsonico.` : p.dp ? 'Valori stimati per il pannello da solo, lontano dai muri. I bassi calano perché davanti e dietro si annullano: vanno rialzati con l\'equalizzatore, e il cono si muove molto.' : ''}${p.dr ? `Il doppio reflex suona solo dai due condotti e sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo. Sotto i ${n0(p.al.fb)} Hz il cono è libero: usa sempre il filtro subsonico.` : ''}${p.bp ? `Il passa banda suona solo dalla fessura: sopra i ${n0(p.al.curva.fh || 300)} Hz si spegne da solo, per questo è adatto al sub in auto. Il passa basso dell'amplificatore va a ${n0(num(S.subFc) || 80)} Hz o meno.` : ''}${p.al.rad ? ' Scegli un radiatore con massa regolabile fino al valore indicato (si aggiungono i pesetti forniti) e con l\'escursione indicata: ne servono il doppio dello spostamento d\'aria del woofer.' : ''} In stanza i bassi sotto i 50 Hz di solito salgono di qualche dB.</p>`;
   graf();
 
   // Misure
@@ -836,7 +845,7 @@ function graf() {
   s = s.replace('</defs>', `<clipPath id="clipG"><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs>`);
   // somma acustica (se più vie) e cassa nell'altro tipo, per confronto
   if (vie.length > 1) s += `<path d="${path(somma.map(dB))}" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="5 4" clip-path="url(#clipG)"/>`;
-  if (P.al && !P.bp && !P.dr) {
+  if (P.al && !P.bp && !P.dr && !P.tl && !P.dp) {
     const altro = Calc.allineamento(P.d, P.inp.tipo === 'reflex' ? 'chiusa' : 'reflex', P.inp.suono);
     s += `<path d="${altro.curva.pts.map(([f, d], i) => (i ? 'L' : 'M') + fx(f).toFixed(1) + ',' + fy(cl(d)).toFixed(1)).join('')}" fill="none" stroke="#9a968e" stroke-width="1.4" stroke-dasharray="2 3" clip-path="url(#clipG)"/>`;
   }
@@ -874,7 +883,7 @@ function graf() {
     const inc = incroci.filter(q => q.n === i || q.n === i + 1).map(q => `${q.lv.toFixed(0).replace('-', '−')} dB a ${ff(q.f)}`);
     if (!r.length) r.push(['Filtro', 'nessuno, collegato diretto']);
     return `<div class="viaCard" style="--c:${COL_VIA[v.via]}"><b>${esc(v.titolo)}</b>${v.nome ? `<small>${esc(v.nome)}</small>` : ''}<table>${r.map(([a, b]) => `<tr><th>${a}</th><td>${esc(b)}</td></tr>`).join('')}</table>${inc.length ? `<p>Livello al punto di incrocio:</p><div class="incr">${inc.map(t => `<span>${t}</span>`).join('')}</div>` : ''}</div>`;
-  }).join('') + `<p class="mut viaNota">Curve colorate: ogni altoparlante con il suo filtro${P.al ? ' e la sua cassa' : ''}. ${vie.length > 1 ? 'Tratteggio bianco: la somma, cioè quello che senti. ' : ''}${P.al && !P.bp && !P.dr ? `Puntini grigi: lo stesso driver in ${P.inp.tipo === 'reflex' ? 'cassa chiusa' : 'reflex'}, per confronto. ` : ''}Sopra i 300 Hz la curva è teorica: i filtri sono ideali e i livelli degli altoparlanti già pareggiati (con le resistenze del crossover). Dopo il montaggio regola i livelli a orecchio nel punto d'ascolto.</p>`;
+  }).join('') + `<p class="mut viaNota">Curve colorate: ogni altoparlante con il suo filtro${P.al ? ' e la sua cassa' : ''}. ${vie.length > 1 ? 'Tratteggio bianco: la somma, cioè quello che senti. ' : ''}${P.al && !P.bp && !P.dr && !P.tl && !P.dp ? `Puntini grigi: lo stesso driver in ${P.inp.tipo === 'reflex' ? 'cassa chiusa' : 'reflex'}, per confronto. ` : ''}Sopra i 300 Hz la curva è teorica: i filtri sono ideali e i livelli degli altoparlanti già pareggiati (con le resistenze del crossover). Dopo il montaggio regola i livelli a orecchio nel punto d'ascolto.</p>`;
 }
 const x0 = v => v.titolo === 'SUBWOOFER';
 const roC = new ResizeObserver(() => P && graf()); roC.observe($('chart'));
@@ -921,7 +930,7 @@ function schizzo() {
   s += `<text x="${De / 2}" y="${-fs * 2.6}" font-size="${fs * 1.1}" font-weight="700" text-anchor="middle" fill="var(--ink)">Sezione laterale</text>`;
   s += `<rect x="0" y="0" width="${De}" height="${He}" fill="var(--pan)" stroke="var(--ink)" stroke-width="${fs / 10}"/>`;
   s += `<rect x="0" y="${He - t}" width="${De}" height="${t}" ${mdf}/><rect x="0" y="0" width="${De}" height="${t}" ${mdf}/>`;
-  s += `<rect x="0" y="${t}" width="${t}" height="${p.int.H}" ${mdf}/>`;
+  { const hR = p.dp ? p.dp.hT : p.tl ? p.int.H - p.tl.s : p.int.H; s += `<rect x="0" y="${Y(t + (p.retroY || 0) + hR)}" width="${t}" height="${hR}" ${mdf}/>`; }
   const Df = De - (p.nic || 0); // faccia del frontale (arretrata nel push-pull)
   s += `<rect x="${Df - tb}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${tb}" height="${p.hBaffle}" ${mdf}/>`;
   const lO = refl ? p.port.lOriz || p.port.l : 0, pg = refl && p.port.piega;
@@ -935,6 +944,9 @@ function schizzo() {
     s += `<rect x="${Df - lO}" y="${Y(yc + tu.d / 2)}" width="${lO}" height="${tu.d}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`;
     if (pg) s += `<rect x="${Df - lO - tu.d / 2}" y="${Y(yc + pg.lv)}" width="${tu.d}" height="${pg.lv}" fill="none" stroke="var(--ink)" stroke-width="${fs / 6}"/>`;
   }
+  if (p.tl) { const q = p.tl; for (let i = 1; i < q.n; i++) { const x = Df - tb - i * q.s - (i - 1) * t - t, h = p.int.H - q.s; s += `<rect x="${x}" y="${i % 2 ? t : t + q.s}" width="${t}" height="${h}" ${mdf}/>`; }
+    const X = i => Df - tb - (i + 0.5) * q.s - i * t, a = t + q.s * 0.35, b = He - t - q.s * 0.35; let dd = `M${X(0)},${a}`; for (let i = 0; i < q.n; i++) { const giu = i % 2 === 0; dd += ` L${X(i)},${giu ? b : a} L${i < q.n - 1 ? X(i + 1) : -fs},${giu ? b : a}`; }
+    s += `<path d="${dd}" fill="none" stroke="var(--acc2)" stroke-width="${fs / 6}" stroke-dasharray="${fs / 2} ${fs / 3}"/><text x="${X(q.n - 1)}" y="${He / 2}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--mut)" transform="rotate(-90 ${X(q.n - 1)} ${He / 2})">linea ${n0(q.L * 1000)}</text>`; s += quota(X(q.n - 1) - q.s / 2, He / 2, X(q.n - 1) + q.s / 2, He / 2, n0(q.s), fs * 5, fs * 0.8); }
   if (p.brace) s += `<rect x="${Df - tb - p.brace.z - t}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" fill="var(--mdf)" fill-opacity=".45" stroke="var(--ink)" stroke-dasharray="${fs / 3}" stroke-width="${fs / 12}"/>`;
   // profilo driver: uno per ogni altezza
   const dp = p.d.prof;
@@ -953,7 +965,7 @@ function schizzo() {
     s += `<rect x="${xd}" y="${Y(t + p.yBaffle0 + p.hBaffle)}" width="${t}" height="${p.hBaffle}" ${mdf}/>`;
     cyTutti.forEach(q => { const cy = Y(t + p.yBaffle0 + q.y); if (p.tun) { tunS(xd + t, 1, cy); cono(xd + t + p.tun.Do, 1, cy); } cono(xd, q.inv ? -1 : 1, cy); });
     s += `<text x="${Df - tb - p.bp.dr / 2}" y="${t + fs * 1.6}" font-size="${fs * 0.75}" text-anchor="middle" fill="var(--mut)">chiusa</text><text x="${t + p.bp.df / 2}" y="${t + fs * 1.6}" font-size="${fs * 0.75}" text-anchor="middle" fill="var(--mut)">accordata</text>`;
-  } else cyTutti.forEach(q => { const cy = Y(t + p.yBaffle0 + q.y); if (p.tun) { tunS(Df - tb, -1, cy); cono(Df - tb - p.tun.Do, -1, cy); } cono(q.inv ? Df : Df - tb, q.inv ? 1 : -1, cy); });
+  } else cyTutti.forEach(q => { const cy = Y(t + p.yBaffle0 + q.y); if (p.tun) { tunS(Df - tb, -1, cy); cono(Df - tb - p.tun.Do, -1, cy); } cono(q.inv || ((p.tl || p.dp) && !p.tun) ? Df : Df - tb, q.inv ? 1 : -1, cy); });
   s += quota(0, He, De, He, n0(De), M * 0.9, fs);
   if (refl) s += quota(Df - lO, He - t, Df, He - t, (pg ? 'condotto a L ' : 'condotto ') + n0(p.port.l), -M * 0.5 - (p.port.tipo === 'slot' ? p.slotH : 0), fs * 0.8);
   s += `<text x="${De / 2}" y="${-fs * 1.2}" font-size="${fs * 0.8}" text-anchor="middle" fill="var(--mut)">interno ${p.int.W} × ${p.int.H} × ${p.int.D}</text>`;
@@ -989,6 +1001,9 @@ function foriTesto(pan) {
   if (pan.id === 'cm3') out.push(`Va a ${n0(p.camera.fianco)} mm dal fianco sinistro, su listelli e sigillato`);
   if (pan.finestra) out.push(`Finestra ${n0(pan.a - 2 * pan.finestra)} × ${n0(pan.b - 2 * pan.finestra)}, cornice ${n0(pan.finestra)} mm`);
   if (pan.id === 'ms') out.push(`Fessura sotto la mensola: ${p.slotH} mm. Il bordo anteriore va a filo del frontale` + (p.port.piega ? `; il bordo posteriore resta a ${p.slotH} mm dal retro` : ''));
+  if (pan.id === 'pl') out.push(p.tl.n > 2 ? `Tra i fianchi, paralleli al frontale, a ${n0(p.tl.s)} mm uno dall'altro: il primo tocca il cielo e lascia aperti ${n0(p.tl.s)} mm in basso, il secondo tocca il fondo e lascia aperto in alto${p.tl.n > 3 ? ', il terzo come il primo' : ''}` : `Tra i fianchi, parallelo al frontale, a ${n0(p.tl.s)} mm dal frontale: tocca il cielo e lascia aperti ${n0(p.tl.s)} mm in basso`);
+  if (pan.id === 're' && p.tl) out.push(`Va a filo del ${p.tl.bassoOut ? 'cielo' : 'fondo'}: i ${n0(p.tl.s)} mm che restano aperti in ${p.tl.bassoOut ? 'basso' : 'alto'} sono la bocca della linea`);
+  if (pan.id === 're' && p.dp) out.push('In basso dietro, tra le ali: il resto resta aperto');
   if (pan.id === 'dv' && p.dr) out.push(`Orizzontale, con la faccia di sopra a ${n0(p.dr.yD + p.t)} mm dal fondo interno, tra fianchi, frontale e retro: sigillalo tutto intorno`);
   if (pan.id === 'ma') out.push(`Fessura tra la mensola e il cielo: ${p.port2.alto} mm. Il bordo anteriore va a filo del frontale`);
   if (pan.id === 'mv') out.push(`In piedi sulla fine della mensola, a ${p.slotH} mm dal retro, tra i fianchi: fa salire il condotto lungo il retro (condotto piegato a L)`);
@@ -1144,7 +1159,7 @@ function crossover() {
   const rigaC = (c, ramo) => `<tr><td>${ramo}</td><td><b>${c.c}</b></td><td>${c.tipo === 'L' ? 'Bobina' : 'Condensatore poliestere/polipropilene'}</td><td class="n">${c.tipo === 'L' ? n2(c.v) + ' mH' : n2(c.v) + ' µF'}</td><td class="n">${labC(c)}</td></tr>`;
   if (xo.modo === 'sub') {
     const subs = xo.sub ? `<tr><th>Filtro subsonico</th><td class="n">${xo.sub} Hz, 24 dB/ottava</td></tr>` : '';
-    const prot = `<p>${xo.sub ? `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria del condotto e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
+    const prot = `<p>${xo.sub ? P.dp ? 'Nel dipolo niente frena il cono: il filtro subsonico è necessario.' : `Sotto l'accordo (${n1(P.al.fb)} Hz) il cono non è più frenato dall'aria ${P.tl ? 'della linea' : 'del condotto'} e può superare Xmax: il filtro subsonico lo protegge.` : 'In cassa chiusa il filtro subsonico è facoltativo.'} Regola la fase ascoltando dal punto d'ascolto: la posizione con più bassi in incrocio è quella giusta.</p>`;
     if (xo.uso === 'auto') {
       el.innerHTML = `<p class="big">Sub per auto: filtra con l'amplificatore.</p>
        <table><tr><th>Passa basso</th><td class="n">${xo.lp} Hz, 24 dB/ottava</td></tr>${subs}<tr><th>Impedenza da reggere</th><td class="n">${n0(P.d.z)} Ω</td></tr></table>
@@ -1286,7 +1301,7 @@ function amplificatore() {
     vieAlte.forEach(v => { v.amp = tutte.filter(x => x.a.tipo === 'finale' && x.a.ch >= 2).map(x => Object.assign({}, x, { p: Amp.potenzaPerCassa(x.a, v.z, nC) })).filter(x => x.p && x.p.w >= v.w).sort((u, w) => u.a.eur - w.a.eur)[0]; if (v.amp) v.amp.g = { k: 'ok', t: `adatto (${n0(v.amp.p.w)} W, ne servono circa ${n0(v.w)})` }; });
   }
   const pAmp = sel && sel.p ? sel.p.w : null;
-  const vm = Amp.volumeMassimo({ d: Object.assign({}, d, { spl: sens + piu }), curva: P.al.curva.pts, tipo: P.inp.tipo, fb: P.al.fb || 0, pAmp, pe, dist });
+  const vm = Amp.volumeMassimo({ d: Object.assign({}, d, { spl: sens + piu }), curva: P.al.curva.pts, tipo: P.inp.tipo, fb: P.al.fb || 0, giro: P.dp ? P.dp.D : 0, pAmp, pe, dist });
   const lung = num(S.cavoL) || (uso === 'auto' ? 5 : 3), cv = Amp.cavo(lung, z);
   const wTot = uso === 'auto' && sel && sel.p ? sel.p.canale * (sub ? 1 : Math.min(4, sel.a.ch)) : 0;
   const alim = uso === 'auto' && wTot ? Amp.alimentazioneAuto(wTot) : null;
@@ -1487,17 +1502,19 @@ function montaggio() {
   const p = P, refl = !!p.port, w = p.fori.woofer, xo2 = S.xoModo === '2vie' || S.xoModo === '3vie';
   const passi = [
     p.bp ? `Passa banda: il frontale è pieno e l'altoparlante sta sul divisorio interno, rivolto verso il retro. La camera davanti (chiusa, ${n1(p.bp.vr)} L) contiene il magnete, quella dietro (${n1(p.bp.vf)} L) è accordata dalla fessura sotto la mensola.` : null,
+    p.tl ? `Labirinto: dietro all'altoparlante c'è un tubo lungo ${n2(p.tl.L)} m, largo ${n0(p.int.W)} mm e profondo ${n0(p.tl.s)} mm, piegato in ${p.tl.n} tratti. Comincia chiuso in alto dietro al frontale ed esce dal retro in ${p.tl.bassoOut ? 'basso' : 'alto'}.` : null,
+    p.dp ? 'Dipolo: un pannello con due ali, cielo e fondo, aperto dietro. Il suono esce davanti e dietro.' : null,
     p.dr ? `Doppio reflex: l'altoparlante sta dentro, sul divisorio orizzontale, con il cono in su. La camera di sotto (${n1(p.al.vf)} L) contiene il magnete ed è accordata a ${n0(p.al.fb)} Hz dalla fessura sul fondo; quella di sopra (${n1(p.al.vr)} L) è accordata a ${n0(p.al.fbr)} Hz dalla bocca sotto il cielo.` : null,
-    `Fai tagliare i ${p.pannelli.reduce((s, x) => s + x.qta, 0)} pannelli della lista. A casa controlla ogni misura con il metro: tolleranza ±0,5 mm. Segna a matita il nome su ogni pezzo e la faccia esterna.`,
+    `Fai tagliare ${[8, 11].includes(p.pannelli.reduce((s, x) => s + x.qta, 0)) ? 'gli' : 'i'} ${p.pannelli.reduce((s, x) => s + x.qta, 0)} pannelli della lista. A casa controlla ogni misura con il metro: tolleranza ±0,5 mm. Segna a matita il nome su ogni pezzo e la faccia esterna.`,
     p.d.sg ? { affiancati: null, contrapposti: 'Gli altoparlanti stanno sui fianchi, uno di fronte all\'altro alla stessa altezza: segna i due fori insieme, con i fianchi sovrapposti, così le spinte si annullano davvero.',
       pushpull: `Push-pull: ${p.dr ? 'monta metà degli altoparlanti girati, con il magnete nella camera di sopra' : p.bp ? 'monta metà degli altoparlanti girati, con il magnete nella camera accordata' : `il frontale va incollato ${n0(p.nic)} mm più indietro del bordo dei fianchi, e metà degli altoparlanti si monta girata, con il magnete fuori`}. A quelli girati scambia i fili (rosso sul −): tutti devono spingere l'aria nello stesso verso.`,
       isobarico: `Isobarico: incolla il tunnel (${p.tun ? `${n0(p.tun.W)} × ${n0(p.tun.H)} × ${n0(p.tun.D)} mm interni` : ''}) ${p.dr ? 'sotto' : 'dietro'} ad ogni foro e sigillalo. Avvita il secondo altoparlante sulla parete con il foro, da ${p.dr ? 'sotto' : 'dietro'} e rivolto come il primo, prima di chiudere la cassa: dopo non ci si arriva più.` }[p.d.sg.conf] : null,
     p.d.sg ? `Collega i ${p.d.sg.n} altoparlanti in ${p.d.sg.collNome.toLowerCase()}${p.d.sg.conf === 'pushpull' ? ' (quelli girati con i fili scambiati)' : ''}: l'amplificatore deve vedere ${n1(p.d.sg.z)} Ω. Misura con il tester prima di accendere: leggerai un po' meno.` : null,
     `Traccia il centro ${(p.fori.woofers || []).length > 1 ? 'di ogni foro' : 'del foro altoparlante'} sul ${p.bp || p.dr ? 'divisorio' : w.lato ? 'fianco' : 'frontale'} (${(p.fori.woofers || [w]).filter(q => !(q.lato < 0)).map(q => w.lato ? `${n0(q.z)} dal davanti, ${n0(q.y + p.yBaffle0)} dal basso` : `${n0(q.x)} da sinistra, ${n0(q.y)} ${p.dr ? 'dal bordo dietro' : 'dal basso'}`).join('; ')}) e taglia il foro Ø ${n0(w.d)} con la fresatrice e il compasso, o con il seghetto alternativo e poi la lima.` + (w.viti ? ` Fora ${w.viti === 8 ? 'gli' : 'i'} ${w.viti} fori Ø ${n1(w.dViti)} sulla circonferenza Ø ${n0(w.cViti)}, appoggiando il driver per controllare.` : ''),
     p.inp.doppio ? 'Incolla i due strati del frontale con colla vinilica stesa a pettine, ' + (p.dr || p.bp ? '' : 'allinea i fori con l\'altoparlante stesso e ') + 'stringi con i morsetti. Aggiungi 6–8 viti dall\'interno. Lascia asciugare 2 ore.' : null,
-    ((p.term ? p.term.at : S.attacchi) === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : (p.term ? p.term.at : S.attacchi) === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`) + (p.d.dout > 300 ? ` Sul ${p.dr || p.bp ? 'divisorio' : 'frontale'} monta gli inserti a T dall\'interno, battendoli con il martello.` : ''),
+    (((p.term ? p.term.at : S.attacchi) === 'banana' ? 'Fora il retro con 2 fori Ø 10 a 19 mm di interasse e monta i morsetti a banana: rosso (+) a destra e nero (−) a sinistra guardando il retro, con le rondelle isolanti dentro e fuori.' : (p.term ? p.term.at : S.attacchi) === 'speakon' ? 'Fora il retro Ø 24 e avvita la presa Speakon NL4: pin 1+ e 1− verso l\'altoparlante.' : `Fora il retro Ø ${n0(p.inp.terminale)} e avvita la vaschetta con i due morsetti a banana: rosso (+) e nero (−). Una guarnizione sotto la flangia la rende stagna.`)).replace('Fora il retro', p.dp ? 'Fora la traversa' : 'Fora il retro') + (p.d.dout > 300 ? ` Sul ${p.dr || p.bp ? 'divisorio' : 'frontale'} monta gli inserti a T dall\'interno, battendoli con il martello.` : ''),
     'Prova a secco: appoggia fondo, fianchi e retro e controlla che tutto sia in squadra. Preforo Ø 3 mm e svasatura per ogni vite: l\'MDF si spacca se avviti senza preforo.',
-    `Incolla i due fianchi sul fondo, poi il retro tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
+    `Incolla i due fianchi sul fondo, poi ${p.dp ? 'la traversa dietro, in basso,' : p.tl ? `il retro, a filo del ${p.tl.bassoOut ? 'cielo' : 'fondo'},` : 'il retro'} tra i fianchi. Una vite ogni 15 cm circa, colla su tutta la lunghezza del giunto. Controlla la squadra in diagonale.`,
     refl && p.port.tipo === 'slot' ? `Incolla la mensola del condotto a ${p.slotH} mm dal fondo, usando due distanziali provvisori alti ${p.slotH} mm. Fissala con due viti per lato attraverso i fianchi.` + (p.port.piega ? ` Il condotto è piegato a L: sulla fine della mensola incolla in piedi il pannello verticale (alto ${n0(p.port.piega.lv)} mm) a ${p.slotH} mm dal retro, usando gli stessi distanziali, e fissalo ai fianchi.` : '') : null,
     refl && p.port.tipo === 'tubo' ? (p.port.piega ? `I tubi sono piegati a L: taglia il tratto dritto a ${n0(p.port.piega.lh)} mm (misurati dalla faccia del frontale), monta la curva a 90° rivolta verso l'alto e aggiungi un tratto verticale di ${n0(p.port.piega.lv - p.port.dia / 2)} mm. Incolla il tubo nel foro del frontale e fissa il tratto verticale al retro con una fascetta.` : `Taglia i tubi a ${n0(p.port.l)} mm e incollali nei fori del frontale con colla a caldo o epossidica. L'estremità interna deve restare ad almeno ${n0(p.port.dia)} mm dal retro.`) : null,
     p.moduli ? `Moduli impilabili: monta ogni modulo come una cassetta (cielo e fondo coprono i fianchi, frontale e retro incassati), con colla vinilica e viti. ${p.moduli.some(md => md.cam) ? 'Dentro, incolla la camera chiusa dietro al foro dell\'altoparlante e riempila di ovatta senza pressarla. ' : 'Riempi il modulo di ovatta senza pressarla. '}Fai i fori per i morsetti sul retro di ogni modulo e porta un cavo dal crossover (nella cassa del woofer) ai morsetti: la cassa del woofer ha bisogno di una seconda coppia di morsetti per l'uscita verso i moduli, oppure fai uscire i cavi da un passacavo sigillato. Appoggia i moduli uno sull'altro con piedini in gomma: mid sotto, tweeter in cima.` : null,
@@ -1505,18 +1522,19 @@ function montaggio() {
     p.camMid ? `Camera del mid: incolla retro, fianchi, cielo e fondo della camera (${p.camMid.W} × ${p.camMid.H} × ${p.camMid.D} mm interni) sul frontale interno, centrata sul foro del mid. Fai passare i cavi del mid in un foro piccolo sigillato col silicone e riempi la camera di ovatta senza pressarla.` : null,
     p.camera ? `Camera morta: incolla dei listelli 20 × 20 sulle pareti e fissa ${[p.camera.retro && `il divisorio verticale a ${n0(p.camera.retro)} mm dal retro`, p.camera.cielo && `il ripiano a ${n0(p.camera.cielo)} mm dal cielo`, p.camera.fianco && `la parete laterale a ${n0(p.camera.fianco)} mm dal fianco sinistro`].filter(Boolean).join(', ')}. Sigilla bene tutti i bordi: la camera deve restare chiusa e vuota, altrimenti il volume torna a contare e il suono cambia. Il cavo passa in un foro piccolo sigillato col silicone.` : null,
     p.bp ? `Monta l'altoparlante sul divisorio dalla faccia verso il retro, con la guarnizione e i cavi già saldati e fatti passare in un foro sigillato. Poi incolla il divisorio sulla mensola a ${n0(p.bp.dr)} mm dietro il frontale, tra i fianchi, e sigillalo tutto intorno: la camera chiusa deve restare stagna.` : null,
+    p.tl ? `Prima di chiudere, incolla ${p.tl.n > 2 ? `i ${p.tl.n - 1} divisori` : 'il divisorio'} tra i fianchi con distanziali da ${n0(p.tl.s)} mm: la linea deve avere la stessa sezione dappertutto. Fai passare il cavo in fori piccoli sigillati e controlla che non ci siano fessure tra un tratto e l'altro.` : null,
     p.dr ? `Incolla il divisorio orizzontale con la faccia di sopra a ${n0(p.dr.yD + p.t)} mm dal fondo interno, su listelli 20 × 20, e sigillalo tutto intorno: le due camere non devono comunicare. Fai passare i cavi in un foro piccolo sigillato. Avvita l'altoparlante da sopra, con la guarnizione, prima di incollare il cielo.` : null,
     p.dr && p.port2.mens ? `Condotto alto: metti la seconda mensola tra i fianchi, a ${n0(p.port2.alto)} mm dal cielo, con il bordo davanti a filo del frontale.` : null,
     p.brace ? `Incolla il rinforzo a finestra a ${n0(p.brace.z)} mm dietro il frontale, tra i fianchi.` : null,
-    'Passa un cordone di sigillante su tutti gli spigoli interni: la cassa deve essere a tenuta d\'aria.',
+    p.dp ? null : 'Passa un cordone di sigillante su tutti gli spigoli interni: ' + (p.tl ? 'i tratti della linea non devono comunicare tra loro, tranne nelle pieghe.' : 'la cassa deve essere a tenuta d\'aria.'),
     xo2 ? 'Monta il crossover sulla basetta (bobine a 90° tra loro), avvitala al retro e collega: morsetto rosso → ingresso + del filtro, nero → ingresso −. Poi uscite verso woofer e tweeter su cavi separati.' : p.d.sg ? 'Collega il cavo interno ai morsetti e portalo agli altoparlanti con il collegamento scritto sopra. Lascia 30 cm di cavo in più per ognuno.' : 'Collega il cavo interno ai morsetti: rosso (+) al + dell\'altoparlante, nero (−) al −. Lascia 30 cm di cavo in più per arrivare al driver.',
-    `Posa l'imbottitura: ${p.imb.sintesi.charAt(0).toLowerCase() + p.imb.sintesi.slice(1)}`,
+    p.dp ? null : `Posa l'imbottitura: ${p.imb.sintesi.charAt(0).toLowerCase() + p.imb.sintesi.slice(1)}`,
     p.dr ? 'Incolla il frontale tra le due bocche, con morsetti e viti. Il cielo invece avvitalo soltanto, con una guarnizione adesiva sotto: è l\'unica strada per rimettere mano all\'altoparlante.' + (p.port2.mens ? ' Per lo stesso motivo fissa la mensola alta con le viti, senza colla, e sigilla i bordi con il silicone.' : '') + ' Pulisci subito la colla che esce. Lascia asciugare una notte.' : 'Incolla il frontale e poi il cielo, con morsetti e viti. Pulisci subito la colla che esce. Lascia asciugare una notte.',
     'Rifinisci: rasa le viti con lo stucco, carteggia con grana 120 e poi 240, arrotonda gli spigoli. Sull\'MDF dai prima un fondo isolante, soprattutto sui bordi tagliati.',
     `Finitura: ${FINITURE[S.finEff].nome.toLowerCase()}, ${S.finLuc}${S.frDiv ? `; frontale ${FINITURE[S.frEff].nome.toLowerCase()}, ${S.frLuc}` : ''}. ${$('finNota').textContent} Togli prima l'altoparlante e copri i fori.` + (S.finLuc === 'laccato' ? ' Per il laccato a specchio: almeno 4 mani, carteggio ad acqua 800-1500 tra le ultime e lucidatura con polish.' : ''),
     `Applica la guarnizione sotto la flangia del driver, collega i faston (+ sul rosso o sul terminale più largo) e avvita in croce senza stringere troppo${p.d.dout > 300 ? ' i bulloni M6' : ''}.`,
     p.al.rad ? `Monta ${p.al.rad.n > 1 ? 'i radiatori passivi' : 'il radiatore passivo'} con la guarnizione, come il woofer. Avvita le masse fino a circa ${n0(p.al.rad.mms)} g di massa mobile ciascuno (somma la massa del cono, dalla scheda, e i pesetti). Con un generatore di toni il woofer si ferma quasi del tutto a ${n0(p.al.fb)} Hz: se succede più in alto aggiungi massa, se più in basso toglila. Con due radiatori usa la stessa massa su entrambi.` : null,
-    refl ? 'Prova la tenuta e l\'accordo: con un generatore di toni il cono si ferma quasi del tutto alla frequenza di accordo. ' + (p.dr ? 'Qui succede due volte: ' + n0(p.al.fb) + ' Hz per il condotto basso e circa ' + n0(p.al.fbr) + ' Hz per quello alto. ' : '') + 'Se l\'accordo è troppo basso accorcia il condotto di 1 cm alla volta.' : 'Prova la tenuta: premendo piano il cono deve tornare indietro lentamente, senza fischi d\'aria.',
+    refl ? 'Prova la tenuta e l\'accordo: con un generatore di toni il cono si ferma quasi del tutto alla frequenza di accordo. ' + (p.dr ? 'Qui succede due volte: ' + n0(p.al.fb) + ' Hz per il condotto basso e circa ' + n0(p.al.fbr) + ' Hz per quello alto. ' : '') + 'Se l\'accordo è troppo basso accorcia il condotto di 1 cm alla volta.' : p.tl ? `Prova l'accordo: con un generatore di toni il cono si muove poco intorno a ${n0(p.al.fb)} Hz. Se il basso rimbomba aggiungi ovatta, se è magro toglila.` : p.dp ? 'Prova con un generatore di toni da 100 Hz in giù: niente deve vibrare. Se il cono si agita troppo alza il filtro subsonico.' : 'Prova la tenuta: premendo piano il cono deve tornare indietro lentamente, senza fischi d\'aria.',
     'Monta i piedini e regola l\'amplificatore come indicato nella sezione crossover.'
   ].filter(Boolean);
   $('passi').innerHTML = passi.map(x => `<li>${esc(x)}</li>`).join('');
@@ -1745,7 +1763,7 @@ const V3 = (() => { try {
   let hModV = 0;
   // sigle dei pannelli (le stesse della lista di taglio) appoggiate sulla faccia esterna di ogni pannello
   const NOME_PAN = { fondo: ['cf', 0], cielo: ['cf', 1], fiancoSx: ['fi', 0], fiancoDx: ['fi', 1], frontale: ['fr', 0], frontale2: ['fr2', 0], retro: ['re', 0],
-    mensola: ['ms', 0], mensolaV: ['mv', 0], rinforzo: ['rf', 0], cm: ['cm', 0], cm2: ['cm2', 0], cm3: ['cm3', 0], divisorio: ['dv', 0] };
+    mensola: ['ms', 0], mensolaAlta: ['ma', 0], lab1: ['pl', 0], lab2: ['pl', 1], lab3: ['pl', 2], mensolaV: ['mv', 0], rinforzo: ['rf', 0], cm: ['cm', 0], cm2: ['cm2', 0], cm3: ['cm3', 0], divisorio: ['dv', 0] };
   function sigle3D(p) {
     const per = id => p.pannelli.find(x => x.id === id);
     const gruppo = ids => ids.map(per).filter(Boolean).map(x => x.qta > 1 ? x.pezzi.join(' ') : x.sigla).join(' ');
@@ -1785,9 +1803,9 @@ const V3 = (() => { try {
     const cielo = lastra(We, De, t, null, matFin); cielo.rotation.x = -Math.PI / 2; parte(cielo, [0, m(He / 2 - t / 2), 0], [0, 1, 0], 1, 'cielo');
     [-1, 1].forEach(s => { const f = lastra(De, I.H, t, WW[0].lato ? c => WW.filter(w => w.lato === s).forEach(w => c(w.z, w.y + p.yBaffle0, w.d)) : null, matFin); f.rotation.y = Math.PI / 2; parte(f, [m(s * (We / 2 - t / 2)), 0, 0], [s, 0, 0], 1, s > 0 ? 'fiancoDx' : 'fiancoSx'); });
     const panRe = p.pannelli.find(x => x.id === 're');
-    const retro = lastra(I.W, I.H, t, (c, r) => Calc.disegnaFori(p, panRe, c, r), matFin); retro.rotation.y = Math.PI; parte(retro, [0, 0, m(-De / 2 + t / 2)], [0, 0, -1], 1, 'retro');
+    const rY = p.retroY || 0, hRe = p.tl || p.dp ? panRe.b : I.H, retro = lastra(I.W, hRe, t, (c, r) => Calc.disegnaFori(p, panRe, c, r), matFin); retro.rotation.y = Math.PI; parte(retro, [0, m(yInt0 + rY + hRe / 2), m(-De / 2 + t / 2)], [0, 0, -1], 1, 'retro');
     // attacchi posteriori: rosso (+) a destra guardando il retro, cioè verso x negativo
-    const yT = yInt0 + (p.term ? p.term.y : Math.min(panRe.b * 0.25, 160)), at = p.term ? p.term.at : p.inp.attacchi || 'vaschetta';
+    const yT = yInt0 + rY + (p.term ? p.term.y : Math.min(panRe.b * 0.25, 160)), at = p.term ? p.term.at : p.inp.attacchi || 'vaschetta';
     const att = new T.Group();
     if (at === 'speakon') {
       const fl = new T.Mesh(new T.BoxGeometry(0.031, 0.031, 0.004), matNeroM); fl.position.z = -0.002; att.add(fl);
@@ -1827,6 +1845,10 @@ const V3 = (() => { try {
       }
       parte(g, [m(x), m(y), m(zF)], [0, 0, 1], 2.2, 'tubo', 'spk');
     });
+    if (p.tl) for (let i = 1; i < p.tl.n; i++) { // divisori del labirinto
+      const s = p.tl.s, h = I.H - s, z = zF - tb - i * s - (i - 1) * t - t / 2, yc = i % 2 ? yInt0 + s + h / 2 : yInt0 + h / 2;
+      parte(lastra(I.W, h, t, null, matMdf2), [0, m(yc), m(z)], [0, i % 2 ? 0.5 : -0.5, -0.35 * i], 0.9, 'lab' + i); ost(-I.W / 2, I.W / 2, yc - h / 2, yc + h / 2, z - t / 2, z + t / 2);
+    }
     if (p.dr) { // divisorio orizzontale, mensola alta, ingombri degli altoparlanti
       const panDv = p.pannelli.find(x => x.id === 'dv'), yd = yInt0 + p.dr.yD, zc = (zB + zF - tb) / 2, dv = lastra(I.W, I.D, t, (c, r) => Calc.disegnaFori(p, panDv, c, r), matMdf2);
       dv.rotation.x = Math.PI / 2; parte(dv, [0, m(yd + t / 2), m(zc)], [0, 0.35, 0], 1, 'divisorio'); ost(-I.W / 2, I.W / 2, yd, yd + t, zB, zF - tb);
@@ -1863,7 +1885,7 @@ const V3 = (() => { try {
     // il retro utile: davanti al pannello verticale del condotto piegato
     const zR = zA + (pg && p.port.tipo === 'slot' ? p.slotH + t : 0);
     // imbottitura con il colore del materiale, sulle pareti utili
-    if (p.imb) {
+    if (p.imb && !p.dp) {
       const sp = p.imb.sp, col = new T.Color(p.imb.colore);
       const mI = new T.MeshStandardMaterial({ color: col, roughness: 1 });
       const yTop = yInt0 + I.H - (yc ? yc + t : 0), xL = -I.W / 2 + (xs ? xs + t : 0), xR = I.W / 2, Wu = xR - xL, Hu = yTop - yInt0;
@@ -1879,7 +1901,9 @@ const V3 = (() => { try {
         });
         tr.forEach(([a, b]) => { if (b - a > 10) strato0(w, h, b - a, [x, y, (a + b) / 2], dir, k); });
       };
-      if (p.dr) { // due camere: retro e fianchi di ognuna, cielo solo sotto il divisorio dove non c'è il cono
+      if (p.tl) { // solo i fianchi, tratto per tratto; l'ultimo resta libero verso la bocca
+        const s = Math.min(sp, I.W / 8), z0 = zF - tb - (p.tl.n - 1) * (p.tl.s + t) + t; [-1, 1].forEach(k => strato(s, I.H - 4, zF - tb - z0, [k * (I.W / 2 - s / 2), 0, (z0 + zF - tb) / 2], [k, 0, 0]));
+      } else if (p.dr) { // due camere: retro e fianchi di ognuna, cielo solo sotto il divisorio dove non c'è il cono
         const C2 = [[yInt0 + p.slotH + t, yInt0 + p.dr.yD, zIn0], [yInt0 + p.dr.yD + t, yInt0 + p.hBaffle + p.yBaffle0, zB]];
         C2.forEach(([ya, yb, za]) => { const h = yb - ya, s = Math.min(sp, h / 4, (zIn1 - za) / 6); if (h < 40) return; let sr = s; ostacoli.forEach(o => { if (o.y1 > ya + 1 && o.y0 < yb - 1 && o.z1 > za + 1) sr = Math.min(sr, o.z0 - za - 1); });
           strato0(I.W, h, sr, [0, (ya + yb) / 2, za + sr / 2], [0, 0, -1]); [-1, 1].forEach(k => strato(s, h, zIn1 - za - s - 2, [k * (I.W / 2 - s / 2), (ya + yb) / 2, (za + s + zIn1) / 2], [k, 0, 0])); });
@@ -2559,22 +2583,23 @@ const V3 = (() => { try {
     // condotto: percorso dall'imbocco interno alla bocca sul frontale
     const vie = [], imb = [];
     if (p.port && p.port.tipo === 'slot') { const y = G.yInt0 + p.slotH / 2, z = G.zB + p.slotH / 2; vie.push({ pt: G.pg ? [[0, G.yInt0 + p.slotH + p.t + G.pg.lv, z], [0, y, z], [0, y, G.zF]] : [[0, y, G.zF - G.lO], [0, y, G.zF]], L: p.int.W * 0.94, h: p.slotH * 0.8 }); }
+    if (p.tl) { const q = p.tl, X = i => G.zF - G.tb - (i + 0.5) * q.s - i * p.t, a = G.yInt0 + p.int.H - 6, h = G.yInt0 + p.int.H - q.s / 2, l = G.yInt0 + q.s / 2, pt = [[0, a, X(0)]]; for (let i = 0; i < q.n; i++) { const y = i % 2 ? h : l; pt.push([0, y, X(i)], [0, y, i < q.n - 1 ? X(i + 1) : G.zB - p.t]); } vie.push({ tl: 1, pt, L: p.int.W * 0.92, h: q.s * 0.86 }); }
     if (p.port2) { const q = p.port2, y = G.yInt0 + p.int.H - q.alto / 2; vie.push({ due: 1, pt: [[0, y, G.zF - q.l], [0, y, G.zF]], L: p.int.W * 0.94, h: q.alto * 0.8 }); }
     if (p.port && p.port.tipo === 'tubo') p.fori.tubi.forEach(tu => { const x = tu.x - p.int.W / 2, y = G.yInt0 + p.yBaffle0 + tu.y; vie.push({ pt: G.pg ? [[x, y + G.pg.lv, G.zF - G.lO], [x, y, G.zF - G.lO], [x, y, G.zF]] : [[x, y, G.zF - G.lO], [x, y, G.zF]], r: p.port.dia / 2 * 0.86 }); });
     vie.forEach(v => { v.l = []; v.tot = 0; for (let i = 1; i < v.pt.length; i++) { const q = Math.hypot(...v.pt[i].map((c, k) => c - v.pt[i - 1][k])); v.l.push(q); v.tot += q; } imb.push(v.due ? Object.assign(v.pt[0].slice(), { due: 1 }) : v.pt[0]); });
     (p.fori.pr || []).forEach(q => imb.push([q.x - p.int.W / 2, G.yInt0 + p.yBaffle0 + q.y, G.zF - G.tb]));
-    const N = 1100, nv = vie.length ? 420 : 0, tot = N + nv, pos = new Float32Array(tot * 3), col = new Float32Array(tot * 3), base = [];
+    const N = p.tl || p.dp ? 0 : 1100, nv = p.tl ? 1400 : vie.length ? 420 : 0, tot = N + nv, pos = new Float32Array(tot * 3), col = new Float32Array(tot * 3), base = [];
     const dentroO = (x, y, z) => G.ostacoli.some(o => x > o.x0 - 4 && x < o.x1 + 4 && y > o.y0 - 4 && y < o.y1 + 4 && z > o.z0 - 4 && z < o.z1 + 4) || (!p.bp && !p.dr && !p.tun && srcs.some((s, i) => !WW[i].lato && !WW[i].inv && Math.hypot(x - s[0], y - s[1]) < rc * 0.62 && z > G.zF - p.d.prof - 6));
     const vicino = (x, y, z) => srcs.reduce((b, s) => { const q = Math.hypot(x - s[0], y - s[1], z - s[2]); return q < b[1] ? [s, q] : b; }, [srcs[0], 1e9])[0];
     for (let g = 0; base.length < N && g < N * 30; g++) { const x = G.x0 + 8 + R() * (G.x1 - G.x0 - 16), y = G.y0 + 8 + R() * (G.y1 - G.y0 - 16), z = G.zR + 8 + R() * (G.zF - G.tb - G.zR - 16); if (!dentroO(x, y, z)) base.push({ x, y, z, d: p.dr ? (y > G.yd ? 1 : 0) : p.bp && z > G.zd ? 1 : 0, src: vicino(x, y, z) }); }
-    for (let i = 0; i < nv && base.length; i++) { const v = vie[i % vie.length], fuori = diag * 260, s = -20 + R() * (v.tot + fuori), a = R() * 6.283, q = Math.sqrt(R()); base.push({ v, s, a: v.r ? Math.cos(a) * q * v.r : (R() - 0.5) * v.L, b: v.r ? Math.sin(a) * q * v.r : (R() - 0.5) * v.h, k: R() }); }
+    for (let i = 0; i < nv && (base.length || p.tl); i++) { const v = vie[i % vie.length], fuori = diag * 260, s = v.tl ? 4 + R() * (v.tot + fuori * 0.4) : -20 + R() * (v.tot + fuori), a = R() * 6.283, q = Math.sqrt(R()); base.push({ v, s, a: v.r ? Math.cos(a) * q * v.r : (R() - 0.5) * v.L, b: v.r ? Math.sin(a) * q * v.r : (R() - 0.5) * v.h, k: R() }); }
     const ge = new T.BufferGeometry(), n = base.length; ge.setAttribute('position', new T.BufferAttribute(pos.subarray(0, n * 3), 3)); ge.setAttribute('color', new T.BufferAttribute(col.subarray(0, n * 3), 3));
     punti3 = new T.Points(ge, new T.PointsMaterial({ size: diag * 0.021 * Math.max(1, Math.min(1.7, 640 / (box.clientHeight || 640))), map: discoTex, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.95 })); punti3.frustumCulled = false; punti3.renderOrder = 5; grpAria.add(punti3);
     gA = { base, imb, vie, rc };
     // gusci sonori davanti al frontale: uno ogni ciclo, dal cono e dalla bocca del condotto
-    const guscio = (x, y, z, r0, via, sorg) => { for (let i = 0; i < 4; i++) { const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(COL_VIA[via]) }, a: { value: 0 } }, vertexShader: 'varying float f; varying float t; void main(){ vec4 q = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * normal); f = 1.0 - abs(dot(n, normalize(-q.xyz))); t = normalize(position).z; gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float a; varying float f; varying float t; void main(){ gl_FragColor = vec4(c, a * (pow(f, 3.0) + 0.04) * smoothstep(0.0, 0.35, t)); }' }); const o = new T.Mesh(new T.SphereGeometry(1, 48, 24, 0, Math.PI), mt); o.position.set(x, y, z); o.renderOrder = 6; grpAria.add(o); gusci.push({ o, i, r0, via, sorg }); } };
-    parti.forEach(o => { const u = o.userData; if (u.cat !== 'spk') return; const b = u.base, z = m(G.zF); if (/^driver/.test(u.nome)) { if (!p.bp && !p.dr && !/T/.test(u.nome)) guscio(b.x, b.y, Math.abs(u.dir.x) > 0.5 ? b.z : z, m(rc) * 0.7, 'bassi', 'd'); } else if (/^radiatore/.test(u.nome)) guscio(b.x, b.y, z, m(rc) * 0.7, 'condotto', 'p'); else if (/mid/.test(u.nome)) guscio(b.x, b.y, z, 0.05, 'medi', 'm'); else if (/tweeter|Tw/.test(u.nome)) guscio(b.x, b.y, z, 0.03, 'alti', 't'); });
-    vie.forEach(v => { const f = v.pt[v.pt.length - 1]; guscio(m(f[0]), m(f[1]), m(f[2]), 0.05, 'condotto', v.due ? 'q' : 'p'); });
+    const guscio = (x, y, z, r0, via, sorg, dietro) => { for (let i = 0; i < 4; i++) { const mt = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(COL_VIA[via]) }, a: { value: 0 } }, vertexShader: 'varying float f; varying float t; void main(){ vec4 q = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * normal); f = 1.0 - abs(dot(n, normalize(-q.xyz))); t = normalize(position).z; gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform vec3 c; uniform float a; varying float f; varying float t; void main(){ gl_FragColor = vec4(c, a * (pow(f, 3.0) + 0.04) * smoothstep(0.0, 0.35, t)); }' }); const o = new T.Mesh(new T.SphereGeometry(1, 48, 24, 0, Math.PI), mt); o.position.set(x, y, z); if (dietro) o.rotation.y = Math.PI; o.renderOrder = 6; grpAria.add(o); gusci.push({ o, i, r0, via, sorg }); } };
+    parti.forEach(o => { const u = o.userData; if (u.cat !== 'spk') return; const b = u.base, z = m(G.zF); if (/^driver/.test(u.nome)) { if (!p.bp && !p.dr && !/T/.test(u.nome)) { guscio(b.x, b.y, Math.abs(u.dir.x) > 0.5 ? b.z : z, m(rc) * 0.7, 'bassi', 'd'); if (p.dp) guscio(b.x, b.y, m(G.zB), m(rc) * 0.7, 'condotto', 'r', true); } } else if (/^radiatore/.test(u.nome)) guscio(b.x, b.y, z, m(rc) * 0.7, 'condotto', 'p'); else if (/mid/.test(u.nome)) guscio(b.x, b.y, z, 0.05, 'medi', 'm'); else if (/tweeter|Tw/.test(u.nome)) guscio(b.x, b.y, z, 0.03, 'alti', 't'); });
+    vie.forEach(v => { const f = v.pt[v.pt.length - 1]; guscio(m(f[0]), m(f[1]), m(f[2]), 0.05, 'condotto', v.due ? 'q' : 'p', !!v.tl); });
   }
   // sposta cono, spider, bobina e parapolvere (o il radiatore); dx in metri, verso l'esterno del pezzo
   function muovi(o, dx) { o.children.forEach(c => { const u = c.userData; if (u.z0 != null && u.ez > 0) c.position.z = u.z0 + dx * (c.material === matGomma ? 0.5 : 1); }); }
@@ -2589,7 +2614,7 @@ const V3 = (() => { try {
   function ariaTesto() {
     const f = fAria(), t = info.lastChild; let s;
     if (S.vista3 === 'ar') { const l = ondaDati; const q = l ? Math.abs(l.db) : 0; s = `${n0(f)} Hz, onda di ${n1(343 / f)} m` + (l && l.dove ? `. ${l.dove[0].toUpperCase() + l.dove.slice(1)} ${q > 1.5 ? `${n0(q)} dB ${l.db > 0 ? 'in più' : 'in meno'}` : 'nella media'}` : ''); }
-    else { const oltre = MO.xdMax > P.d.xmax * 1.08; s = `${n0(f)} Hz: il cono si muove di ±${n1(MO.xdMax)} mm` + (MO.tipo === 'doppio' ? `, l'aria nei condotti di ±${n0(MO.xpMax)} mm sotto e ±${n0(Math.hypot(MO.xp2.re, MO.xp2.im))} mm sopra` : MO.tipo === 'reflex' || MO.tipo === 'passabanda' ? `, l'aria nel condotto di ±${n0(MO.xpMax)} mm (${n1(MO.v)} m/s)` : MO.tipo === 'radiatore' ? `, il radiatore di ±${n1(MO.xpMax)} mm` : '') + (oltre ? `. Troppo: il limite è ±${n1(P.d.xmax)} mm` : ''); }
+    else { const oltre = MO.xdMax > P.d.xmax * 1.08; s = `${n0(f)} Hz: il cono si muove di ±${n1(MO.xdMax)} mm` + (MO.tipo === 'labirinto' ? `, l'aria alla bocca di ±${n0(MO.xpMax)} mm` : MO.tipo === 'doppio' ? `, l'aria nei condotti di ±${n0(MO.xpMax)} mm sotto e ±${n0(Math.hypot(MO.xp2.re, MO.xp2.im))} mm sopra` : MO.tipo === 'reflex' || MO.tipo === 'passabanda' ? `, l'aria nel condotto di ±${n0(MO.xpMax)} mm (${n1(MO.v)} m/s)` : MO.tipo === 'radiatore' ? `, il radiatore di ±${n1(MO.xpMax)} mm` : '') + (oltre ? `. Troppo: il limite è ±${n1(P.d.xmax)} mm` : ''); }
     if (t.textContent !== s) t.textContent = s;
   }
   const cN = new T.Color(0xffffff), cP = new T.Color(0xff7a2e), cM = new T.Color(0x2f8dff), cT = new T.Color();
@@ -2602,9 +2627,9 @@ const V3 = (() => { try {
     const cl = (v, a, b) => v < a ? a : v > b ? b : v;
     gA.base.forEach((q, i) => {
       let x, y, z, c = pr; const j = i * 3;
-      if (q.v) { const v = q.v, n = v.pt.length; let s = q.s + (v.due ? xq : xp), k = 0; while (k < v.l.length - 1 && s > v.l[k]) { s -= v.l[k]; k++; }
+      if (q.v) { const v = q.v, n = v.pt.length; const fr = v.tl ? Math.min(1, q.s / v.tot) : 0; let s = q.s + (v.tl ? Math.max(0.2, Math.sin(fr * 1.571)) * xp : v.due ? xq : xp), k = 0; while (k < v.l.length - 1 && s > v.l[k]) { s -= v.l[k]; k++; }
         const A = v.pt[k], B = v.pt[k + 1], l = v.l[k], u = [0, 1, 2].map(h => (B[h] - A[h]) / l), fuori = k === v.l.length - 1 && s > l ? s - l : 0, ap = 1 + fuori * (v.r ? 0.004 : 0.012), vert = Math.abs(u[1]) > 0.5;
-        x = A[0] + q.a * (v.r ? ap : 1); y = A[1] + u[1] * s + (vert ? 0 : q.b * ap); z = A[2] + u[2] * s + (vert ? q.b : 0); c = fuori ? 0 : (v.due ? prQ : pr) * 0.5; }
+        x = A[0] + q.a * (v.r ? ap : 1); y = A[1] + u[1] * s + (vert ? 0 : q.b * ap); z = A[2] + u[2] * s + (vert ? q.b : 0); c = fuori ? 0 : v.tl ? pr * Math.cos(fr * 1.571) : (v.due ? prQ : pr) * 0.5; }
       else { const src = q.src, dx = q.x - src[0], dy = q.y - src[1], dz = q.z - src[2], r = Math.hypot(dx, dy, dz) + 1, sg = q.d ? -1 : 1, k = sg * xd * 1.5 / (1 + Math.pow(r / rc, 1.5)) / r; x = q.x + dx * k; y = q.y + dy * k; z = q.z + dz * k; if (q.d && !DR) c = -xd / 12 > 1 ? 1 : cl(-xd / 12, -1, 1);
         else imb.forEach(b => { if (DR && !!b.due !== !!q.d) return; const xp = b.due ? xq : pX; const ex = b[0] ? b[0] - q.x : 0, ey = b[1] - q.y, ez = b[2] - q.z, e = Math.hypot(ex, ey, ez) + 1, h = Math.min(0.8, Math.abs(xp) * 0.7 / (1 + Math.pow(e / 90, 1.6)) / e) * Math.sign(xp); x += ex * h; y += ey * h; z += ez * h; });
         x = cl(x, G.x0 + 3, G.x1 - 3); if (DR && q.d) c = prQ; y = DR ? (q.d ? cl(y, G.yd + P.t + 3, G.y1 - 3) : cl(y, G.y0 + 3, G.yd - 3)) : cl(y, G.y0 + 3, G.y1 - 3); z = cl(z, p3z0(q, G), p3z1(q, G)); }
@@ -2613,7 +2638,7 @@ const V3 = (() => { try {
     punti3.geometry.attributes.position.needsUpdate = punti3.geometry.attributes.color.needsUpdate = true;
     // forza dei gusci: volume spostato da cono e condotto; la fase è quella vera
     const Vd = Math.hypot(MO.xd.re, MO.xd.im) * P.d.sd, Vp = MO.xpMax * MO.sp, Vq = MO.xp2 ? Math.hypot(MO.xp2.re, MO.xp2.im) * MO.sp2 : 0, V = Math.max(P.dr ? 0 : Vd, Vp, Vq) || 1, Fq = MO.xp2 ? Math.atan2(MO.xp2.im, MO.xp2.re) : 0, Fd = Math.atan2(-MO.xd.im, -MO.xd.re), Fp = Math.atan2(MO.xp.im, MO.xp.re);
-    gusci.forEach(g => { const vel = g.sorg === 'm' ? 1.7 : g.sorg === 't' ? 2.6 : 1, ph = (fi * vel + (g.sorg === 'd' ? Fd : g.sorg === 'p' ? Fp : g.sorg === 'q' ? Fq : 0)) / 6.283, a = ((ph + g.i) % 4 + 4) % 4 / 4, forza = g.sorg === 'd' ? Vd / V : g.sorg === 'p' ? Vp / V : g.sorg === 'q' ? Vq / V : 0.55;
+    gusci.forEach(g => { const vel = g.sorg === 'm' ? 1.7 : g.sorg === 't' ? 2.6 : 1, ph = (fi * vel + (g.sorg === 'd' ? Fd : g.sorg === 'p' ? Fp : g.sorg === 'q' ? Fq : g.sorg === 'r' ? Fd + Math.PI : 0)) / 6.283, a = ((ph + g.i) % 4 + 4) % 4 / 4, forza = g.sorg === 'd' || g.sorg === 'r' ? Vd / V : g.sorg === 'p' ? Vp / V : g.sorg === 'q' ? Vq / V : 0.55;
       g.o.scale.setScalar(g.r0 + a * diag * (g.sorg === 'm' || g.sorg === 't' ? 0.6 : 1)); g.o.material.uniforms.a.value = forza * Math.pow(1 - a, 1.2) * Math.min(1, a * 8); });
     ariaTesto();
   }
@@ -3473,7 +3498,7 @@ const INFO = {
   ottimizza: 'Se con le tue misure la cassa è più grande del necessario, un pannello interno sigillato chiude il volume in più, così il suono resta quello ottimale.',
   materialeV: 'Il materiale assorbente sulle pareti interne. Lo spessore lo calcola il programma e il volume delle fibre viene aggiunto alla cassa, così il suono non cambia.',
   suono: 'Il carattere del basso: più profondo, bilanciato o più potente. Cambia il volume della cassa e la frequenza di accordo.',
-  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso. Radiatore passivo: un secondo cono senza magnete al posto del condotto; bassi come il reflex senza soffi e senza un condotto lungo, ottimo per casse piccole e sub in auto. Passa banda (solo nella sezione Solo sub): l\'altoparlante è chiuso dentro tra due camere e suona solo dalla fessura; più pressione in una banda stretta e taglia da solo le frequenze alte, tipico dei sub per auto. Doppio reflex (solo sub): l\'altoparlante sta tra due camere, tutte e due con il loro condotto; banda più larga del passa banda e cono più fermo, ma serve il filtro subsonico.',
+  tipo: 'Bass reflex: con il condotto, bassi più profondi e più rendimento. Chiusa: più piccola, basso più asciutto e preciso. Radiatore passivo: un secondo cono senza magnete al posto del condotto; bassi come il reflex senza soffi e senza un condotto lungo, ottimo per casse piccole e sub in auto. Passa banda (solo nella sezione Solo sub): l\'altoparlante è chiuso dentro tra due camere e suona solo dalla fessura; più pressione in una banda stretta e taglia da solo le frequenze alte, tipico dei sub per auto. Labirinto (solo sub): un tubo ripiegato lungo un quarto d\'onda, che esce dal retro e rinforza i bassi. Dipolo (solo sub): pannello aperto dietro, senza cassa; basso pulito ma meno forte. Doppio reflex (solo sub): l\'altoparlante sta tra due camere, tutte e due con il loro condotto; banda più larga del passa banda e cono più fermo, ma serve il filtro subsonico.',
   radConf: 'Uno più grande del woofer, oppure due della stessa misura. Insieme devono spostare almeno il doppio dell\'aria del woofer.',
   radVas: 'La Vas del radiatore passivo che compri, dalla sua scheda. Se la lasci vuota viene stimata dal woofer.',
   t: 'Spessore dei pannelli di MDF. Più è spesso, più la cassa è rigida e pesante. 18–19 mm va bene quasi sempre, 22–25 per sub grandi.',
@@ -3600,14 +3625,14 @@ function labora() {
   if (key !== labKey) { labKey = key;
     LAB = lista.map(q => { const t = Lab.TIPI[q.t] ? q.t : 'reflex', [n, conf] = (sub ? q.n || '1|affiancati' : '1|affiancati').split('|'); try { const x = Lab.progetto(t, Object.assign({}, inp, { sub: +n > 1 ? { n: +n, conf: confSub(t, conf), coll: S.subColl } : null })); x.n = +n; x.conf = confSub(t, conf); return x; } catch (e) { console.error(e); return null; } });
   }
-  const opz = q => { const g = c => Object.entries(Lab.TIPI).filter(([, t]) => !!t.costr === c && (sub || !t.soloSub)).map(([k, t]) => `<option value="${k}"${k === q.t ? ' selected' : ''}>${t.nome}</option>`).join(''); return `<optgroup label="Da costruire">${g(true)}</optgroup><optgroup label="Solo dimostrazione, per ora">${g(false)}</optgroup>`; };
+  const opz = q => { const g = c => Object.entries(Lab.TIPI).filter(([k, t]) => (!!t.costr && (sub || !SOLO_SUB[k])) === c && (sub || !t.soloSub)).map(([k, t]) => `<option value="${k}"${k === q.t ? ' selected' : ''}>${t.nome}</option>`).join(''); return `${sub ? g(true) : `<optgroup label="Da costruire">${g(true)}</optgroup><optgroup label="Solo dimostrazione">${g(false)}</optgroup>`}`; };
   el.innerHTML = lista.map((q, i) => { const x = LAB[i], T = x && x.T; return `<div class="card labC" data-i="${i}">
     <div class="labT"><i style="background:${LAB_COL[i]}"></i><b>Cassa ${i + 1}</b>${lista.length > 1 ? `<button type="button" class="labX" data-labx="${i}" aria-label="Togli cassa ${i + 1}">×</button>` : ''}</div>
     <div class="g2"><label><span>Tipo di cassa</span><select data-labt="${i}">${opz(q)}</select></label>
-    ${sub ? `<label><span>Altoparlanti</span><select data-labn="${i}">${LAB_N.filter(([k]) => !SOLO_SUB[q.t] && q.t !== 'dipolo' || !/contrapposti/.test(k)).map(([k, t]) => `<option value="${k}"${k === (x ? x.n + '|' + (x.n === 1 ? 'affiancati' : x.conf) : q.n) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}</div>
+    ${sub ? `<label><span>Altoparlanti</span><select data-labn="${i}">${LAB_N.filter(([k]) => !SOLO_SUB[q.t] || !/contrapposti/.test(k)).map(([k, t]) => `<option value="${k}"${k === (x ? x.n + '|' + (x.n === 1 ? 'affiancati' : x.conf) : q.n) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}</div>
     <canvas data-labv="${i}" role="img" aria-label="Dimostrazione animata: ${T ? T.nome : ''}"></canvas><p class="labS" aria-live="off"></p>
     ${T ? `<p>${esc(T.come)}</p><details class="more"><summary>Pregi, difetti e quando usarla</summary><ul class="plain labP">${T.pro.map(t => `<li class="si">${esc(t)}</li>`).join('')}${T.contro.map(t => `<li class="no">${esc(t)}</li>`).join('')}</ul><p><b>Quando:</b> ${esc(T.quando)}</p><p class="mut">Nei libri: ${esc(T.libro)}.</p></details>` : '<p>Con questo altoparlante il calcolo non riesce.</p>'}
-    ${x && T.costr ? `<button type="button" class="pri" data-labusa="${i}">Costruisci questa</button>` : x ? '<p class="mut labNo">Per ora qui la vedi lavorare. I disegni di taglio di questa forma arrivano dopo.</p>' : ''}</div>`; }).join('');
+    ${x && T.costr && (sub || !SOLO_SUB[x.tipo]) ? `<button type="button" class="pri" data-labusa="${i}">Costruisci questa</button>` : x ? '<p class="mut labNo">Qui la vedi lavorare con il solo woofer. Per costruirla usa la sezione Solo sub.</p>' : ''}</div>`; }).join('');
   $('labPiu').hidden = lista.length >= 3;
   labGrafico(); labTabella(); labGira();
 }
@@ -3617,8 +3642,8 @@ function labTabella() {
   riga('Scende a (−3 dB)', x => x.cur.f3 ? [Math.round(x.cur.f3), n0(x.cur.f3) + ' Hz'] : '—', 'min');
   [30, 50].forEach(f => riga(`Volume massimo a ${f} Hz`, x => { const q = x.splMax(f, W); return [Math.round(q.spl), `${n0(q.spl)} dB`]; }, 'max'));
   riga('Ritardo a 40 Hz', x => { const q = x.ritardo(40); return [Math.round(q), n0(q) + ' ms']; }, 'min');
-  riga('Volume interno', x => x.V ? [Math.round(x.V), n0(x.V) + ' L'] : 'nessuno', 'min');
-  riga('Misure fuori, mm', x => x.p ? `${n0(x.p.ext.W)}×<wbr>${n0(x.p.ext.H)}×<wbr>${n0(x.p.ext.D)}` : x.tipo === 'labirinto' ? `tubo ${n1(x.q.L)} m` : x.tipo === 'dipolo' ? `pannello ${n0(x.q.W)}` : '—');
+  riga('Volume interno', x => x.V > 0 ? [Math.round(x.V), n0(x.V) + ' L'] : 'nessuno', 'min');
+  riga('Misure fuori, mm', x => `${n0(x.p.ext.W)}×<wbr>${n0(x.p.ext.H)}×<wbr>${n0(x.p.ext.D)}`);
   riga('Accordo', x => x.fb.length ? x.fb.map(n0).join(' e ') + ' Hz' : '—');
   riga('Impedenza', x => n1(x.d.z) + ' Ω');
   riga('Legno', x => x.p ? (e => [Math.round(e / 5) * 5, 'circa ' + eur(e)])(x.p.pannelli.reduce((a, q) => a + q.qta * q.a * q.b, 0) / 1e6 * 1.15 * (PREZZO_M2[x.p.t] || 15)) : '—', 'min');
