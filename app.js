@@ -427,7 +427,7 @@ function aggiornaSezioni() {
   $('camere').disabled = !!S.impila; $('camereL').style.opacity = S.impila ? 0.5 : '';
   $('subFiltroL').hidden = S.subUso !== 'casa';
   $('sezNota').textContent = comp
-    ? 'Scegli quante vie, poi tocca una scheda per cambiare il modello dall\'archivio o scriverne i dati a mano. Con "+" aggiungi anche full range e coassiali.'
+    ? 'Scegli quante vie. In ogni casella cambi il modello e i dati di quell\'altoparlante. Con "+" aggiungi anche full range e coassiali.'
     : 'Un subwoofer da solo, per l\'auto o per la casa. Se non lo trovi nell\'archivio premi "Nuovo" e scrivi nome e dati a mano.';
   $('xoModoL').hidden = true;
   document.querySelectorAll('.midCampo, .twCampo').forEach(el => { el.hidden = comp; });
@@ -463,12 +463,16 @@ function riassuntoComp(c) {
   if (ord && (xo.modo === '2vie' || xo.modo === '3vie' || (xo.modo === 'solo' && (xo.lp || xo.mid || xo.hp)))) out.push(ord);
   return out.join(' · ');
 }
+let drvAperto = false; // casella aperta: modello e proprietà stanno dentro quella dell'altoparlante scelto (S.compSel)
 function renderComp() {
-  if (S.sezione !== 'comp') { $('compLista').innerHTML = ''; return; }
+  const L = $('compLista'), fm = $('formDrv');
+  if (S.sezione !== 'comp') { if (fm.parentElement.id !== 'sezioneBox' && L.contains(fm)) $('sezioneBox').after(fm); fm.classList.remove('riposto'); if (L.innerHTML) L.innerHTML = ''; return; }
   const xb = P && P.xo && P.xo.bande ? P.xo.bande : {};
   const ph = (v, k) => xb[v] && xb[v][k] ? n0(xb[v][k]) : (k ? 'max' : 'min');
-  $('compLista').innerHTML = S.comp.map((c, i) => { const v = viaDi(c); return `<div class="compCard" role="button" tabindex="0" data-i="${i}" aria-selected="${i === S.compSel}">
-    <div style="flex:1;min-width:0"><div class="ruolo">${RUOLI[c.ruolo]}${i === S.compSel ? ' · in modifica' : ''}</div><div class="nm">${esc(c.d.nome || 'Senza nome')}</div><div class="det">${esc(riassuntoComp(c))}</div>
+  // le caselle restano le stesse mentre scrivi: si aggiorna solo la parte sopra, così il campo non perde il cursore
+  if (L.querySelectorAll('.compCard').length !== S.comp.length) { if (L.contains(fm)) $('sezioneBox').after(fm); L.innerHTML = S.comp.map((c, i) => `<div class="compCard" data-i="${i}"><div class="cTop"></div><div class="cForm" id="cForm${i}"></div></div>`).join('') + '<div id="compAvv"></div>'; }
+  S.comp.forEach((c, i) => { const v = viaDi(c), su = drvAperto && i === S.compSel, card = L.children[i], top = card.firstElementChild; card.setAttribute('aria-selected', su); const h = `
+    <div style="flex:1;min-width:0"><div class="ruolo">${RUOLI[c.ruolo]}${su ? ' · in modifica' : ''}</div><div class="nm">${esc(c.d.nome || 'Senza nome')}</div><div class="det">${esc(riassuntoComp(c))}</div>
     <div class="bande" data-nuovo-k="bande">
      <label class="mini"><span>Lavora come</span><select data-via="${i}">${Object.keys(VIE).map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${{ bassi: 'Bassi', medi: 'Medi', alti: 'Alti' }[x]}</option>`).join('')}</select></label>
      <label class="mini"><span>Da Hz</span><input type="number" inputmode="numeric" data-banda="${i}" data-k2="da" value="${esc(c.da || '')}" placeholder="${ph(v, 0)}"></label>
@@ -476,13 +480,16 @@ function renderComp() {
      <button type="button" class="ibtn" data-binfo aria-label="Spiegazione">i</button>
      <p class="info" hidden style="flex-basis:100%;margin:0">Lavora come: quale parte del suono fa questo altoparlante, bassi, medi o alti. Va bene qualsiasi tipo: un full range o un coassiale può fare i medi o gli alti. Da Hz e A Hz: le frequenze in cui vuoi che lavori; il crossover si costruisce su queste. Lascia vuoto per usare i tagli del crossover (il numero grigio). Mettendo lo stesso valore tra due vie vicine il passaggio è il più regolare.</p>
     </div></div>
-    ${S.comp.length > 1 ? `<button type="button" class="x" data-tolgo="${i}" aria-label="Togli">✕</button>` : ''}</div>`; }).join('') + avvisoBande() + (DER.avviso ? `<p class="avv" style="color:var(--acc2);font-size:14px;margin:0">${esc(DER.avviso)}</p>` : '');
+    ${S.comp.length > 1 ? `<button type="button" class="x" data-tolgo="${i}" aria-label="Togli">✕</button>` : ''}
+    <button type="button" class="cambia" data-cambia="${i}" aria-expanded="${su}" aria-controls="cForm${i}">${su ? 'Chiudi' : c.d.nome ? 'Cambia modello e dati' : 'Scegli il modello'}</button>`; if (top.h !== h) { const fu = document.activeElement, via = top.contains(fu) && fu.dataset ? fu.dataset : null; top.innerHTML = h; top.h = h; if (via && via.cambia != null) top.querySelector('.cambia').focus({ preventScroll: true }); } });
+  const posto = $('cForm' + S.compSel); if (drvAperto && posto && fm.parentElement !== posto) posto.append(fm); fm.classList.toggle('riposto', !drvAperto);
+  $('compAvv').innerHTML = avvisoBande() + (DER.avviso ? `<p class="avv" style="color:var(--acc2);font-size:14px;margin:0">${esc(DER.avviso)}</p>` : '');
 }
 $('compLista').addEventListener('click', e => {
   const ib = e.target.closest('[data-binfo]'); if (ib) { const p = ib.nextElementSibling; p.hidden = !p.hidden; }
   if (e.target.closest('.bande')) e.stopImmediatePropagation();
 });
-$('compLista').addEventListener('keydown', e => { if (e.target.closest('.bande')) e.stopPropagation(); }, true);
+$('compLista').addEventListener('keydown', e => { if (e.target.closest('.bande, #formDrv')) e.stopPropagation(); }, true);
 $('compLista').addEventListener('change', e => {
   const sv = e.target.closest('[data-via]'), sb = e.target.closest('[data-banda]');
   if (sv) {
@@ -510,9 +517,12 @@ function avvisoBande() {
   return out.length ? `<p class="avv" style="color:var(--acc2);font-size:14px;margin:0">${out.join(' ')} Con lo stesso valore ai due lati il passaggio è il più regolare.</p>` : '';
 }
 $('compLista').addEventListener('click', e => {
+  if (e.target.closest('#formDrv')) return;
   const x = e.target.closest('[data-tolgo]');
-  if (x) { e.stopPropagation(); const i = +x.dataset.tolgo; S.comp[S.compSel].d = S.drv; S.comp.splice(i, 1); S.compSel = Math.max(0, Math.min(S.compSel > i ? S.compSel - 1 : S.compSel, S.comp.length - 1)); S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); return; }
-  const c = e.target.closest('.compCard'); if (c) selezionaComp(+c.dataset.i);
+  if (x) { drvAperto = false; e.stopPropagation(); const i = +x.dataset.tolgo; S.comp[S.compSel].d = S.drv; S.comp.splice(i, 1); S.compSel = Math.max(0, Math.min(S.compSel > i ? S.compSel - 1 : S.compSel, S.comp.length - 1)); S.drv = S.comp[S.compSel].d; riempiForm(); ricalcola(); return; }
+  const c = e.target.closest('.compCard'); if (!c) return; const i = +c.dataset.i;
+  if (drvAperto && i === S.compSel) { drvAperto = false; renderComp(); return; }
+  drvAperto = true; if (i === S.compSel) { riempiForm(); renderComp(); } else selezionaComp(i); allaCasella();
 });
 $('compAdd').addEventListener('change', e => {
   const r = e.target.value; if (!r) return; e.target.value = '';
@@ -522,12 +532,12 @@ $('compAdd').addEventListener('change', e => {
   if (!via) return;
   S.comp.push({ ruolo: r, via, d: vuoto(r) });
   if (via === 'alti' && num(S.xoFc) < 1500) S.xoFc = 3000;
-  selezionaComp(S.comp.length - 1);
+  drvAperto = true; selezionaComp(S.comp.length - 1); allaCasella();
   toast(`${RUOLI[r]} aggiunto: sceglilo dall'archivio o scrivi nome e dati`);
 });
 $('vieN').addEventListener('click', e => {
   const n = +(e.target.closest('[data-v]') || { dataset: {} }).dataset.v; if (!n || S.sezione !== 'comp') return;
-  S.comp[S.compSel].d = S.drv; S.compVia = S.compVia || {}; const messi = [], per = n === 1 ? ['bassi'] : n === 2 ? ['bassi', 'alti'] : ['bassi', 'medi', 'alti'];
+  drvAperto = false; S.comp[S.compSel].d = S.drv; S.compVia = S.compVia || {}; const messi = [], per = n === 1 ? ['bassi'] : n === 2 ? ['bassi', 'alti'] : ['bassi', 'medi', 'alti'];
   if (n === 1 && !S.comp.some(c => viaDi(c) === 'bassi')) per[0] = viaDi(S.comp[S.compSel]);
   S.comp = S.comp.filter(c => { const ok = per.includes(viaDi(c)); if (!ok) S.compVia[viaDi(c)] = c; return ok; });
   per.forEach(v => { if (S.comp.some(c => viaDi(c) === v)) return; const r = { bassi: 'woofer', medi: 'mid', alti: 'tweeter' }[v], g = guidaOra(); let c = S.compVia[v];
@@ -538,6 +548,7 @@ $('vieN').addEventListener('click', e => {
 $('sezione').addEventListener('click', e => {
   const v = e.target.dataset.v; if (!v || v === S.sezione) return;
   cambiaSezione(v); S.vbMan = S.fbMan = '';
+  drvAperto = false; $('fTipo').value = v === 'sub' ? 'sub' : S.comp[S.compSel].ruolo; $('fMarca').value = ''; $('fTesto').value = '';
   riempiForm(); ricalcola();
 });
 function cambiaSezione(v) {
@@ -3775,7 +3786,7 @@ function guidaUI() {
       : '<div class="gTasti"><button type="button" class="pri" data-gfai="segui">Segui il consiglio</button><button type="button" data-gfai="ignora">Ignora e personalizza</button></div>'}</div>`;
   } else h += `<p class="mut" style="margin:14px 0 0">${!S.gUso ? 'Tre risposte e ti dico quale cassa conviene. Se sai già cosa vuoi, vai avanti.' : 'Rispondi per vedere il consiglio.'}</p>`;
   if (el.dataset.h !== h) { const ap = el.querySelector('details'); const o = ap && ap.open; el.innerHTML = h; el.dataset.h = h; if (o && el.querySelector('details')) el.querySelector('details').open = true; }
-  const p = $('drvPer'); p.hidden = !(c && S.gFatto); if (!p.hidden) p.textContent = `Per la tua cassa (${c.f.n.toLowerCase()}): ${c.f.d ? `${c.f.vie[0] === 'full' ? 'full range' : c.f.vie[0] === 'coax' ? 'coassiale' : 'woofer'} da ${n0(c.f.d[0] / 25.4)}" a ${n0(c.f.d[1] / 25.4)}"` : 'un subwoofer'}, Qts ${c.tipo === 'chiusa' ? 'tra 0,40 e 0,80' : 'tra 0,25 e 0,45'}.`;
+  const p = $('drvPer'); p.hidden = !(c && S.gFatto && (S.sezione === 'sub' ? c.cassa === 'sub' : c.cassa !== 'sub' && S.comp[S.compSel] && viaDi(S.comp[S.compSel]) === 'bassi')); if (!p.hidden) p.textContent = `Per la tua cassa (${c.f.n.toLowerCase()}): ${c.f.d ? `${c.f.vie[0] === 'full' ? 'full range' : c.f.vie[0] === 'coax' ? 'coassiale' : 'woofer'} da ${n0(c.f.d[0] / 25.4)}" a ${n0(c.f.d[1] / 25.4)}"` : 'un subwoofer'}, Qts ${c.tipo === 'chiusa' ? 'tra 0,40 e 0,80' : 'tra 0,25 e 0,45'}.`;
 }
 $('guida').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.parentElement.dataset.gk;
@@ -3797,7 +3808,7 @@ function segui(c) {
     S.comp = f.vie.map((r, i) => { // resta quello che avevi scelto, se la misura va bene
       const dd = i === 0 ? f.d : r === 'mid' ? [80, 140] : null, q = vecchi.find(x => x.ruolo === r && x.d.nome && (!dd || (diamMm(x.d) >= dd[0] * 0.93 && diamMm(x.d) <= dd[1] * 1.12))); if (q) return { ruolo: r, d: q.d };
       const d = diPartenza(r, ambitoDi(c), dd, i === 0 ? c.tipo : 'chiusa') || diPartenza(r, '', dd, c.tipo) || vuoto(r); if (d.nome) messi.push(d.nome); return { ruolo: r, d }; });
-    S.compSel = 0; S.drv = S.comp[0].d; S.camere = f.unione === 'camere'; S.impila = false;
+    drvAperto = false; S.compSel = 0; S.drv = S.comp[0].d; S.camere = f.unione === 'camere'; S.impila = false;
   }
   Object.assign(S, { tipo: c.tipo, suono: c.suono, prop: f.prop, orient: f.orient, posDrv: f.pos, vbMan: '', fbMan: '', wFisso: '', hFisso: '', dFisso: '', modoMis: 'spazio', ampUso: c.uso === 'auto' ? 'auto' : 'casa', ampSpl: c.spl, ampSel: '', nCasse: f.casse, attacchi: ['pro', 'strumenti'].includes(c.uso) ? 'speakon' : 'vaschetta', gFatto: 'si' });
   if (S.t && c.cassa !== 'sub') S.t = c.cassa === 'torre' || c.cassa === 'top' || c.cassa === 'basso' ? '19' : '16';
@@ -3853,10 +3864,8 @@ function passo(n, su) {
 $('passiBar').addEventListener('click', e => { const b = e.target.closest('[data-passo]'); if (b) passo(+b.dataset.passo, true); });
 $('avanti').addEventListener('click', e => { const q = e.currentTarget.dataset.a; if (q === 'prog') { document.querySelector('#vista3 [data-v=prog]').click(); return; } passo(+q, true); });
 $('indietro').addEventListener('click', e => passo(+e.currentTarget.dataset.a, true));
-// una scheda toccata, o un altoparlante aggiunto, porta alla scelta del modello
-document.addEventListener('click', e => { if (e.target.closest('#compLista .compCard') && !e.target.closest('button,input,select,label,.bande')) alModello(); });
-$('compAdd').addEventListener('change', () => { if (S.comp[S.compSel] && !S.comp[S.compSel].d.nome) alModello(); });
-function alModello() { const q = document.querySelector('.palco'), y = $('formDrv').getBoundingClientRect().top + scrollY - (getComputedStyle(q).position === 'sticky' && innerWidth < 1000 ? q.offsetHeight : 0) - 10; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
+// porta in vista la casella aperta (il foglio scorre sopra il 3D, quindi basta il bordo dello schermo)
+function allaCasella() { const c = $('compLista').children[S.compSel]; if (c) window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + scrollY - 10), behavior: 'smooth' }); }
 const SEZIONI = ['risposta', 'misure', 'taglio', 'imbottitura', 'acquisti', 'montaggio'];
 function setSezione(id) {
   if (!SEZIONI.includes(id)) id = 'risposta'; S.sezP = id;

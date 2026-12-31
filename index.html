@@ -267,6 +267,8 @@ th{font-weight:600}table:not(.stack) th{white-space:normal}.viaCard th{white-spa
 #guida .dom{margin:16px 0 8px;display:block;font-weight:700;font-size:16px}#guida .dom:first-child{margin-top:8px}
 .gCons{margin-top:20px;border-radius:18px;border:2px solid #1a7f38;padding:16px;background:color-mix(in srgb,#1a7f38 7%,var(--pan))}.gCons h4{margin:0 0 4px;font-size:20px;line-height:1.25}.gCons>p{margin:0 0 12px}
 .gCons dl{margin:0;display:grid;gap:12px}.gCons dt{font-size:13.5px;color:var(--mut);font-weight:600}.gCons dd{margin:1px 0 0}.gCons dd b{display:block}
+.compCard .cambia{width:100%;margin-top:12px;background:var(--pan);color:var(--acc2)}.compCard[aria-selected=true] .cambia{background:var(--campo);color:var(--ink)}
+.compCard .ctrl{background:none;box-shadow:none;padding:16px 0 0;margin:0;border-radius:0;cursor:default}.compCard .ctrl legend{display:none}.compCard .ctrl select,.compCard .ctrl input:not([type=checkbox]),.compCard .ctrl textarea,.compCard .ctrl .row button:not(.pri),.compCard #leggi{background-color:var(--pan)}.ctrl.riposto{display:none}
 .gCons .more{margin-top:12px}.gForme{display:grid;gap:14px;margin:8px 0 0;padding:0;list-style:none}.gForme li{padding-left:22px;position:relative}.gForme li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:12px;border-radius:50%;background:var(--g)}.gForme b{display:block}.gForme em{font-style:normal;font-weight:650;color:var(--gt)}
 [data-g=ok]{--g:#1a7f38;--gt:light-dark(#1a7f38,#62cf82)}[data-g=quasi]{--g:#a86200;--gt:light-dark(#9a5a00,#f0b050)}[data-g=no]{--g:#c0392b;--gt:light-dark(#c0392b,#ff8a7a)}
 .gTasti{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.gTasti button{flex:1 1 200px;min-height:52px}
@@ -364,7 +366,7 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
      <p id="drvPer" class="mut" style="margin:0 0 10px" hidden></p>
      <div class="g2" style="margin-bottom:8px">
       <label><span>Uso</span><select id="fAmbito"><option value="">Tutti</option><option value="casa">Casa e Hi-Fi</option><option value="ht">Home theater e cinema in casa</option><option value="auto">Auto (car audio)</option><option value="pro">Pro, cinema e concerti</option><option value="strumenti">Chitarra e basso</option></select></label>
-      <label><span>Tipologia</span><select id="fTipo"><option value="">Tutte</option><option value="sub">Subwoofer</option><option value="woofer">Woofer e mid-woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
+      <label><span>Tipologia</span><select id="fTipo"><option value="">Tutte</option><option value="sub">Subwoofer</option><option value="woofer">Woofer</option><option value="mid">Midrange</option><option value="tweeter">Tweeter</option><option value="full">Full range</option><option value="coax">Coassiale</option></select></label>
      </div>
      <label style="margin-bottom:8px"><span>Marca</span><select id="fMarca"></select></label>
      <label for="fTesto"><span>Cerca</span></label>
@@ -654,9 +656,9 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 <dialog id="dlg"><h3 id="dlgT"></h3><textarea id="dlgTxt" style="min-height:220px" readonly aria-label="Testo da copiare"></textarea><div class="row" style="margin-top:10px"><button type="button" class="pri" id="dlgCopia">Copia</button><button type="button" id="dlgChiudi">Chiudi</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="calc.js?v=1798740000"></script>
-<script src="lab.js?v=1798740000"></script>
-<script src="drivers.js?v=1798740000"></script>
+<script src="calc.js?v=1798742000"></script>
+<script src="lab.js?v=1798742000"></script>
+<script src="drivers.js?v=1798742000"></script>
 <div id="arOverlay" hidden><p class="arAiuto"></p><div class="arBarra">
  <div class="seg"><button type="button" data-arscheda="muovi">Muovi</button><button type="button" data-arscheda="esploso">Esploso</button><button type="button" data-arscheda="mostra">Mostra</button><button type="button" data-arfai="esci">✕ Esci</button></div>
  <div data-arpan="muovi">
@@ -676,9 +678,9 @@ select[data-g],input[data-g]:not([type=checkbox]){border-color:var(--g)!importan
 </div></div>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="amp.js?v=1798740000"></script>
-<script src="stanze.js?v=1798740000"></script>
-<script src="guida.js?v=1798740000"></script>
-<script src="app.js?v=1798740000"></script>
+<script src="amp.js?v=1798742000"></script>
+<script src="stanze.js?v=1798742000"></script>
+<script src="guida.js?v=1798742000"></script>
+<script src="app.js?v=1798742000"></script>
 </body>
 </html>
